@@ -21,7 +21,7 @@ import { Progress } from "@/components/ui/progress";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { reportService, downloadBlob } from "@/services/reportService";
-import { getErrorMessage } from "@/lib/axios";
+import { getErrorMessage, getBlobErrorMessage } from "@/lib/axios";
 import { onTransactionsChanged } from "@/lib/realtime";
 import { formatCurrency, toISODate } from "@/lib/utils";
 import type { ForecastData, MonthlyComparison, RangeReport, DailyStat, WeeklyStat } from "@/types";
@@ -112,7 +112,7 @@ export default function ReportPage() {
       const res = await fn(range.from, range.to);
       downloadBlob(new Blob([res.data]), `bao-cao-${range.from}_${range.to}.${ext}`);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toast.error(await getBlobErrorMessage(err));
     } finally {
       setExporting(null);
     }
@@ -124,7 +124,7 @@ export default function ReportPage() {
       const res = await reportService.exportBackupJson();
       downloadBlob(new Blob([res.data], { type: "application/json" }), `money-manager-backup-${toISODate(new Date())}.json`);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toast.error(await getBlobErrorMessage(err));
     } finally {
       setExporting(null);
     }

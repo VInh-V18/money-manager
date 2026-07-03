@@ -86,4 +86,19 @@ export const getErrorMessage = (err: unknown, fallback = "Có lỗi xảy ra"): 
   return fallback;
 };
 
+// Dùng cho request responseType: "blob" (export excel/csv/pdf, backup json):
+// khi lỗi, axios vẫn trả data dạng Blob thay vì JSON nên getErrorMessage không đọc được message thật.
+export const getBlobErrorMessage = async (err: unknown, fallback = "Có lỗi xảy ra"): Promise<string> => {
+  if (err instanceof AxiosError && err.response?.data instanceof Blob) {
+    try {
+      const text = await err.response.data.text();
+      const parsed = JSON.parse(text) as { message?: string };
+      if (parsed?.message) return parsed.message;
+    } catch {
+      // data không phải JSON hợp lệ, dùng fallback bên dưới
+    }
+  }
+  return getErrorMessage(err, fallback);
+};
+
 export default api;

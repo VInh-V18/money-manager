@@ -1,0 +1,13 @@
+DejaVu Sans / DejaVu Sans Bold
+Source: https://dejavu-fonts.github.io/
+
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.
+Bitstream Vera is a trademark of Bitstream, Inc.
+DejaVu changes are in the public domain.
+
+License: Bitstream Vera License (permissive, free to bundle and redistribute).
+See https://dejavu-fonts.github.io/License.html for full terms.
+
+Bundled here to provide full Unicode (including Vietnamese diacritics)
+glyph coverage for PDF report export, since PDFKit's built-in standard
+fonts (Helvetica, etc.) only support WinAnsi/Latin-1 encoding.

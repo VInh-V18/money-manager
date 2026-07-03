@@ -1,6 +1,8 @@
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 import { Op } from "sequelize";
+import path from "path";
+import { fileURLToPath } from "url";
 import {
   Transaction,
   Wallet,
@@ -20,6 +22,10 @@ import {
 import { badRequest } from "../utils/errors.js";
 import { getReportByRange } from "./reportService.js";
 import { createTransactionWithBalance } from "./transactionService.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const FONT_REGULAR = path.join(__dirname, "../assets/fonts/DejaVuSans.ttf");
+const FONT_BOLD = path.join(__dirname, "../assets/fonts/DejaVuSans-Bold.ttf");
 
 const formatVND = (n) =>
   new Intl.NumberFormat("vi-VN").format(Math.round(Number(n) || 0)) + " d";
@@ -283,6 +289,12 @@ export const exportReportToPDF = async (userId, fromDate, toDate) => {
   const report = await getReportByRange(userId, fromDate, toDate);
   const doc = new PDFDocument({ margin: 50, size: "A4" });
 
+  // Dung font Unicode (DejaVu Sans) thay vi Helvetica mac dinh,
+  // vi Helvetica chi ho tro WinAnsi/Latin-1 va lam sai/lem chu co dau tieng Viet
+  doc.registerFont("VN", FONT_REGULAR);
+  doc.registerFont("VN-Bold", FONT_BOLD);
+  doc.font("VN");
+
   // gom buffer cua stream
   const chunks = [];
   doc.on("data", (chunk) => chunks.push(chunk));
@@ -309,7 +321,7 @@ export const exportReportToPDF = async (userId, fromDate, toDate) => {
     ["Số giao dịch chi", String(report.summary.expenseCount)],
   ];
   lines.forEach(([k, v]) => {
-    doc.text(`${k}: `, { continued: true }).font("Helvetica-Bold").text(v).font("Helvetica");
+    doc.text(`${k}: `, { continued: true }).font("VN-Bold").text(v).font("VN");
   });
 
   doc.moveDown(1.5);
@@ -325,9 +337,9 @@ export const exportReportToPDF = async (userId, fromDate, toDate) => {
     expenseCats.forEach((c) => {
       const name = c.category?.name || "(không)";
       doc.text(`- ${name}: `, { continued: true })
-        .font("Helvetica-Bold")
+        .font("VN-Bold")
         .text(formatVND(c.total))
-        .font("Helvetica")
+        .font("VN")
         .text(` (${c.count} GD)`, { continued: false });
     });
   }
@@ -343,9 +355,9 @@ export const exportReportToPDF = async (userId, fromDate, toDate) => {
   } else {
     report.topTransactions.forEach((t, i) => {
       doc.text(`${i + 1}. ${t.description || "(không mô tả)"}: `, { continued: true })
-        .font("Helvetica-Bold")
+        .font("VN-Bold")
         .text(formatVND(t.amount))
-        .font("Helvetica")
+        .font("VN")
         .text(` - ${t.transactionDate}`);
     });
   }
