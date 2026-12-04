@@ -1,0 +1,46 @@
+import { Debt } from "../models/index.js";
+import { badRequest, notFoundError, forbiddenError } from "../utils/errors.js";
+import { addMoney, compareMoney } from "../utils/money.js";
+import { createTransactionWithBalance } from "./transactionService.js";
+
+/**
+ * Ghi nhan tra no (atomic). Khoa dong Debt -> 2 lan tra dong thoi khong vuot tong no.
+ * Neu co walletId: tao GD expense (minh no nguoi khac) hoac income (nguoi khac tra minh).
+ */
+export const recordDebtPayment = async (userId, debtId, { amount, walletId, payDate, note }, dbTx) => {
+  const d = await Debt.findByPk(debtId, { transaction: dbTx, lock: dbTx.LOCK.UPDATE });
+  if (!d) throw notFoundError("Không tìm thấy khoản nợ");
+  if (d.userId !== userId) throw forbiddenError();
+  if (d.status === "paid") throw badRequest("Khoản nợ đã trả hết");
+
+  const newPaid = addMoney(d.paidAmount, amount);
+  if (compareMoney(newPaid, d.amount) > 0) {
+    throw badRequest(`Số tiền trả (${newPaid}) vượt tổng nợ (${Number(d.amount)})`);
+  }
+
+  await d.update(
+    { paidAmount: newPaid, status: compareMoney(newPaid, d.amount) >= 0 ? "paid" : "active" },
+    { transaction: dbTx }
+  );
+
+  let transaction = null;
+  if (walletId) {
+    const txType = d.type === "owed_by_me" ? "expense" : "income";
+    const desc = d.type === "owed_by_me" ? `Trả nợ ${d.personName}` : `${d.personName} trả nợ`;
+    transaction = await createTransactionWithBalance(
+      userId,
+      {
+        walletId,
+        type: txType,
+        subType: "regular",
+        amount,
+        description: desc,
+        note,
+        transactionDate: payDate,
+        metadata: { source: "debt_payment", debtId: d.id },
+      },
+      dbTx
+    );
+  }
+  return { debt: d, transaction };
+};

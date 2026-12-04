@@ -57,14 +57,42 @@ Mặc định frontend chạy ở `http://localhost:5173`, backend chạy ở `h
 
 Chức năng quên mật khẩu gửi OTP qua SMTP thật. Nếu dùng Gmail, tạo App Password rồi điền vào `MAIL_USER` và `MAIL_PASS` trong `backend/.env`.
 
-## AI Tài chính
+## AI Tài chính (AI agent)
 
-Trang `/ai` dùng Gemini API để phân tích ví, giao dịch, ngân sách, mục tiêu, nợ và chi cố định của user đang đăng nhập. API key chỉ nằm ở backend:
+Trang `/ai` và chatbot nổi dùng một **AI agent có tool-calling**: model không nhận cả cục dữ liệu,
+mà tự gọi công cụ để truy vấn đúng thứ cần (mọi truy vấn bị khoá theo `userId` ở server).
+
+| Công cụ | Việc làm |
+|---|---|
+| `get_financial_overview` | Số dư, thu/chi tháng này & 30 ngày, runway, ngân sách, nợ, mục tiêu |
+| `search_transactions` | Tìm giao dịch theo ngày, loại, danh mục, ví, từ khoá, khoảng tiền |
+| `summarize_spending` | Tổng hợp theo danh mục / ví / ngày / tháng / thứ trong tuần |
+| `compare_periods` | So sánh kỳ này với kỳ trước theo từng danh mục |
+| `get_budgets`, `get_goals_and_debts`, `get_upcoming_bills` | Ngân sách, mục tiêu, nợ, khoản sắp đến hạn |
+| `forecast_cashflow` | Dự báo số dư N ngày tới, điểm thấp nhất, có âm không |
+| `detect_anomalies` | Khoản chi bất thường, danh mục tăng vọt, giao dịch nghi nhập trùng |
+| `propose_transaction`, `propose_transfer`, `propose_goal_contribution`, `propose_debt_payment` | **Chỉ tạo đề xuất** — người dùng bấm *Xác nhận* thì server mới ghi |
+
+- Câu trả lời được stream qua SSE (`POST /api/ai/chat/stream`), giao diện hiện bước tool đang chạy.
+- Hành động ghi tiền luôn qua thẻ xác nhận (`POST /api/ai/actions/:id/confirm`), hết hạn sau 30 phút,
+  bấm nhiều lần chỉ thực thi 1 lần. Prompt-injection trong mô tả giao dịch không thể tự di chuyển tiền.
+- Giới hạn lượt hỏi/ngày: `AI_DAILY_MESSAGE_LIMIT` (mặc định 100), số bước tool tối đa: `AI_MAX_STEPS`.
+
+Chọn nhà cung cấp trong `backend/.env`:
 
 ```env
+# Gemini (mặc định)
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-2.5-flash
+
+# Hoặc bất kỳ API tương thích OpenAI: OpenAI, OpenRouter, Groq, Ollama chạy local...
+AI_PROVIDER=openai
+OPENAI_BASE_URL=http://localhost:11434/v1
+OPENAI_MODEL=qwen2.5:7b
+OPENAI_API_KEY=            # bỏ trống với Ollama
 ```
+
+Với model chạy local, nên dùng model hỗ trợ tool-calling tốt (Qwen2.5 ≥ 7B, Llama 3.1 ≥ 8B).
 
 ## Lệnh kiểm tra
 

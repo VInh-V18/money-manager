@@ -5,10 +5,15 @@ export const aiChatSchema = z.object({
   mode: z
     .enum(["advisor", "forecast", "risk", "budget", "transaction_parser"])
     .default("advisor"),
-  sessionId: z.number().int().positive().optional().nullable(),
+  sessionId: z.coerce.number().int().positive().optional().nullable(),
 });
 
 export const aiTextSchema = z.object({
   text: z.string().trim().min(2).max(500),
   type: z.enum(["income", "expense"]).optional(),
+});
+
+export const aiActionListSchema = z.object({
+  status: z.enum(["pending", "executed", "cancelled", "failed", "expired"]).optional(),
+  sessionId: z.coerce.number().int().positive().optional(),
 });

@@ -11,6 +11,8 @@ export default (sequelize) => {
         allowNull: false,
       },
       content: { type: DataTypes.TEXT("long"), allowNull: false },
+      // { model, usage, toolsUsed: [...], actionIds: [...], mode }
+      metadata: { type: DataTypes.JSON, allowNull: true },
     },
     {
       tableName: "ai_chat_messages",

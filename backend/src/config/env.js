@@ -45,6 +45,16 @@ const env = {
     .map((m) => m.trim())
     .filter(Boolean),
 
+  // ===== AI agent =====
+  // gemini (mac dinh) | openai (bat ky API tuong thich OpenAI: OpenAI, OpenRouter, Ollama, LM Studio...)
+  AI_PROVIDER: (t("AI_PROVIDER") || "gemini").toLowerCase(),
+  OPENAI_BASE_URL: t("OPENAI_BASE_URL") || "https://api.openai.com/v1",
+  OPENAI_API_KEY: t("OPENAI_API_KEY"),
+  OPENAI_MODEL: t("OPENAI_MODEL") || "gpt-4o-mini",
+  AI_MAX_STEPS: Number(t("AI_MAX_STEPS")) || 6,
+  AI_DAILY_MESSAGE_LIMIT: Number(t("AI_DAILY_MESSAGE_LIMIT")) || 100,
+  AI_REQUEST_TIMEOUT_MS: Number(t("AI_REQUEST_TIMEOUT_MS")) || 60000,
+
   REDIS_URL: t("REDIS_URL"),
 
   UPLOAD_DIR: t("UPLOAD_DIR") || "uploads",

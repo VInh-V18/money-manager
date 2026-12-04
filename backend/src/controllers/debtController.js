@@ -4,8 +4,7 @@ import { ok, created } from "../utils/response.js";
 import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
 import { Debt } from "../models/index.js";
 import { withTransaction } from "../utils/dbTransaction.js";
-import { addMoney, compareMoney } from "../utils/money.js";
-import { createTransactionWithBalance } from "../services/transactionService.js";
+import { recordDebtPayment } from "../services/debtService.js";
 import { formatDate, today } from "../utils/date.js";
 
 /**
@@ -87,54 +86,10 @@ export const deleteDebt = asyncHandler(async (req, res) => {
   return ok(res, null, "Đã xóa khoản nợ");
 });
 
-/**
- * Tra no:
- *   - Khoa dong Debt trong transaction (2 lan tra dong thoi khong vuot tong no)
- *   - Cong them paidAmount, du thi status = paid
- *   - Neu co walletId -> tao GD expense (minh no nguoi khac) hoac income (nguoi khac no minh)
- */
+/** Tra no - logic nam o services/debtService.js (dung chung voi AI agent) */
 export const payDebt = asyncHandler(async (req, res) => {
-  const { amount, walletId, payDate, note } = req.body;
-
-  const debt = await withTransaction(async (dbTx) => {
-    const d = await Debt.findByPk(req.params.id, { transaction: dbTx, lock: dbTx.LOCK.UPDATE });
-    if (!d) throw notFoundError();
-    if (d.userId !== req.user.id) throw forbiddenError();
-    if (d.status === "paid") throw badRequest("Khoản nợ đã trả hết");
-
-    const newPaid = addMoney(d.paidAmount, amount);
-    if (compareMoney(newPaid, d.amount) > 0) {
-      throw badRequest(`Số tiền trả (${newPaid}) vượt tổng nợ (${Number(d.amount)})`);
-    }
-
-    await d.update(
-      {
-        paidAmount: newPaid,
-        status: compareMoney(newPaid, d.amount) >= 0 ? "paid" : "active",
-      },
-      { transaction: dbTx }
-    );
-
-    if (walletId) {
-      const txType = d.type === "owed_by_me" ? "expense" : "income";
-      const desc = d.type === "owed_by_me" ? `Trả nợ ${d.personName}` : `${d.personName} trả nợ`;
-      await createTransactionWithBalance(
-        req.user.id,
-        {
-          walletId,
-          type: txType,
-          subType: "regular",
-          amount,
-          description: desc,
-          note,
-          transactionDate: payDate,
-          metadata: { source: "debt_payment", debtId: d.id },
-        },
-        dbTx
-      );
-    }
-    return d;
-  });
-
+  const { debt } = await withTransaction((dbTx) =>
+    recordDebtPayment(req.user.id, req.params.id, req.body, dbTx)
+  );
   return ok(res, { debt: enrichDebt(debt) }, "Đã ghi nhận thanh toán");
 });

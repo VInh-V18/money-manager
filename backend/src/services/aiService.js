@@ -10,13 +10,15 @@ import {
   FixedExpense,
   AiChatSession,
   AiChatMessage,
-  sequelize,
+  AiPendingAction,
 } from "../models/index.js";
 import { AppError } from "../utils/errors.js";
 import { formatDate, addDays, today, startOfMonth, endOfMonth } from "../utils/date.js";
 import { calculateBudgetsSummary } from "./budgetService.js";
 import { createTransactionWithBalance } from "./transactionService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
+import { runAgent } from "../ai/agent.js";
+import { serializeAction } from "../ai/actions.js";
 
 const toNumber = (value) => Number(value || 0);
 const money = (value) => Math.round(toNumber(value));
@@ -641,194 +643,44 @@ export const detectAnomalies = async (userId) =>
       "Phát hiện chi tiêu bất thường trong 30 ngày qua: tìm giao dịch cao bất thường so với trung bình, danh mục đột ngột tăng, chi tiêu lặp lại không cần thiết và cảnh báo tài chính cần xử lý ngay.",
   });
 
-const smartModePrompts = {
-  advisor:
-    "Cố vấn tổng thể: đánh giá sức khỏe tài chính, ưu tiên hành động và giải thích trade-off.",
-  forecast:
-    "Dự báo: ước lượng dòng tiền cuối tháng/quý dựa trên dữ liệu hiện có, luôn nêu giả định.",
-  risk:
-    "Kiểm tra rủi ro: tìm ví âm, ngân sách vượt mức, nợ đến hạn, dòng tiền xấu và chi tiêu bất thường.",
-  budget:
-    "Lập kế hoạch: đề xuất ngân sách, mức chi mỗi ngày, mục tiêu tiết kiệm và việc cần làm trong tuần.",
-  transaction_parser:
-    "Tách giao dịch: trích xuất type, amount, category, wallet, date, description; nêu rõ trường còn thiếu.",
-};
-
-const buildConversationContext = (history = []) =>
-  history
-    .slice(-8)
-    .map((item) => `${item.role === "user" ? "User" : "Assistant"}: ${item.content}`)
-    .join("\n");
-
-const buildSmartPrompt = ({ context, message, mode, history }) => `
-Bạn là chatbot AI tài chính cá nhân cao cấp trong Money Manager. Bạn vừa là chuyên gia phân tích dữ liệu, vừa là cố vấn hành động hằng ngày.
-
-Nguyên tắc bắt buộc:
-- Chỉ dựa vào JSON tài chính và lịch sử hội thoại bên dưới; không bịa số liệu.
-- Trả lời bằng tiếng Việt tự nhiên, ngắn gọn nhưng đủ chi tiết để người dùng làm theo ngay.
-- Luôn ưu tiên: dòng tiền, khả năng thanh toán, nợ, ngân sách, chi tiêu lớn, mục tiêu tiết kiệm.
-- Nếu dữ liệu ít hoặc thiếu, nói rõ độ tin cậy thấp và cần thêm dữ liệu nào.
-- Không đưa lời khuyên đầu tư rủi ro cao, không cam kết lợi nhuận. Chỉ nêu nguyên tắc quản lý tiền.
-- Nếu câu hỏi là follow-up như "vậy làm sao", "chi tiết hơn", hãy dùng lịch sử hội thoại để hiểu ngữ cảnh.
-- Khi có thể, hãy đưa con số cụ thể: VND, %, số ngày, khoản mục, ví, danh mục.
-
-Chế độ hiện tại: ${smartModePrompts[mode] || smartModePrompts.advisor}
-
-Cách trả lời thông minh:
-1. Nếu người dùng hỏi nhanh: trả lời trực tiếp trước, sau đó mới phân tích.
-2. Nếu có rủi ro: đặt phần "Cần chú ý" lên gần đầu.
-3. Nếu lập kế hoạch: đưa checklist 3-7 việc làm được ngay.
-4. Nếu tách giao dịch: trả JSON dễ đọc và giải thích các trường còn thiếu.
-5. Kết thúc bằng 1 câu hỏi tiếp theo phù hợp để tiếp tục hội thoại.
-
-Lịch sử hội thoại gần nhất:
-${buildConversationContext(history) || "Chưa có lịch sử."}
-
-Dữ liệu tài chính dạng JSON:
-${JSON.stringify(context)}
-
-Câu hỏi hiện tại:
-${message}
-`;
-
-// ---- AI chat session helpers ----
+// ---- AI chat: uy quyen cho AI agent (src/ai/agent.js) ----
 export const listChatSessions = async (userId, { page = 1, limit = 20 } = {}) => {
-  const offset = (page - 1) * limit;
+  const p = Math.max(1, Number(page) || 1);
+  const l = Math.min(50, Math.max(1, Number(limit) || 20));
   const { count, rows } = await AiChatSession.findAndCountAll({
     where: { userId },
     order: [["updatedAt", "DESC"]],
-    limit: Number(limit),
-    offset,
+    limit: l,
+    offset: (p - 1) * l,
   });
-  return { total: count, page: Number(page), items: rows };
+  return { total: count, page: p, items: rows };
 };
 
 export const getChatSession = async (userId, sessionId) => {
   const session = await AiChatSession.findOne({ where: { id: sessionId, userId } });
   if (!session) throw new AppError("Phiên chat không tồn tại", 404);
-  const messages = await AiChatMessage.findAll({
-    where: { sessionId },
-    order: [["createdAt", "ASC"]],
-  });
-  return { session, messages };
+  const [messages, actions] = await Promise.all([
+    AiChatMessage.findAll({ where: { sessionId }, order: [["id", "ASC"]] }),
+    AiPendingAction.findAll({ where: { sessionId, userId }, order: [["id", "ASC"]] }),
+  ]);
+  return { session, messages, actions: actions.map(serializeAction) };
 };
 
 export const deleteChatSession = async (userId, sessionId) => {
   const session = await AiChatSession.findOne({ where: { id: sessionId, userId } });
   if (!session) throw new AppError("Phiên chat không tồn tại", 404);
+  await AiPendingAction.update(
+    { status: "cancelled", resolvedAt: new Date() },
+    { where: { sessionId, userId, status: "pending" } }
+  );
   await AiChatMessage.destroy({ where: { sessionId } });
   await session.destroy();
   return { deleted: true };
 };
 
-const _autoTitle = (message) => {
-  const clean = String(message || "").trim().replace(/\s+/g, " ");
-  return clean.length <= 60 ? clean : clean.slice(0, 57) + "...";
-};
-
-export const askFinancialAssistant = async (userId, { message, mode = "advisor", history = [], sessionId = null }) => {
-  if (!env.GEMINI_API_KEY) {
-    throw new AppError("Chưa cấu hình GEMINI_API_KEY trong backend/.env", 500);
-  }
-
-  // --- Load hoac tao session ---
-  let session = null;
-  let dbHistory = history;
-
-  if (sessionId) {
-    session = await AiChatSession.findOne({ where: { id: sessionId, userId } });
-  }
-  if (!session) {
-    session = await AiChatSession.create({
-      userId,
-      title: _autoTitle(message),
-    });
-  }
-
-  if (session) {
-    const prevMessages = await AiChatMessage.findAll({
-      where: { sessionId: session.id },
-      order: [["createdAt", "ASC"]],
-      limit: 16,
-    });
-    dbHistory = prevMessages.map((m) => ({ role: m.role, content: m.content }));
-  }
-
-  const context = await getFinancialContextCached(userId);
-  const prompt = buildSmartPrompt({ context, message, mode, history: dbHistory });
-
-  let smartPayload = null;
-  let usedModel = env.GEMINI_MODEL;
-  let lastError = null;
-
-  for (const model of getGeminiModels()) {
-    usedModel = model;
-    const smartUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const smartResponse = await fetch(smartUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": env.GEMINI_API_KEY,
-        },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: mode === "transaction_parser" ? 0.15 : 0.28,
-            topP: 0.85,
-            maxOutputTokens: 2200,
-          },
-        }),
-      });
-
-      smartPayload = await smartResponse.json().catch(() => ({}));
-      if (smartResponse.ok) {
-        lastError = null;
-        break;
-      }
-
-      const messageFromApi =
-        smartPayload?.error?.message || "Gemini API không phản hồi thành công";
-      lastError = new AppError(messageFromApi, smartResponse.status);
-
-      if (![429, 500, 502, 503, 504].includes(smartResponse.status)) break;
-      await sleep(700 * (attempt + 1));
-    }
-
-    if (!lastError) break;
-    if (![429, 500, 502, 503, 504].includes(lastError.statusCode)) break;
-  }
-
-  if (lastError) throw lastError;
-
-  const smartAnswer = extractGeminiText(smartPayload);
-  if (!smartAnswer) {
-    throw new AppError("Gemini không trả về nội dung phân tích", 502);
-  }
-
-  // --- Luu messages vao DB ---
-  if (session) {
-    await AiChatMessage.bulkCreate([
-      { sessionId: session.id, role: "user", content: message },
-      { sessionId: session.id, role: "assistant", content: smartAnswer },
-    ]);
-    await session.update({ updatedAt: new Date() });
-  }
-
-  return {
-    answer: smartAnswer,
-    mode,
-    model: usedModel,
-    sessionId: session?.id || null,
-    usage: smartPayload.usageMetadata || null,
-    contextSnapshot: {
-      generatedAt: context.generatedAt,
-      totalBalance: context.totals.totalBalance,
-      last30Days: context.totals.cashflow30,
-    },
-  };
-};
+/** Giu ten ham cu cho cac endpoint san co; ben trong la AI agent co tool-calling */
+export const askFinancialAssistant = (userId, { message, mode = "advisor", sessionId = null, onEvent, signal } = {}) =>
+  runAgent({ userId, message, mode, sessionId, onEvent, signal });
 
 export const scanReceiptOcrService = async (imagePath) => {
   if (!env.GEMINI_API_KEY) {

@@ -3,13 +3,15 @@ import rateLimit from "express-rate-limit";
 import * as ctrl from "../controllers/aiController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
 import { validate } from "../middlewares/validateMiddleware.js";
-import { aiChatSchema, aiTextSchema } from "../validations/aiValidation.js";
+import { aiChatSchema, aiTextSchema, aiActionListSchema } from "../validations/aiValidation.js";
 
 const router = express.Router();
 
 const aiLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 12,
+  skip: () => process.env.NODE_ENV === "test",
+  keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip),
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "AI đang nhận quá nhiều yêu cầu, vui lòng thử lại sau" },
@@ -17,8 +19,15 @@ const aiLimiter = rateLimit({
 
 router.use(protectedRoute);
 
+router.get("/status", ctrl.status);
 router.get("/context", ctrl.context);
 router.post("/chat", aiLimiter, validate(aiChatSchema), ctrl.chat);
+router.post("/chat/stream", aiLimiter, validate(aiChatSchema), ctrl.chatStream);
+
+// ===== Hanh dong AI de xuat =====
+router.get("/actions", validate(aiActionListSchema, "query"), ctrl.listPendingActions);
+router.post("/actions/:id/confirm", ctrl.confirmPendingAction);
+router.post("/actions/:id/cancel", ctrl.cancelPendingAction);
 router.post("/classify", validate(aiTextSchema), ctrl.classify);
 router.post("/natural-transaction", aiLimiter, validate(aiTextSchema), ctrl.naturalTransaction);
 router.get("/spending-total", ctrl.spendingTotal);
