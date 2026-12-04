@@ -1,4 +1,5 @@
 import api from "@/lib/axios";
+import type { ApiBody } from "@/types/api";
 import { notifyTransactionsChanged } from "@/lib/realtime";
 import { isNetworkError, offlineQueue } from "@/lib/offlineQueue";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -124,7 +125,7 @@ export const transactionService = {
       .then((r) => r.data.data.receiptUrl as string);
   },
 
-  update: (id: number, data: Record<string, unknown>) =>
+  update: (id: number, data: ApiBody<"/transactions/{id}", "put">) =>
     api.put(`/transactions/${id}`, data).then((r) => {
       const transaction = r.data.data.transaction as Transaction;
       notifyTransactionsChanged({ action: "update", ids: [transaction.id] });
@@ -150,29 +151,14 @@ export const transactionService = {
       return transaction;
     }),
 
-  createDailyWage: (data: {
-    walletId: number;
-    categoryId?: number;
-    dailyRate: number;
-    numberOfDays: number;
-    startDate: string;
-    description?: string;
-  }) =>
+  createDailyWage: (data: ApiBody<"/transactions/daily-wage", "post">) =>
     api.post("/transactions/daily-wage", data).then((r) => {
       const transaction = r.data.data.transaction as Transaction;
       notifyTransactionsChanged({ action: "create", ids: [transaction.id] });
       return transaction;
     }),
 
-  createHourlyWage: (data: {
-    walletId: number;
-    categoryId?: number;
-    hourlyRate: number;
-    numberOfHours: number;
-    workDate: string;
-    shift?: string;
-    description?: string;
-  }) =>
+  createHourlyWage: (data: ApiBody<"/transactions/hourly-wage", "post">) =>
     api.post("/transactions/hourly-wage", data).then((r) => {
       const transaction = r.data.data.transaction as Transaction;
       notifyTransactionsChanged({ action: "create", ids: [transaction.id] });

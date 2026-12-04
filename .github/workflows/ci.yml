@@ -25,6 +25,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - name: API types match docs/openapi.json
+        run: |
+          npm run gen:api
+          git diff --exit-code src/types/api.gen.ts || (echo "::error::src/types/api.gen.ts đã cũ. Chạy: cd frontend && npm run gen:api" && exit 1)
       - name: Unit tests (Vitest + Testing Library)
         run: npm run test:coverage
       - run: npm run build
@@ -47,12 +51,23 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: "3306"
       DB_NAME: money_manager_test
       DB_USER: root
       DB_PASSWORD: root
+      # test hang doi BullMQ chay voi Redis that (DB 15, bi xoa sach truoc khi test)
+      REDIS_TEST_URL: redis://127.0.0.1:6379/15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -63,6 +78,10 @@ jobs:
       - run: npm ci
       - name: Check backend syntax
         run: npm run check
+      - name: Type check (// @ts-check modules)
+        run: npm run typecheck
+      - name: OpenAPI document is up to date
+        run: npm run openapi:check
       - name: Unit + integration tests
         run: npm run test:coverage
       - name: Audit production dependencies (high+)

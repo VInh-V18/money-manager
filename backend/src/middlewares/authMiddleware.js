@@ -45,12 +45,14 @@ export const STAFF_ROLES = ["ADMIN", "SUPER_ADMIN", "SUPPORT", "AUDITOR"];
 /** Chi cho phep cac vai tro duoc liet ke */
 export const requireRoles = (...roles) => {
   const allowed = new Set(roles);
-  return (req, res, next) => {
+  const middleware = (req, res, next) => {
     if (!req.user || !allowed.has(req.user.role)) {
       return res.status(403).json({ success: false, message: "Bạn không có quyền thực hiện thao tác này" });
     }
     next();
   };
+  middleware.openapi = { roles }; // cho tai lieu OpenAPI
+  return middleware;
 };
 
 export const requireAdmin = requireRoles(...STAFF_ROLES);

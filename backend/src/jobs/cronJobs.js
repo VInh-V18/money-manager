@@ -30,6 +30,7 @@ import { forecastCashflow } from "../services/cashflowForecastService.js";
 import { formatMoney } from "../utils/money.js";
 import { getTransporter } from "../config/mail.js";
 import { reportPeriod, sendReportEmail } from "../services/emailReportService.js";
+import { isQueueEnabled, startEmailWorker, startJobQueue, stopJobQueue, withTimeout } from "./queue.js";
 
 export { withJobLock };
 
@@ -452,11 +453,35 @@ export const JOBS = [
 
 export const findJob = (name) => JOBS.find((job) => job.name === name);
 
-/** Chay ngay 1 job (admin bam "Chạy ngay" hoac test) */
+/** Chay ngay 1 job (admin bam "Chạy ngay", worker BullMQ, test) */
 export const runJobNow = (name, trigger = "manual") => {
   const job = findJob(name);
   if (!job) return null;
   return runMonitoredJob(job.name, job.handler, { trigger });
+};
+
+/**
+ * Khoi dong lich job: co Redis -> BullMQ (lich trong Redis, 1 lan / lich du nhieu instance),
+ * khong thi node-cron. Redis loi luc khoi dong -> lui ve node-cron, khong bo lo job.
+ */
+export const startScheduler = async () => {
+  if (isQueueEnabled()) {
+    try {
+      await withTimeout(startJobQueue(JOBS, (name, trigger) => runJobNow(name, trigger)), 15_000, "Khởi động BullMQ");
+      startEmailWorker();
+      return "bullmq";
+    } catch (err) {
+      logger.error(`[QUEUE] Không khởi động được BullMQ, dùng node-cron: ${err.message}`);
+      await stopJobQueue();
+    }
+  }
+  initCronJobs();
+  return "cron";
+};
+
+export const stopScheduler = async () => {
+  stopCronJobs();
+  await stopJobQueue();
 };
 
 /**

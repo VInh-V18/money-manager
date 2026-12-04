@@ -25,7 +25,8 @@ import feedbackRoute from "./routes/feedbackRoute.js";
 import adminRoute from "./routes/adminRoute.js";
 import currencyRoute from "./routes/currencyRoute.js";
 import importRoute from "./routes/importRoute.js";
-import { openApiDocument } from "./docs/openapi.js";
+import { buildOpenApiDocument } from "./docs/openapiGenerator.js";
+import { mountSwaggerUi } from "./docs/swaggerUi.js";
 import {
   budgetRouter,
   fixedRouter,
@@ -53,6 +54,28 @@ const writeLimiter = rateLimit({
   message: { success: false, message: "Quá nhiều yêu cầu ghi, vui lòng thử lại sau" },
   skip: (req) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS",
 });
+
+/** [duong dan sau /api, router, tag tai lieu] - dung chung cho mount va sinh OpenAPI */
+export const API_ROUTES = [
+  ["/auth", authRoute, "Auth"],
+  ["/wallets", walletRoute, "Wallets"],
+  ["/categories", categoryRoute, "Categories"],
+  ["/transactions", transactionRoute, "Transactions"],
+  ["/budgets", budgetRouter, "Budgets"],
+  ["/fixed-expenses", fixedRouter, "Fixed expenses"],
+  ["/goals", goalRouter, "Goals"],
+  ["/debts", debtRouter, "Debts"],
+  ["/templates", templateRouter, "Templates"],
+  ["/notifications", notifRouter, "Notifications"],
+  ["/reports", reportRoute, "Reports"],
+  ["/ai", aiRoute, "AI"],
+  ["/files", fileRoute, "Files"],
+  ["/feedback", feedbackRoute, "Feedback"],
+  ["/admin", adminRoute, "Admin"],
+  ["/currencies", currencyRoute, "Currencies"],
+  ["/imports", importRoute, "Imports"],
+  ["/health", healthRoute, "System"],
+];
 
 export const createApp = () => {
   const app = express();
@@ -115,27 +138,14 @@ export const createApp = () => {
   // File nguoi dung KHONG con phuc vu cong khai qua /uploads: xem /api/files (can dang nhap + dung chu)
 
   app.use("/api/health", healthRoute);
-  app.get("/api/docs/openapi.json", (req, res) => {
-    res.json(openApiDocument);
-  });
+  for (const [path, router] of API_ROUTES) app.use(`/api${path}`, router);
 
-  app.use("/api/auth", authRoute);
-  app.use("/api/wallets", walletRoute);
-  app.use("/api/categories", categoryRoute);
-  app.use("/api/transactions", transactionRoute);
-  app.use("/api/budgets", budgetRouter);
-  app.use("/api/fixed-expenses", fixedRouter);
-  app.use("/api/goals", goalRouter);
-  app.use("/api/debts", debtRouter);
-  app.use("/api/templates", templateRouter);
-  app.use("/api/notifications", notifRouter);
-  app.use("/api/reports", reportRoute);
-  app.use("/api/ai", aiRoute);
-  app.use("/api/files", fileRoute);
-  app.use("/api/feedback", feedbackRoute);
-  app.use("/api/admin", adminRoute);
-  app.use("/api/currencies", currencyRoute);
-  app.use("/api/imports", importRoute);
+  // Tai lieu API sinh tu route + zod (tat o production tru khi API_DOCS=true)
+  if (env.API_DOCS) {
+    const document = buildOpenApiDocument(API_ROUTES, { version: env.APP_VERSION });
+    app.get("/api/docs/openapi.json", (req, res) => res.json(document));
+    mountSwaggerUi(app, "/api/docs");
+  }
 
   app.get("/api", (req, res) => {
     res.json({ success: true, message: "Money Manager API" });

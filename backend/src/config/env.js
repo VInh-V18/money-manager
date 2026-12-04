@@ -88,6 +88,10 @@ const env = {
     .map((email) => email.trim())
     .filter(Boolean),
   DISABLE_JOBS: t("DISABLE_JOBS") === "true",
+  /** "auto" (mac dinh): co REDIS_URL thi dung hang doi BullMQ, khong thi node-cron. "cron": luon node-cron */
+  JOB_QUEUE: (t("JOB_QUEUE") || "auto").toLowerCase(),
+  /** /api/docs (Swagger UI) + /api/docs/openapi.json: mac dinh bat ngoai production */
+  API_DOCS: t("API_DOCS") ? t("API_DOCS") === "true" : (process.env.NODE_ENV || "development") !== "production",
   APP_VERSION: t("APP_VERSION") || t("RENDER_GIT_COMMIT").slice(0, 12) || "dev",
 
   UPLOAD_DIR: t("UPLOAD_DIR") || "uploads",
