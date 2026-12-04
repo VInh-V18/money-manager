@@ -112,6 +112,14 @@ export interface Wallet {
   createdAt: string;
 }
 
+/** Vi nguoi khac chia se cho minh */
+export interface SharedWallet extends Wallet {
+  shared: true;
+  sharedRole: "editor" | "viewer";
+  membershipId: number;
+  owner: { id: number; displayName: string } | null;
+}
+
 export interface WalletWithTransactions extends Wallet {
   Transactions?: Transaction[];
 }
@@ -180,6 +188,9 @@ export interface Transaction {
   createdAt: string;
   deletedAt?: string | null;
   Wallet?: Wallet;
+  /** vi chia se: thanh vien da ghi giao dich nay */
+  createdBy?: { id: number; displayName: string } | null;
+  createdByUserId?: number | null;
   Category?: Category;
 }
 

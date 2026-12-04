@@ -1,3 +1,4 @@
+import { notifyTransactionsChanged, notifyWalletsChanged } from "@/lib/realtime";
 import { create } from "zustand";
 import { toast } from "sonner";
 import { getSocket } from "@/lib/socket";
@@ -49,7 +50,21 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
       toastFn(data.title, { description: data.message });
     };
 
+    // du lieu doi tu thiet bi khac / thanh vien vi chia se -> tai lai phan lien quan
+    const onDataChanged = (data: { entity: string; action: string; ids?: number[]; walletIds?: number[] }) => {
+      if (data.entity === "transaction") {
+        notifyTransactionsChanged({ action: "update", ids: data.ids });
+        notifyWalletsChanged({ action: "update", ids: data.walletIds });
+      } else {
+        notifyWalletsChanged({ action: "update", ids: data.walletIds || data.ids });
+      }
+    };
+
     socket.on("notification:new", handler);
-    return () => socket.off("notification:new", handler);
+    socket.on("data:changed", onDataChanged);
+    return () => {
+      socket.off("notification:new", handler);
+      socket.off("data:changed", onDataChanged);
+    };
   },
 }));

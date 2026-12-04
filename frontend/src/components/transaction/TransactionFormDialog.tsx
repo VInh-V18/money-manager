@@ -15,7 +15,7 @@ import { walletService, categoryService } from "@/services/walletService";
 import { getErrorMessage } from "@/lib/axios";
 import { fetchAssetObjectUrl, isPrivateAsset } from "@/lib/assets";
 import { toISODate, currencyDecimals } from "@/lib/utils";
-import type { Transaction, Wallet, Category } from "@/types";
+import type { Transaction, Wallet, Category, SharedWallet } from "@/types";
 
 const schema = z.object({
   type: z.enum(["income", "expense"]),
@@ -36,9 +36,11 @@ interface Props {
   onClose: () => void;
   transaction?: Transaction | null;
   onSaved: () => void;
+  /** Ghi vao vi duoc chia se: chi vi nay, danh muc lay theo chu vi */
+  sharedWallet?: SharedWallet | null;
 }
 
-export function TransactionFormDialog({ open, onClose, transaction, onSaved }: Props) {
+export function TransactionFormDialog({ open, onClose, transaction, onSaved, sharedWallet = null }: Props) {
   const isEdit = !!transaction;
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -70,13 +72,21 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved }: P
 
   useEffect(() => {
     if (!open) return;
+    if (sharedWallet) {
+      setWallets([sharedWallet]);
+      walletService
+        .categoriesOf(sharedWallet.id)
+        .then(setCategories)
+        .catch((e) => toast.error(getErrorMessage(e)));
+      return;
+    }
     Promise.all([walletService.list(), categoryService.list()])
       .then(([w, c]) => {
         setWallets(w.wallets.filter((x) => x.isActive));
         setCategories(c);
       })
       .catch((e) => toast.error(getErrorMessage(e)));
-  }, [open]);
+  }, [open, sharedWallet]);
 
   useEffect(() => {
     if (transaction) {
@@ -306,9 +316,11 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved }: P
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Label>Danh mục</Label>
-                <Button type="button" variant="ghost" size="sm" onClick={classifyCategory} loading={classifying}>
-                  AI phân loại
-                </Button>
+                {!sharedWallet && (
+                  <Button type="button" variant="ghost" size="sm" onClick={classifyCategory} loading={classifying}>
+                    AI phân loại
+                  </Button>
+                )}
               </div>
               <Controller
                 control={control}

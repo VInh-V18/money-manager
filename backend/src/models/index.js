@@ -29,6 +29,7 @@ import JobRunModel from "./JobRun.js";
 import WalletReconciliationModel from "./WalletReconciliation.js";
 import ExchangeRateModel from "./ExchangeRate.js";
 import RecurringDismissalModel from "./RecurringDismissal.js";
+import WalletMemberModel from "./WalletMember.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -58,6 +59,7 @@ const JobRun = JobRunModel(sequelize);
 const WalletReconciliation = WalletReconciliationModel(sequelize);
 const ExchangeRate = ExchangeRateModel(sequelize);
 const RecurringDismissal = RecurringDismissalModel(sequelize);
+const WalletMember = WalletMemberModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -135,6 +137,14 @@ WalletReconciliation.belongsTo(User, { foreignKey: "userId" });
 
 User.hasMany(RecurringDismissal, { foreignKey: "userId", onDelete: "CASCADE" });
 RecurringDismissal.belongsTo(User, { foreignKey: "userId" });
+
+// Vi chia se
+Wallet.hasMany(WalletMember, { foreignKey: "walletId", as: "members", onDelete: "CASCADE" });
+WalletMember.belongsTo(Wallet, { foreignKey: "walletId" });
+User.hasMany(WalletMember, { foreignKey: "userId", onDelete: "CASCADE" });
+WalletMember.belongsTo(User, { foreignKey: "userId", as: "member" });
+WalletMember.belongsTo(User, { foreignKey: "invitedByUserId", as: "invitedBy" });
+Transaction.belongsTo(User, { foreignKey: "createdByUserId", as: "createdBy", constraints: false });
 
 // Category - cay cha con (self reference)
 Category.hasMany(Category, { foreignKey: "parentId", as: "children" });
@@ -234,6 +244,7 @@ export {
   WalletReconciliation,
   ExchangeRate,
   RecurringDismissal,
+  WalletMember,
 };
 
 export default {
@@ -265,4 +276,5 @@ export default {
   WalletReconciliation,
   ExchangeRate,
   RecurringDismissal,
+  WalletMember,
 };

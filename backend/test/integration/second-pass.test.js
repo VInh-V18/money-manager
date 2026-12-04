@@ -16,7 +16,9 @@ import {
   Notification,
   Transaction,
   Wallet,
+  ExchangeRate,
 } from "../../src/models/index.js";
+import { invalidateRateCache } from "../../src/services/currencyService.js";
 import { generateDueFixedExpenses } from "../../src/services/fixedExpenseService.js";
 import {
   parseAmount,
@@ -64,6 +66,9 @@ describe("Ví: tiền tệ, xóa, tắt hoạt động", () => {
   });
 
   it("tổng số dư không cộng lẫn ngoại tệ, có tách theo từng loại tiền", async () => {
+    // chua co ty gia -> vi ngoai te khong duoc cong vao tong (khong quy doi sai)
+    await ExchangeRate.destroy({ where: {} });
+    invalidateRateCache();
     const { user, auth } = await createUser();
     await createWallet(user.id, { balance: 1_000_000 });
     await createWallet(user.id, { balance: 500_000 });

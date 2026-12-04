@@ -47,7 +47,7 @@ export function StatementImportDialog({ open, onClose }: Props) {
       .catch(() => setWallets([]));
     categoryService
       .list()
-      .then((list) => setCategories(list.flatMap((c) => [c, ...(c.children || [])])))
+      .then(setCategories)
       .catch(() => setCategories([]));
   }, [open]);
 

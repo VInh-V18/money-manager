@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRightLeft, History, Plus, Pencil, Scale, Trash2, Wallet as WalletIcon } from "lucide-react";
+import { ArrowRightLeft, Check, History, LogOut, Plus, Pencil, Scale, Share2, Trash2, Users, Wallet as WalletIcon, X } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,14 @@ import { WalletFormDialog } from "@/components/wallet/WalletFormDialog";
 import { WalletBalanceHistoryDialog } from "@/components/wallet/WalletBalanceHistoryDialog";
 import { WalletTransferDialog } from "@/components/wallet/WalletTransferDialog";
 import { WalletReconcileDialog } from "@/components/wallet/WalletReconcileDialog";
+import { WalletMembersDialog } from "@/components/wallet/WalletMembersDialog";
+import { SharedWalletDialog } from "@/components/wallet/SharedWalletDialog";
+import type { WalletInvitation } from "@/services/walletService";
 import { walletService } from "@/services/walletService";
 import { getErrorMessage } from "@/lib/axios";
 import { onTransactionsChanged, onWalletsChanged } from "@/lib/realtime";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import type { Wallet } from "@/types";
+import type { SharedWallet, Wallet } from "@/types";
 
 const TYPE_LABELS: Record<string, string> = {
   cash: "Tiền mặt",
@@ -39,14 +42,21 @@ export default function WalletPage() {
   const [editing, setEditing] = useState<Wallet | null>(null);
   const [historyWallet, setHistoryWallet] = useState<Wallet | null>(null);
   const [reconcileWallet, setReconcileWallet] = useState<Wallet | null>(null);
+  const [sharingWallet, setSharingWallet] = useState<Wallet | null>(null);
+  const [sharedWallets, setSharedWallets] = useState<SharedWallet[]>([]);
+  const [openShared, setOpenShared] = useState<SharedWallet | null>(null);
+  const [invitations, setInvitations] = useState<WalletInvitation[]>([]);
   const [deleting, setDeleting] = useState<Wallet | null>(null);
   const [delLoading, setDelLoading] = useState(false);
 
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const { wallets, totalBalance, baseCurrency = "VND", balancesByCurrency = {}, unconverted = [] } = await walletService.list();
+      const { wallets, totalBalance, baseCurrency = "VND", balancesByCurrency = {}, unconverted = [], sharedWallets = [] } =
+        await walletService.list();
       setWallets(wallets);
+      setSharedWallets(sharedWallets);
+      walletService.invitations().then(setInvitations).catch(() => setInvitations([]));
       setTotalBalance(totalBalance);
       setBaseCurrency(baseCurrency);
       setUnconverted(unconverted);
@@ -102,6 +112,49 @@ export default function WalletPage() {
         }
       />
 
+      {invitations.length > 0 && (
+        <div className="mb-4 space-y-2">
+          {invitations.map((inv) => (
+            <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+              <span>
+                <b>{inv.invitedBy?.displayName || "Ai đó"}</b> mời bạn {inv.role === "editor" ? "cùng ghi chép" : "xem"} ví{" "}
+                <b>{inv.wallet.name}</b>
+              </span>
+              <span className="flex gap-2">
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      await walletService.respondInvitation(inv.id, true);
+                      toast.success(`Đã tham gia ví "${inv.wallet.name}"`);
+                      void load({ silent: true });
+                    } catch (err) {
+                      toast.error(getErrorMessage(err));
+                    }
+                  }}
+                >
+                  <Check className="size-4" /> Chấp nhận
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    try {
+                      await walletService.respondInvitation(inv.id, false);
+                      setInvitations((list) => list.filter((x) => x.id !== inv.id));
+                    } catch (err) {
+                      toast.error(getErrorMessage(err));
+                    }
+                  }}
+                >
+                  <X className="size-4" /> Từ chối
+                </Button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="mb-4 flex justify-end">
         <Button
           variant="outline"
@@ -138,6 +191,17 @@ export default function WalletPage() {
                 <div className="flex items-start justify-between mb-3">
                   <IconBubble icon={w.icon} color={w.color} size="lg" />
                   <div className="flex gap-1">
+                    {w.isActive && (
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() => setSharingWallet(w)}
+                        title="Chia sẻ ví với người thân"
+                        aria-label={`Chia sẻ ${w.name}`}
+                      >
+                        <Share2 className="size-4" />
+                      </Button>
+                    )}
                     {w.isActive && (
                       <Button
                         size="icon-sm"
@@ -209,6 +273,56 @@ export default function WalletPage() {
         wallets={wallets}
         onSaved={() => load({ silent: true })}
       />
+
+      {sharedWallets.length > 0 && (
+        <div className="mt-8">
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+            <Users className="size-5" /> Ví được chia sẻ với bạn
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {sharedWallets.map((w) => (
+              <Card key={w.id} className="card-hover">
+                <CardContent className="p-5">
+                  <div className="mb-3 flex items-start justify-between">
+                    <IconBubble icon={w.icon} color={w.color} size="lg" />
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      title="Rời ví"
+                      aria-label={`Rời ví ${w.name}`}
+                      onClick={async () => {
+                        try {
+                          await walletService.removeMember(w.id, w.membershipId);
+                          toast.success("Đã rời ví");
+                          void load({ silent: true });
+                        } catch (err) {
+                          toast.error(getErrorMessage(err));
+                        }
+                      }}
+                    >
+                      <LogOut className="size-4" />
+                    </Button>
+                  </div>
+                  <h3 className="text-lg font-semibold">{w.name}</h3>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    <Badge variant="secondary">{w.sharedRole === "editor" ? "Được ghi chép" : "Chỉ xem"}</Badge>
+                    <Badge variant="outline">của {w.owner?.displayName || "người khác"}</Badge>
+                  </div>
+                  <p className="mt-3 text-2xl font-bold" style={{ color: w.color }}>
+                    {formatCurrency(w.balance, w.currency)}
+                  </p>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={() => setOpenShared(w)}>
+                    Xem giao dịch
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <WalletMembersDialog wallet={sharingWallet} onClose={() => setSharingWallet(null)} />
+      <SharedWalletDialog wallet={openShared} onClose={() => setOpenShared(null)} />
 
       <WalletReconcileDialog
         open={!!reconcileWallet}

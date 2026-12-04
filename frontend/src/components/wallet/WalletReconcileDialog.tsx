@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Scale } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -65,10 +65,8 @@ export function WalletReconcileDialog({ open, onClose, wallet, onSaved }: Props)
     setCategoryId("none");
   }, [open, mode, diffType, diff === 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const flatCategories = useMemo(
-    () => categories.flatMap((c) => [c, ...(c.children || [])]),
-    [categories]
-  );
+  // API tra ve moi danh muc (ca con) o cap ngoai cung -> khong can trai phang
+  const flatCategories = categories;
 
   const submit = async () => {
     if (!wallet) return;

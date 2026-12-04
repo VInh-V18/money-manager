@@ -64,3 +64,10 @@ export const reconcileWalletSchema = z.object({
   note: z.string().trim().max(500).nullable().optional(),
   date: dateOnly().optional(),
 });
+
+export const inviteMemberSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Email không hợp lệ").max(255),
+  role: z.enum(["editor", "viewer"]).default("editor"),
+});
+
+export const memberRoleSchema = z.object({ role: z.enum(["editor", "viewer"]) });
