@@ -120,3 +120,14 @@ export const computeNextDueDate = (
       return shiftMonths(1);
   }
 };
+
+/**
+ * So ngay lich tu `from` den `to` (to - from), ca hai deu la ngay (YYYY-MM-DD hoac Date).
+ * Khong dung new Date("YYYY-MM-DD") (UTC) -> khong lech 1 ngay o mui gio am / khi doi gio.
+ */
+export const daysBetween = (from, to) => {
+  const a = parseDateOnly(from);
+  const b = parseDateOnly(to);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null;
+  return Math.round((b - a) / 86_400_000);
+};

@@ -159,7 +159,13 @@ export const importTransactionsCsv = asyncHandler(async (req, res) => {
     throw badRequest("Vui lòng chọn file CSV");
   }
   const result = await importTransactionsFromCsv(req.user.id, req.file.buffer.toString("utf8"));
-  return ok(res, result, `Đã import ${result.imported} giao dịch`);
+  return ok(
+    res,
+    result,
+    `Đã import ${result.imported} giao dịch` +
+      (result.skipped ? `, bỏ qua ${result.skipped} dòng trùng` : "") +
+      (result.failed ? `, ${result.failed} dòng lỗi` : "")
+  );
 });
 
 // === Helper preset ranges (cho quick filter) ===

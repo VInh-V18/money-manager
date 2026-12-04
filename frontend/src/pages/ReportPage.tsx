@@ -156,7 +156,11 @@ export default function ReportPage() {
     try {
       const result = await reportService.importTransactionsCsv(file);
       setImportErrors(result.errors || []);
-      toast.success(`Đã import ${result.imported} giao dịch, lỗi ${result.failed}`);
+      toast.success(
+        `Đã import ${result.imported} giao dịch` +
+          (result.skipped ? `, bỏ qua ${result.skipped} dòng trùng` : "") +
+          (result.failed ? `, ${result.failed} dòng lỗi` : "")
+      );
       void load({ silent: true });
     } catch (err) {
       toast.error(getErrorMessage(err));

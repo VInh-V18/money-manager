@@ -8,13 +8,27 @@ export function cn(...inputs: ClassValue[]) {
 /** Format số tiền VND */
 export function formatCurrency(
   amount: number | string | null | undefined,
-  currency = "VND"
+  currency: string | null | undefined = "VND"
 ): string {
   const n = Number(amount || 0);
-  if (currency === "VND") {
+  if (!currency || currency.toUpperCase() === "VND") {
     return new Intl.NumberFormat("vi-VN").format(Math.round(n)) + " ₫";
   }
-  return new Intl.NumberFormat("vi-VN", { style: "currency", currency }).format(n);
+  try {
+    return new Intl.NumberFormat("vi-VN", { style: "currency", currency: currency.toUpperCase() }).format(n);
+  } catch {
+    // ma tien te la -> Intl nem RangeError, khong de vo ca trang
+    return `${new Intl.NumberFormat("vi-VN").format(n)} ${currency}`;
+  }
+}
+
+/**
+ * Chuoi ngay thuan "YYYY-MM-DD" phai doc theo gio dia phuong:
+ * new Date("2026-12-04") la 00:00 UTC -> o mui gio am hien thanh 03/12.
+ */
+function toLocalDate(d: string | Date): Date {
+  if (d instanceof Date) return d;
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? parseISODate(d) : new Date(d);
 }
 
 /** Format số tiền ngắn gọn cho card thống kê: 1.5tr, 250k */
@@ -31,7 +45,8 @@ export function formatCompact(amount: number | string | null | undefined): strin
 /** Format ngày dd/MM/yyyy */
 export function formatDate(d: string | Date | null | undefined): string {
   if (!d) return "";
-  const date = typeof d === "string" ? new Date(d) : d;
+  const date = toLocalDate(d);
+  if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("vi-VN");
 }
 
@@ -51,7 +66,7 @@ export function formatDateTime(d: string | Date | null | undefined): string {
 /** Định dạng "hôm nay / hôm qua / 3 ngày trước" */
 export function formatRelative(d: string | Date | null | undefined): string {
   if (!d) return "";
-  const date = typeof d === "string" ? new Date(d) : d;
+  const date = toLocalDate(d);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const target = new Date(date);

@@ -4,7 +4,12 @@ import type { Wallet, Category, PaginatedResult, Transaction, WalletBalanceHisto
 
 export const walletService = {
   list: () =>
-    api.get("/wallets").then((r) => r.data.data as { wallets: Wallet[]; totalBalance: number }),
+    api.get("/wallets").then((r) => r.data.data as {
+        wallets: Wallet[];
+        totalBalance: number;
+        baseCurrency?: string;
+        balancesByCurrency?: Record<string, number>;
+      }),
 
   get: (id: number) =>
     api.get(`/wallets/${id}`).then((r) => r.data.data.wallet as Wallet),

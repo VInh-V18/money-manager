@@ -87,7 +87,7 @@ export const reportService = {
     fd.append("csv", file);
     return api
       .post("/reports/import/transactions-csv", fd, { headers: { "Content-Type": "multipart/form-data" } })
-      .then((r) => r.data.data as { imported: number; failed: number; errors: Array<{ line: number; reason: string }> });
+      .then((r) => r.data.data as { imported: number; skipped?: number; failed: number; errors: Array<{ line: number; reason: string }> });
   },
 };
 

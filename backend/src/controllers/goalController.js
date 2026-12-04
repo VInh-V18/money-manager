@@ -5,6 +5,7 @@ import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
 import { FinancialGoal } from "../models/index.js";
 import { contributeToGoal, withdrawFromGoalBalance } from "../services/goalService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
+import { daysBetween, today } from "../utils/date.js";
 
 const enrichGoal = (g) => {
   const target = Number(g.targetAmount);
@@ -14,10 +15,7 @@ const enrichGoal = (g) => {
   let daysLeft = null;
   let suggestedDaily = null;
   if (g.targetDate) {
-    daysLeft = Math.max(
-      0,
-      Math.ceil((new Date(g.targetDate) - new Date()) / (1000 * 60 * 60 * 24))
-    );
+    daysLeft = Math.max(0, daysBetween(today(), g.targetDate) ?? 0);
     if (daysLeft > 0 && remaining > 0) {
       suggestedDaily = Math.ceil(remaining / daysLeft);
     }

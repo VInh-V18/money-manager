@@ -1,8 +1,17 @@
 import { Op, fn, col } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError } from "../utils/errors.js";
-import { Wallet, Transaction, WalletBalanceHistory } from "../models/index.js";
+import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import {
+  Wallet,
+  Transaction,
+  WalletBalanceHistory,
+  WalletTransfer,
+  FixedExpense,
+  ExpenseTemplate,
+  FinancialGoal,
+} from "../models/index.js";
+import { summarizeBalances } from "../services/walletService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { transferBetweenWallets } from "../services/transactionService.js";
 import { writeActivityLog } from "../services/activityLogService.js";
@@ -16,12 +25,11 @@ export const listWallets = asyncHandler(async (req, res) => {
     ],
   });
 
-  // tinh tong so du (loai vi excludeFromTotal)
-  const totalBalance = wallets
-    .filter((w) => w.isActive && !w.excludeFromTotal)
-    .reduce((sum, w) => sum + Number(w.balance), 0);
+  // Tong so du chi cong cac vi cung loai tien chinh (VND); vi ngoai te
+  // duoc tach rieng trong balancesByCurrency thay vi cong lan vao nhau.
+  const { totalBalance, baseCurrency, balancesByCurrency } = summarizeBalances(wallets);
 
-  return ok(res, { wallets, totalBalance });
+  return ok(res, { wallets, totalBalance, baseCurrency, balancesByCurrency });
 });
 
 export const getWallet = asyncHandler(async (req, res) => {
@@ -57,6 +65,19 @@ export const updateWallet = asyncHandler(async (req, res) => {
 
   // balance/initialBalance không được update trực tiếp qua API này
   const { name, type, currency, color, icon, note, lowBalanceThreshold, isActive, excludeFromTotal } = req.body;
+  // Doi loai tien khi vi da co giao dich/chuyen tien -> so lieu cu bi hieu sai
+  // (100000 VND thanh 100000 USD). Chi cho doi khi vi con trong.
+  if (currency !== undefined && currency !== (wallet.currency || "VND")) {
+    const used =
+      (await Transaction.count({ where: { walletId: wallet.id }, paranoid: false })) +
+      (await WalletTransfer.count({
+        where: { [Op.or]: [{ fromWalletId: wallet.id }, { toWalletId: wallet.id }] },
+      }));
+    if (used > 0) {
+      throw badRequest("Không thể đổi loại tiền của ví đã có giao dịch. Hãy tạo ví mới với loại tiền khác.");
+    }
+  }
+
   const oldValue = wallet.toJSON();
   await wallet.update({ name, type, currency, color, icon, note, lowBalanceThreshold, isActive, excludeFromTotal });
   await writeActivityLog({
@@ -84,9 +105,30 @@ export const deleteWallet = asyncHandler(async (req, res) => {
     });
   }
 
-  // soft delete (paranoid)
+  const transferCount = await WalletTransfer.count({
+    where: { [Op.or]: [{ fromWalletId: wallet.id }, { toWalletId: wallet.id }] },
+  });
+  if (transferCount > 0) {
+    throw badRequest(
+      `Ví này còn ${transferCount} lần chuyển tiền trong lịch sử. Hãy tắt hoạt động thay vì xóa.`
+    );
+  }
+
+  // Khoan chi co dinh dang chay ma tro vao vi da xoa -> cron bao loi moi ky
+  const activeFixed = await FixedExpense.count({ where: { walletId: wallet.id, isActive: true } });
+  if (activeFixed > 0) {
+    throw badRequest(
+      `Ví đang được dùng bởi ${activeFixed} khoản chi cố định. Hãy đổi ví hoặc tắt các khoản đó trước.`
+    );
+  }
+
+  // soft delete (paranoid) + go lien ket mem (mau GD, muc tieu) khoi vi
   const oldValue = wallet.toJSON();
-  await wallet.destroy();
+  await withTransaction(async (dbTx) => {
+    await ExpenseTemplate.update({ walletId: null }, { where: { walletId: wallet.id }, transaction: dbTx });
+    await FinancialGoal.update({ walletId: null }, { where: { walletId: wallet.id }, transaction: dbTx });
+    await wallet.destroy({ transaction: dbTx });
+  });
   await writeActivityLog({
     userId: req.user.id,
     action: "delete",

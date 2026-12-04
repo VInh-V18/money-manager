@@ -3,7 +3,12 @@ import rateLimit from "express-rate-limit";
 import * as ctrl from "../controllers/aiController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
 import { validate } from "../middlewares/validateMiddleware.js";
-import { aiChatSchema, aiTextSchema, aiActionListSchema } from "../validations/aiValidation.js";
+import {
+  aiChatSchema,
+  aiTextSchema,
+  aiActionListSchema,
+  aiSpendingTotalSchema,
+} from "../validations/aiValidation.js";
 
 const router = express.Router();
 
@@ -30,7 +35,7 @@ router.post("/actions/:id/confirm", ctrl.confirmPendingAction);
 router.post("/actions/:id/cancel", ctrl.cancelPendingAction);
 router.post("/classify", validate(aiTextSchema), ctrl.classify);
 router.post("/natural-transaction", aiLimiter, validate(aiTextSchema), ctrl.naturalTransaction);
-router.get("/spending-total", ctrl.spendingTotal);
+router.get("/spending-total", validate(aiSpendingTotalSchema, "query"), ctrl.spendingTotal);
 router.get("/monthly-analysis", aiLimiter, ctrl.monthlyAnalysis);
 router.get("/savings", aiLimiter, ctrl.savings);
 router.get("/report", aiLimiter, ctrl.report);

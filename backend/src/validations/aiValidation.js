@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dateOnly } from "./common.js";
 
 export const aiChatSchema = z.object({
   message: z.string().trim().min(1).max(2000),
@@ -17,3 +18,13 @@ export const aiActionListSchema = z.object({
   status: z.enum(["pending", "executed", "cancelled", "failed", "expired"]).optional(),
   sessionId: z.coerce.number().int().positive().optional(),
 });
+
+export const aiSpendingTotalSchema = z
+  .object({
+    fromDate: dateOnly().optional(),
+    toDate: dateOnly().optional(),
+  })
+  .refine((d) => !d.fromDate || !d.toDate || d.fromDate <= d.toDate, {
+    message: "fromDate phải trước hoặc bằng toDate",
+    path: ["toDate"],
+  });

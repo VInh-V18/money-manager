@@ -185,6 +185,13 @@ const detectAbnormalExpense = async (tx, dbTx) => {
   );
 };
 
+/** Vi da tat hoat dong khong nhan giao dich moi (ke ca tu cron / AI / mau). */
+export const assertActiveWallet = (wallet) => {
+  if (wallet && wallet.isActive === false) {
+    throw badRequest(`Ví "${wallet.name}" đã tắt hoạt động, không thể ghi giao dịch mới`);
+  }
+};
+
 /**
  * Tao giao dich + cap nhat so du vi (atomic)
  */
@@ -198,6 +205,7 @@ export const createTransactionWithBalance = async (
   await assertOwnedCategory(userId, data.categoryId, { type: data.type, transaction: dbTx });
   const wallets = await lockWallets([data.walletId], dbTx, { userId });
   const wallet = wallets.get(Number(data.walletId));
+  assertActiveWallet(wallet);
 
   if (data.type === "expense" && !allowNegative) {
     assertSufficient(wallet, toCents(data.amount));
@@ -236,6 +244,9 @@ export const updateTransactionWithBalance = async (
   const wallets = await lockWallets([tx.walletId, targetWalletId], dbTx, { userId });
   const oldWallet = wallets.get(Number(tx.walletId));
   const newWallet = wallets.get(targetWalletId);
+
+  // chuyen GD sang vi da tat hoat dong -> chan (sua tai cho tren vi cu van cho phep)
+  if (targetWalletId !== Number(tx.walletId)) assertActiveWallet(newWallet);
 
   // 1. hoan tac GD cu
   await applyTxToWallet(tx, oldWallet, -1, "transaction_update_rollback", dbTx);

@@ -25,7 +25,8 @@ export function CurrencyInput({ value, onChange, ...props }: Props) {
       value={display}
       onChange={(e) => {
         // bo tat ca ki tu khong phai so
-        const raw = e.target.value.replace(/\D/g, "");
+        // toi da 12 chu so (backend gioi han ~1 nghin ty) -> khong vuot Number an toan
+        const raw = e.target.value.replace(/\D/g, "").slice(0, 12);
         onChange(raw ? Number(raw) : 0);
       }}
       {...props}

@@ -8,6 +8,7 @@ import {
   today,
   computeNextDueDate,
   addDays,
+  daysBetween,
 } from "../utils/date.js";
 import { createTransactionWithBalance } from "./transactionService.js";
 import { createNotification } from "./notificationService.js";
@@ -101,7 +102,23 @@ export const generateDueFixedExpenses = async (userId = null) => {
 
         // chi xet vi cua chinh chu khoan chi (du lieu cu co the tro sai vi)
         const wallet = await Wallet.findOne({ where: { id: fe.walletId, userId: fe.userId }, transaction: dbTx });
-        if (!wallet || toCents(wallet.balance) < toCents(fe.amount)) {
+        if (!wallet || !wallet.isActive) {
+          // vi da xoa / tat -> khong tru tien, nhac user doi vi (van day ky de khong spam)
+          await fe.update({ nextDueDate }, { transaction: dbTx });
+          await createNotification(
+            fe.userId,
+            {
+              type: "fixed_expense_due",
+              severity: "warning",
+              title: "Khoản chi cố định chưa được trừ",
+              message: `Ví của khoản "${fe.name}" đã bị xóa hoặc tắt hoạt động. Hãy chọn ví khác cho khoản chi này.`,
+              relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
+            },
+            dbTx
+          );
+          return "warned";
+        }
+        if (toCents(wallet.balance) < toCents(fe.amount)) {
           // van day nextDueDate de tranh lap canh bao moi ngay
           await fe.update({ nextDueDate }, { transaction: dbTx });
           await createNotification(
@@ -111,7 +128,7 @@ export const generateDueFixedExpenses = async (userId = null) => {
               severity: "danger",
               title: "Ví không đủ tiền cho khoản chi cố định",
               message: `Khoản "${fe.name}" (${Number(fe.amount)}) đến hạn nhưng ví "${
-                wallet?.name || "?"
+                wallet.name
               }" không đủ tiền`,
               relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
             },
@@ -170,9 +187,7 @@ export const generateDueFixedExpenses = async (userId = null) => {
   });
 
   for (const fe of upcoming) {
-    const daysUntil = Math.floor(
-      (new Date(fe.nextDueDate) - today()) / (1000 * 60 * 60 * 24)
-    );
+    const daysUntil = daysBetween(today(), fe.nextDueDate);
     if (daysUntil > 0 && daysUntil <= fe.remindDaysBefore) {
       await createNotification(fe.userId, {
         type: "fixed_expense_due",

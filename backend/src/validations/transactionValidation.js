@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { money, moneyNonNegative, boolish } from "./common.js";
+import { money, moneyNonNegative, boolish, dateOnly } from "./common.js";
 
 const subTypeEnum = z.enum([
   "regular",
@@ -30,7 +30,7 @@ export const createTransactionSchema = z.object({
   amount: money("Số tiền phải > 0"),
   description: z.string().max(255).optional().nullable(),
   note: z.string().max(1000).optional().nullable(),
-  transactionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày phải dạng YYYY-MM-DD"),
+  transactionDate: dateOnly("Ngày phải dạng YYYY-MM-DD"),
   transactionTime: z
     .string()
     .regex(/^\d{2}:\d{2}(:\d{2})?$/, "Giờ phải dạng HH:MM hoặc HH:MM:SS")
@@ -51,7 +51,7 @@ export const updateTransactionSchema = z.object({
   amount: money().optional(),
   description: z.string().max(255).optional().nullable(),
   note: z.string().max(1000).optional().nullable(),
-  transactionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  transactionDate: dateOnly().optional(),
   transactionTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional().nullable(),
   receiptUrl: z.string().max(1000).optional().nullable(),
   metadata: z.record(z.string(), z.any()).optional().nullable(),
@@ -72,8 +72,8 @@ export const listTransactionQuerySchema = z.object({
   walletId: z.coerce.number().int().positive().optional(),
   categoryId: z.coerce.number().int().positive().optional(),
   // YYYY-MM-DD
-  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  fromDate: dateOnly().optional(),
+  toDate: dateOnly().optional(),
   minAmount: moneyNonNegative().optional(),
   maxAmount: moneyNonNegative().optional(),
   search: z.string().max(255).optional(),
@@ -90,7 +90,7 @@ export const createDailyWageSchema = z.object({
   categoryId: z.coerce.number().int().positive().optional().nullable(),
   dailyRate: money(),
   numberOfDays: z.coerce.number().int().positive().max(366, "Tối đa 366 ngày"),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startDate: dateOnly(),
   description: z.string().max(255).optional().nullable(),
 });
 
@@ -99,7 +99,7 @@ export const createHourlyWageSchema = z.object({
   categoryId: z.coerce.number().int().positive().optional().nullable(),
   hourlyRate: money(),
   numberOfHours: z.coerce.number().positive().max(744, "Tối đa 744 giờ (1 tháng)"),
-  workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  workDate: dateOnly(),
   shift: z.string().max(50).optional().nullable(),
   description: z.string().max(255).optional().nullable(),
 });

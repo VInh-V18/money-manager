@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_AMOUNT } from "../utils/money.js";
+import { isValidDateOnly } from "../utils/date.js";
 
 const hasAtMostTwoDecimals = (n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
 
@@ -51,3 +52,10 @@ export const updateSchemaOf = (objectSchema) =>
       Object.entries(objectSchema.shape).map(([key, field]) => [key, stripDefault(field).optional()])
     )
   );
+
+/**
+ * Ngay dang YYYY-MM-DD VA ton tai that (chan 2026-02-30, 2026-13-01...).
+ * Regex don thuan cho lot ngay khong hop le xuong DB (MySQL luu thanh 0000-00-00 / loi).
+ */
+export const dateOnly = (message = "Ngày phải dạng YYYY-MM-DD hợp lệ") =>
+  z.string().refine(isValidDateOnly, message);

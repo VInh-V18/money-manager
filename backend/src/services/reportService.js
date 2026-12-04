@@ -8,6 +8,7 @@ import {
   FixedExpense,
 } from "../models/index.js";
 import { calculateBudgetsSummary } from "./budgetService.js";
+import { summarizeBalances } from "./walletService.js";
 import {
   formatDate,
   startOfMonth,
@@ -53,7 +54,7 @@ const getFinancialHealth = async (userId, summary) => {
   ]);
 
   const activeWallets = wallets.filter((wallet) => !wallet.excludeFromTotal);
-  const totalBalance = activeWallets.reduce((sum, wallet) => sum + Number(wallet.balance), 0);
+  const { totalBalance } = summarizeBalances(activeWallets);
   const lowWallets = activeWallets.filter((wallet) => {
     const threshold = Number(wallet.lowBalanceThreshold || 0);
     return threshold > 0 && Number(wallet.balance) <= threshold;
@@ -126,9 +127,7 @@ export const getOverview = async (userId) => {
     }),
   ]);
 
-  const totalBalance = wallets
-    .filter((w) => !w.excludeFromTotal)
-    .reduce((s, w) => s + Number(w.balance), 0);
+  const { totalBalance, baseCurrency, balancesByCurrency } = summarizeBalances(wallets);
 
   const monthNet = monthIncome - monthExpense;
   const savingRate = monthIncome > 0 ? (monthNet / monthIncome) * 100 : 0;
@@ -150,6 +149,8 @@ export const getOverview = async (userId) => {
 
   return {
     totalBalance,
+    baseCurrency,
+    balancesByCurrency,
     todayIncome,
     todayExpense,
     monthIncome,
@@ -350,13 +351,10 @@ export const getForecast = async (userId) => {
   const todayStr = formatDate(today());
   const monthTo = formatDate(endOfMonth());
 
-  const dayPassed = Math.max(
-    1,
-    Math.ceil((today() - startOfMonth()) / (1000 * 60 * 60 * 24)) + 1
-  );
-  const totalDaysInMonth = Math.ceil(
-    (endOfMonth() - startOfMonth()) / (1000 * 60 * 60 * 24)
-  ) + 1;
+  // Dem theo ngay lich (truoc day endOfMonth la 23:59:59.999 -> ceil + 1 ra 32 ngay
+  // voi thang 31 ngay, lam du bao chi tieu cuoi thang bi thoi phong).
+  const dayPassed = today().getDate();
+  const totalDaysInMonth = endOfMonth().getDate();
   const daysLeft = totalDaysInMonth - dayPassed;
 
   const expense = await sumWhere(userId, "expense", monthFrom, todayStr);

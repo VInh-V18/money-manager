@@ -29,6 +29,7 @@ const TYPE_LABELS: Record<string, string> = {
 export default function WalletPage() {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [totalBalance, setTotalBalance] = useState(0);
+  const [otherCurrencies, setOtherCurrencies] = useState<Array<[string, number]>>([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -40,9 +41,11 @@ export default function WalletPage() {
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const { wallets, totalBalance } = await walletService.list();
+      const { wallets, totalBalance, baseCurrency = "VND", balancesByCurrency = {} } = await walletService.list();
       setWallets(wallets);
       setTotalBalance(totalBalance);
+      // ngoai te hien rieng, khong cong lan vao tong VND
+      setOtherCurrencies(Object.entries(balancesByCurrency).filter(([cur]) => cur !== baseCurrency));
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -79,7 +82,10 @@ export default function WalletPage() {
     <div>
       <PageHeader
         title="Ví tiền"
-        description={`Tổng số dư: ${formatCurrency(totalBalance)}`}
+        description={
+          `Tổng số dư: ${formatCurrency(totalBalance)}` +
+          otherCurrencies.map(([cur, amount]) => ` · ${formatCurrency(amount, cur)}`).join("")
+        }
         action={
           <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
             <Plus className="size-4" /> Thêm ví
@@ -151,7 +157,7 @@ export default function WalletPage() {
                 <h3 className="font-semibold text-lg">{w.name}</h3>
                 <Badge variant="secondary" className="mt-1">{TYPE_LABELS[w.type] || w.type}</Badge>
                 <p className="text-2xl font-bold mt-3" style={{ color: w.color }}>
-                  {formatCurrency(w.balance)}
+                  {formatCurrency(w.balance, w.currency)}
                 </p>
                 {!w.isActive && (
                   <Badge variant="outline" className="mt-2 text-xs">Không hoạt động</Badge>

@@ -111,7 +111,7 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
                     <SelectContent>
                       {activeWallets.map((wallet) => (
                         <SelectItem key={wallet.id} value={String(wallet.id)}>
-                          {wallet.name} - {formatCurrency(wallet.balance)}
+                          {wallet.name} - {formatCurrency(wallet.balance, wallet.currency)}
                         </SelectItem>
                       ))}
                     </SelectContent>

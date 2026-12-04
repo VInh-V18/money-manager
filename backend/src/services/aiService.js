@@ -13,8 +13,9 @@ import {
   AiPendingAction,
 } from "../models/index.js";
 import { AppError } from "../utils/errors.js";
-import { formatDate, addDays, today, startOfMonth, endOfMonth } from "../utils/date.js";
+import { formatDate, addDays, today, startOfMonth, endOfMonth, daysBetween } from "../utils/date.js";
 import { calculateBudgetsSummary } from "./budgetService.js";
+import { summarizeBalances } from "./walletService.js";
 import { createTransactionWithBalance } from "./transactionService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { runAgent } from "../ai/agent.js";
@@ -28,15 +29,7 @@ const percent = (part, total) => {
   return Math.round((toNumber(part) / n) * 100);
 };
 
-const daysUntil = (date) => {
-  if (!date) return null;
-  const target = new Date(date);
-  if (Number.isNaN(target.getTime())) return null;
-  const current = today();
-  current.setHours(0, 0, 0, 0);
-  target.setHours(0, 0, 0, 0);
-  return Math.ceil((target.getTime() - current.getTime()) / (1000 * 60 * 60 * 24));
-};
+const daysUntil = (date) => (date ? daysBetween(today(), date) : null);
 
 const summarizeByCategory = async (userId, fromDate, toDate) => {
   const rows = await Transaction.findAll({
@@ -142,7 +135,8 @@ export const getFinancialContext = async (userId) => {
     balance: money(wallet.balance),
   }));
 
-  const totalBalance = normalizedWallets.reduce((sum, wallet) => sum + wallet.balance, 0);
+  // chi cong vi dang hoat dong, khong excludeFromTotal, cung loai tien chinh
+  const { totalBalance, balancesByCurrency } = summarizeBalances(normalizedWallets);
   const activeWallets = normalizedWallets.filter((wallet) => wallet.isActive !== false);
   const spend30 = cashflow30.expense;
   const avgDailySpend30 = spend30 ? Math.round(spend30 / 30) : 0;
@@ -193,6 +187,7 @@ export const getFinancialContext = async (userId) => {
     range: { last30Days: { from: start30, to: end }, last90Days: { from: start90, to: end } },
     totals: {
       totalBalance,
+      balancesByCurrency,
       cashflow30,
       cashflow90,
       savingRate30: percent(cashflow30.net, cashflow30.income),

@@ -12,6 +12,7 @@ import {
   restoreTransactionWithBalance,
 } from "../services/transactionService.js";
 import { writeActivityLog } from "../services/activityLogService.js";
+import { loadCategoryDescendants } from "../services/budgetService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { mulMoney } from "../utils/money.js";
 import { saveUploadedImage, detectImageMime, assertOwnReceiptUrl } from "../services/fileService.js";
@@ -74,7 +75,11 @@ export const listTransactions = asyncHandler(async (req, res) => {
   const where = { userId: req.user.id };
   if (type) where.type = type;
   if (walletId) where.walletId = walletId;
-  if (categoryId) where.categoryId = categoryId;
+  if (categoryId) {
+    // loc theo danh muc cha thi lay ca danh muc con (giong cach tinh ngan sach/bao cao)
+    const descendants = await loadCategoryDescendants(req.user.id);
+    where.categoryId = { [Op.in]: descendants.get(Number(categoryId)) || [Number(categoryId)] };
+  }
   if (fromDate || toDate) {
     where.transactionDate = {};
     if (fromDate) where.transactionDate[Op.gte] = fromDate;

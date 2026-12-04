@@ -1,3 +1,5 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 import { Op } from "sequelize";
@@ -23,9 +25,17 @@ import { jsonFieldEquals } from "../utils/sqlJson.js";
 import { getReportByRange } from "./reportService.js";
 import { createTransactionWithBalance } from "./transactionService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
+import { MAX_AMOUNT, toCents } from "../utils/money.js";
+import { isValidDateOnly } from "../utils/date.js";
 
 const formatVND = (n) =>
-  new Intl.NumberFormat("vi-VN").format(Math.round(Number(n) || 0)) + " d";
+  new Intl.NumberFormat("vi-VN").format(Math.round(Number(n) || 0)) + " đ";
+
+// Helvetica chuan cua PDF khong co glyph tieng Viet (ra chu loi "B?O C?O").
+// Nhung font DejaVu (giay phep tu do, xem assets/fonts/LICENSE-DejaVu.txt).
+const FONT_DIR = fileURLToPath(new URL("../assets/fonts/", import.meta.url));
+const PDF_FONT = path.join(FONT_DIR, "DejaVuSans.ttf");
+const PDF_FONT_BOLD = path.join(FONT_DIR, "DejaVuSans-Bold.ttf");
 
 /**
  * Escape 1 o CSV. Chuoi bat dau bang = + - @ tab CR bi Excel/Sheets hieu la cong thuc
@@ -37,47 +47,86 @@ export const csvEscape = (value) => {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
-const parseCsvLine = (line) => {
-  const cells = [];
-  let current = "";
+/**
+ * Parse CSV theo RFC 4180, doc tung ky tu tren TOAN BO noi dung (khong split theo dong
+ * truoc) -> o co dau ngoac kep chua xuong dong (ghi chu nhieu dong) khong bi cat doi.
+ * Ho tro dau phan cach "," hoac ";" (Excel ban tieng Viet hay xuat ";").
+ * Tra ve mang cac dong, moi dong { cells, line } voi line = so dong bat dau trong file.
+ */
+export const parseCsvRecords = (text) => {
+  const src = String(text || "").replace(/^﻿/, "");
+  const firstLine = src.slice(0, src.search(/\r?\n|$/));
+  const delimiter =
+    (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
+
+  const records = [];
+  let cells = [];
+  let cell = "";
   let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (char === '"') {
-      if (quoted && line[i + 1] === '"') {
-        current += '"';
-        i++;
+  let line = 1;
+  let recordLine = 1;
+
+  const endCell = () => {
+    cells.push(cell);
+    cell = "";
+  };
+  const endRecord = () => {
+    endCell();
+    if (cells.some((c) => c.trim() !== "")) records.push({ cells, line: recordLine });
+    cells = [];
+    recordLine = line;
+  };
+
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else {
+          quoted = false;
+        }
       } else {
-        quoted = !quoted;
+        if (ch === "\n") line++;
+        cell += ch;
       }
-    } else if (char === "," && !quoted) {
-      cells.push(current);
-      current = "";
+    } else if (ch === '"' && cell.trim() === "") {
+      cell = "";
+      quoted = true;
+    } else if (ch === delimiter) {
+      endCell();
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      line++;
+      endRecord();
     } else {
-      current += char;
+      cell += ch;
     }
   }
-  cells.push(current);
-  return cells.map((cell) => cell.trim());
+  if (cell !== "" || cells.length > 0) endRecord();
+  return records;
+};
+
+/** Bo dau ' ma csvEscape them vao truoc cong thuc khi xuat -> import lai nguyen ban */
+const unescapeCsvText = (value) => {
+  const text = String(value ?? "").trim();
+  return /^'[=+\-@\t\r]/.test(text) ? text.slice(1) : text;
 };
 
 const parseCsv = (text) => {
-  const lines = String(text || "")
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .filter((line) => line.trim());
-  if (lines.length < 2) return [];
-  const headers = parseCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
-  return lines.slice(1).map((line, index) => {
-    const cells = parseCsvLine(line);
-    return headers.reduce(
+  const records = parseCsvRecords(text);
+  if (records.length < 2) return [];
+  const headers = records[0].cells.map((h) => h.trim().toLowerCase());
+  return records.slice(1).map(({ cells, line }) =>
+    headers.reduce(
       (row, header, col) => {
-        row[header] = cells[col] ?? "";
+        row[header] = unescapeCsvText(cells[col]);
         return row;
       },
-      { __line: index + 2 }
-    );
-  });
+      { __line: line }
+    )
+  );
 };
 
 const parseTransactionType = (value) => {
@@ -87,13 +136,83 @@ const parseTransactionType = (value) => {
   return null;
 };
 
-const parseAmount = (value) => {
-  const raw = String(value || "").replace(/[^\d,.-]/g, "");
-  const normalized = raw.includes(",")
-    ? raw.replace(/\./g, "").replace(",", ".")
-    : raw.replace(/,/g, "");
-  const amount = Number(normalized);
-  return Number.isFinite(amount) && amount > 0 ? amount : null;
+const AMOUNT_SUFFIXES = [
+  [/(tỷ|ty|tỉ|ti|b)$/, 1_000_000_000],
+  [/(triệu|trieu|tr|m)$/, 1_000_000],
+  [/(nghìn|nghin|ngàn|ngan|k)$/, 1_000],
+];
+
+/**
+ * Doc so tien theo nhieu dinh dang hay gap:
+ *   "1500000", "1.500.000", "1,500,000", "1.500.000 đ", "1,234.56", "1.234,56",
+ *   "12.5" (thap phan), "150k", "1.5tr", "2 triệu", "-50000" (lay tri tuyet doi).
+ * Mot dau phan cach duy nhat + dung 3 chu so phia sau => phan nghin (1.500 = 1500).
+ */
+export const parseAmount = (value) => {
+  let text = String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/(vnđ|vnd|đồng|dong|đ|₫|\$|usd)$/g, "")
+    .replace(/^(₫|\$)/, "");
+  let multiplier = 1;
+  for (const [re, mul] of AMOUNT_SUFFIXES) {
+    if (re.test(text)) {
+      text = text.replace(re, "");
+      multiplier = mul;
+      break;
+    }
+  }
+  text = text.replace(/^[-+]/, "");
+  if (!/^\d[\d.,]*$/.test(text)) return null;
+
+  const lastDot = text.lastIndexOf(".");
+  const lastComma = text.lastIndexOf(",");
+  let normalized;
+  if (lastDot !== -1 && lastComma !== -1) {
+    // ca hai: dau xuat hien sau cung la dau thap phan
+    const dec = lastDot > lastComma ? "." : ",";
+    const thousands = dec === "." ? "," : ".";
+    normalized = text.split(thousands).join("").replace(dec, ".");
+  } else if (lastDot !== -1 || lastComma !== -1) {
+    const sep = lastDot !== -1 ? "." : ",";
+    const parts = text.split(sep);
+    const groupedThousands =
+      parts.length > 2 || (multiplier === 1 && parts.length === 2 && parts[1].length === 3);
+    if (groupedThousands) {
+      if (!parts.slice(1).every((p) => p.length === 3)) return null;
+      normalized = parts.join("");
+    } else {
+      normalized = parts.join(".");
+    }
+  } else {
+    normalized = text;
+  }
+
+  const amount = Math.round(Number(normalized) * multiplier * 100) / 100;
+  return Number.isFinite(amount) && amount > 0 && amount <= MAX_AMOUNT ? amount : null;
+};
+
+/** "2026-12-04", "2026-12-04 08:00:00", "04/12/2026", "4-12-2026" -> "2026-12-04" (hoac null) */
+export const parseCsvDate = (value) => {
+  const text = String(value ?? "").trim();
+  let y;
+  let m;
+  let d;
+  let match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(text);
+  if (match) [, y, m, d] = match;
+  else if ((match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text))) [, d, m, y] = match;
+  else return null;
+  const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  return isValidDateOnly(iso) ? iso : null;
+};
+
+const parseCsvTime = (value) => {
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(value ?? "").trim());
+  if (!match) return null;
+  const [h, mi, se = "00"] = [Number(match[1]), match[2], match[3]];
+  if (h > 23 || Number(mi) > 59 || Number(se) > 59) return null;
+  return `${String(h).padStart(2, "0")}:${mi}:${se}`;
 };
 
 /**
@@ -213,7 +332,7 @@ export const exportTransactionsToCsv = async (userId, fromDate, toDate) => {
     .join("\r\n");
 };
 
-export const importTransactionsFromCsv = async (userId, text) => {
+export const importTransactionsFromCsv = async (userId, text, { skipDuplicates = true } = {}) => {
   const rows = parseCsv(text);
   if (rows.length === 0) throw badRequest("File CSV không có dữ liệu");
   if (rows.length > 1000) throw badRequest("Chỉ được import tối đa 1000 dòng mỗi lần");
@@ -222,18 +341,28 @@ export const importTransactionsFromCsv = async (userId, text) => {
     Wallet.findAll({ where: { userId, isActive: true } }),
     Category.findAll({ where: { userId } }),
   ]);
-  const walletByName = new Map(wallets.map((w) => [String(w.name).toLowerCase(), w]));
-  const categoryByName = new Map(categories.map((c) => [`${c.type}:${String(c.name).toLowerCase()}`, c]));
+  const walletByName = new Map(wallets.map((w) => [String(w.name).trim().toLowerCase(), w]));
+  const categoryByName = new Map(
+    categories.map((c) => [`${c.type}:${String(c.name).trim().toLowerCase()}`, c])
+  );
 
   const errors = [];
   let imported = 0;
+  let skipped = 0;
+  // Chong import trung: voi moi "dau van tay" (vi, loai, so tien, ngay, mo ta), so dong
+  // trong file duoc bo qua = so GD giong het da co TRUOC khi import. Vi vay 2 ly ca phe
+  // giong nhau trong cung 1 file van vao du, con import lai file cu thi khong nhan doi.
+  const baseline = new Map();
+  const seenInFile = new Map();
 
   for (const row of rows) {
-    const type = parseTransactionType(row.type || row.loai);
+    const type = parseTransactionType(row.type || row.loai || row["loại"]);
     const amount = parseAmount(row.amount || row["so tien"] || row["số tiền"]);
-    const transactionDate = row.transactiondate || row.date || row.ngay || row["ngày"];
+    const rawDate = row.transactiondate || row.date || row.ngay || row["ngày"];
+    const transactionDate = parseCsvDate(rawDate);
     const walletName = row.wallet || row.vi || row["ví"];
     const categoryName = row.category || row["danh muc"] || row["danh mục"];
+    const description = (row.description || row["mo ta"] || row["mô tả"] || "").slice(0, 255);
     const tags = String(row.tags || row.tag || "")
       .split(/[;,]/)
       .map((tag) => tag.trim().replace(/^#/, ""))
@@ -243,16 +372,36 @@ export const importTransactionsFromCsv = async (userId, text) => {
       ? categoryByName.get(`${type}:${String(categoryName).trim().toLowerCase()}`)
       : null;
 
-    if (!type || !amount || !transactionDate || !wallet) {
-      errors.push({
-        line: row.__line,
-        reason: "Thiếu type/amount/date/wallet hoặc giá trị không hợp lệ",
-      });
+    const missing = [];
+    if (!type) missing.push("loại (thu/chi)");
+    if (!amount) missing.push("số tiền");
+    if (!transactionDate) missing.push(rawDate ? `ngày "${rawDate}" không hợp lệ` : "ngày");
+    if (!wallet) missing.push(walletName ? `ví "${walletName}" không tồn tại hoặc đã tắt` : "ví");
+    if (missing.length) {
+      errors.push({ line: row.__line, reason: `Thiếu/sai: ${missing.join(", ")}` });
       continue;
     }
     if (categoryName && !category) {
-      errors.push({ line: row.__line, reason: "Danh mục không tồn tại hoặc sai loại" });
+      errors.push({ line: row.__line, reason: `Danh mục "${categoryName}" không tồn tại hoặc sai loại` });
       continue;
+    }
+
+    if (skipDuplicates) {
+      const key = [wallet.id, type, toCents(amount), transactionDate, description].join("|");
+      if (!baseline.has(key)) {
+        baseline.set(
+          key,
+          await Transaction.count({
+            where: { userId, walletId: wallet.id, type, amount, transactionDate, description },
+          })
+        );
+      }
+      const seen = seenInFile.get(key) || 0;
+      seenInFile.set(key, seen + 1);
+      if (seen < baseline.get(key)) {
+        skipped++;
+        continue;
+      }
     }
 
     try {
@@ -265,10 +414,10 @@ export const importTransactionsFromCsv = async (userId, text) => {
             type,
             subType: "regular",
             amount,
-            description: row.description || row["mo ta"] || row["mô tả"] || "",
-            note: row.note || row["ghi chu"] || row["ghi chú"] || "",
+            description,
+            note: (row.note || row["ghi chu"] || row["ghi chú"] || "").slice(0, 1000),
             transactionDate,
-            transactionTime: row.transactiontime || row.time || null,
+            transactionTime: parseCsvTime(row.transactiontime || row.time || row["giờ"]),
             metadata: tags.length ? { tags } : null,
           },
           dbTx,
@@ -281,7 +430,7 @@ export const importTransactionsFromCsv = async (userId, text) => {
     }
   }
 
-  return { imported, failed: errors.length, errors: errors.slice(0, 50) };
+  return { imported, skipped, failed: errors.length, errors: errors.slice(0, 50) };
 };
 
 /**
@@ -289,7 +438,10 @@ export const importTransactionsFromCsv = async (userId, text) => {
  */
 export const exportReportToPDF = async (userId, fromDate, toDate) => {
   const report = await getReportByRange(userId, fromDate, toDate);
-  const doc = new PDFDocument({ margin: 50, size: "A4" });
+  const doc = new PDFDocument({ margin: 50, size: "A4", info: { Title: "Báo cáo tài chính" } });
+  doc.registerFont("Regular", PDF_FONT);
+  doc.registerFont("Bold", PDF_FONT_BOLD);
+  doc.font("Regular");
 
   // gom buffer cua stream
   const chunks = [];
@@ -317,7 +469,7 @@ export const exportReportToPDF = async (userId, fromDate, toDate) => {
     ["Số giao dịch chi", String(report.summary.expenseCount)],
   ];
   lines.forEach(([k, v]) => {
-    doc.text(`${k}: `, { continued: true }).font("Helvetica-Bold").text(v).font("Helvetica");
+    doc.text(`${k}: `, { continued: true }).font("Bold").text(v).font("Regular");
   });
 
   doc.moveDown(1.5);
@@ -333,10 +485,10 @@ export const exportReportToPDF = async (userId, fromDate, toDate) => {
     expenseCats.forEach((c) => {
       const name = c.category?.name || "(không)";
       doc.text(`- ${name}: `, { continued: true })
-        .font("Helvetica-Bold")
-        .text(formatVND(c.total))
-        .font("Helvetica")
-        .text(` (${c.count} GD)`, { continued: false });
+        .font("Bold")
+        .text(formatVND(c.total), { continued: true })
+        .font("Regular")
+        .text(` (${c.count} GD)`);
     });
   }
 
@@ -351,9 +503,9 @@ export const exportReportToPDF = async (userId, fromDate, toDate) => {
   } else {
     report.topTransactions.forEach((t, i) => {
       doc.text(`${i + 1}. ${t.description || "(không mô tả)"}: `, { continued: true })
-        .font("Helvetica-Bold")
-        .text(formatVND(t.amount))
-        .font("Helvetica")
+        .font("Bold")
+        .text(formatVND(t.amount), { continued: true })
+        .font("Regular")
         .text(` - ${t.transactionDate}`);
     });
   }
