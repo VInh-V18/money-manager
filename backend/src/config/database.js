@@ -1,5 +1,6 @@
 import { Sequelize } from "sequelize";
 import env from "./env.js";
+import { logger } from "../utils/logger.js";
 
 const sequelize = new Sequelize(env.DB_NAME, env.DB_USER, env.DB_PASSWORD, {
   host: env.DB_HOST,
@@ -26,9 +27,9 @@ const sequelize = new Sequelize(env.DB_NAME, env.DB_USER, env.DB_PASSWORD, {
 export const connectDB = async () => {
   try {
     await sequelize.authenticate();
-    console.log("✓ Kết nối MySQL thành công");
+    logger.info(`✓ Kết nối MySQL thành công (${env.DB_HOST}/${env.DB_NAME})`);
   } catch (err) {
-    console.error("✗ Không kết nối được MySQL:", err.message);
+    logger.error(`✗ Không kết nối được MySQL: ${err.message}`);
     process.exit(1);
   }
 };

@@ -1,5 +1,6 @@
 import sequelize from "../config/database.js";
 import { runMigrations } from "../utils/migrator.js";
+import { logger } from "../utils/logger.js";
 
 import UserModel from "./User.js";
 import RefreshTokenModel from "./RefreshToken.js";
@@ -187,7 +188,7 @@ export const syncModels = async ({ force = false } = {}) => {
   // Chạy migration để thêm cột mới vào bảng đã có
   await runMigrations();
   await ensureIndexes();
-  console.log("✓ Đồng bộ bảng thành công");
+  logger.info("✓ Đồng bộ bảng thành công");
 };
 
 export {

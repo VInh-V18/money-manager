@@ -69,7 +69,9 @@ const start = async () => {
     force: env.DB_SYNC_FORCE === "true",
   });
   initSocket(httpServer);
-  initCronJobs();
+  // DISABLE_JOBS=true: instance chi phuc vu API (ban sao kiem thu khoi phuc, replica doc...)
+  if (env.DISABLE_JOBS) logger.warn("Job nền đang TẮT (DISABLE_JOBS=true)");
+  else initCronJobs();
   httpServer.listen(env.PORT, () => {
     logger.info(`Server chạy tại http://localhost:${env.PORT} (version ${env.APP_VERSION})`);
     logger.info(`Health check: http://localhost:${env.PORT}/api/health`);

@@ -3,6 +3,7 @@ import { pathToFileURL } from "url";
 import { fileURLToPath } from "url";
 import path from "path";
 import sequelize from "../config/database.js";
+import { logger } from "./logger.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(__dirname, "../migrations");
@@ -30,8 +31,8 @@ export const migrator = new Umzug({
 export const runMigrations = async () => {
   const pending = await migrator.pending();
   if (pending.length > 0) {
-    console.log(`⏳ Chạy ${pending.length} migration...`);
+    logger.info(`⏳ Chạy ${pending.length} migration: ${pending.map((m) => m.name).join(", ")}`);
     await migrator.up();
-    console.log("✓ Migration hoàn tất");
+    logger.info("✓ Migration hoàn tất");
   }
 };

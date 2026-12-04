@@ -82,6 +82,7 @@ const env = {
     .split(",")
     .map((email) => email.trim())
     .filter(Boolean),
+  DISABLE_JOBS: t("DISABLE_JOBS") === "true",
   APP_VERSION: t("APP_VERSION") || t("RENDER_GIT_COMMIT").slice(0, 12) || "dev",
 
   UPLOAD_DIR: t("UPLOAD_DIR") || "uploads",

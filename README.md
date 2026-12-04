@@ -99,7 +99,9 @@ Với model chạy local, nên dùng model hỗ trợ tool-calling tốt (Qwen2.
 ```bash
 cd frontend
 npm run lint
+npm test               # Vitest + Testing Library
 npm run build
+npm run e2e            # Playwright: backend thật + bản build (xem docs/VAN_HANH.md)
 ```
 
 ```bash
@@ -138,6 +140,13 @@ CI (GitHub Actions) tự chạy toàn bộ test trên MySQL 8.4.
 - **Múi giờ**: mọi phép tính ngày dùng `APP_TIMEZONE` (mặc định `Asia/Ho_Chi_Minh`) bất kể máy chủ chạy UTC.
 - **Cron** chạy an toàn khi có nhiều instance (khóa `GET_LOCK` của MySQL) và không gửi thông báo trùng.
 - **Email xác thực**: `REQUIRE_EMAIL_VERIFICATION` (mặc định bật khi đã cấu hình SMTP).
+- **Giám sát**:
+  - Log JSON có `requestId`.
+  - Sentry tuỳ chọn.
+  - `/api/health/ready` kiểm tra DB, migration, Redis và job nền.
+  - Job lỗi được báo cho admin.
+- **Sao lưu**: mỗi ngày tự sao lưu và mã hoá lên S3/R2, giữ 14 bản. Sau mỗi lần sao lưu, hệ thống tự khôi phục thử để kiểm tra bản sao lưu dùng được.
+- Chi tiết vận hành, sao lưu và khôi phục: **[docs/VAN_HANH.md](docs/VAN_HANH.md)**.
 
 ## Nguyên tắc xử lý tiền
 
