@@ -5,6 +5,7 @@ import {
 } from "../models/index.js";
 import {
   NOTIFICATION_TYPES,
+  REPORT_EMAIL_FREQUENCIES,
   defaultTypePreferences,
 } from "../models/NotificationPreference.js";
 import { sendNotificationEmail } from "./mailService.js";
@@ -32,6 +33,7 @@ export const normalizeNotificationPreferences = (value = {}) => {
         ? value.remindLogTime
         : "20:00",
     lastRemindLogDate: value.lastRemindLogDate || null,
+    reportEmailFrequency: REPORT_EMAIL_FREQUENCIES.includes(value.reportEmailFrequency) ? value.reportEmailFrequency : "off",
     typePreferences,
   };
 };
@@ -48,6 +50,7 @@ export const getOrCreateNotificationPreference = async (userId) => {
     preference.emailEnabled !== normalized.emailEnabled ||
     preference.remindLogEnabled !== normalized.remindLogEnabled ||
     preference.remindLogTime !== normalized.remindLogTime ||
+    preference.reportEmailFrequency !== normalized.reportEmailFrequency ||
     NOTIFICATION_TYPES.some((type) => storedTypes[type] !== normalized.typePreferences[type]);
 
   if (needsUpdate) {

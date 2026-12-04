@@ -72,6 +72,8 @@ const env = {
   OPENAI_MODEL: t("OPENAI_MODEL") || "gpt-4o-mini",
   AI_MAX_STEPS: Number(t("AI_MAX_STEPS")) || 6,
   AI_DAILY_MESSAGE_LIMIT: Number(t("AI_DAILY_MESSAGE_LIMIT")) || 100,
+  /** Bao cao email dinh ky: AI viet nhan xet (false -> nhan xet theo quy tac, khong ton token) */
+  REPORT_EMAIL_AI: t("REPORT_EMAIL_AI") !== "false",
   AI_REQUEST_TIMEOUT_MS: Number(t("AI_REQUEST_TIMEOUT_MS")) || 60000,
 
   REDIS_URL: t("REDIS_URL"),

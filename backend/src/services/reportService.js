@@ -221,7 +221,8 @@ export const getReportByRange = async (userId, fromDate, toDate, opts = {}) => {
   // top 5 giao dich lon nhat
   const topTx = await Transaction.findAll({
     where: { ...where, type: "expense" },
-    order: [["amount", "DESC"]],
+    // xep theo so tien quy doi (vi ngoai te khong lan at vi VND)
+    order: [["baseAmount", "DESC"]],
     limit: 5,
     include: [
       { model: Wallet, attributes: ["id", "name"] },

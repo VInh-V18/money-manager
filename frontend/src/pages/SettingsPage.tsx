@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage, Separator } from "@/components/ui/
 import { PageHeader } from "@/components/common/PageHeader";
 import { BaseCurrencyCard } from "@/components/settings/BaseCurrencyCard";
 import { AiMemoryCard } from "@/components/settings/AiMemoryCard";
+import { ReportEmailSettings } from "@/components/settings/ReportEmailSettings";
 import { authService } from "@/services/authService";
 import { notificationService } from "@/services/moduleServices";
 import { getErrorMessage } from "@/lib/axios";
@@ -201,6 +202,7 @@ export default function SettingsPage() {
         remindLogEnabled: next.remindLogEnabled,
         remindLogTime: next.remindLogTime,
         typePreferences: next.typePreferences,
+        reportEmailFrequency: next.reportEmailFrequency,
       });
       setNotificationPrefs(saved);
       toast.success("Đã cập nhật cài đặt thông báo");
@@ -408,6 +410,12 @@ export default function SettingsPage() {
                   />
                 </div>
               </div>
+
+              <ReportEmailSettings
+                value={notificationPrefs.reportEmailFrequency || "off"}
+                disabled={notificationSaving}
+                onChange={(reportEmailFrequency) => updateNotificationPrefs({ reportEmailFrequency })}
+              />
 
               <div className="grid gap-2 sm:grid-cols-2">
                 {(Object.keys(notificationLabels) as NotificationType[]).map((type) => (

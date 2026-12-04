@@ -351,9 +351,14 @@ export interface NotificationPreference {
   remindLogTime: string;
   lastRemindLogDate: string | null;
   typePreferences: Record<NotificationType, boolean>;
+  reportEmailFrequency: ReportEmailFrequency;
+  lastWeeklyReportAt?: string | null;
+  lastMonthlyReportAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+export type ReportEmailFrequency = "off" | "weekly" | "monthly" | "both";
 
 // ===== Report =====
 export interface FinancialHealth {

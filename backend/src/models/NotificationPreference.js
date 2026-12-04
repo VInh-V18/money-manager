@@ -13,6 +13,9 @@ export const NOTIFICATION_TYPES = [
   "system",
 ];
 
+/** Bao cao tai chinh dinh ky qua email (AI viet nhan xet) */
+export const REPORT_EMAIL_FREQUENCIES = ["off", "weekly", "monthly", "both"];
+
 export const defaultTypePreferences = () =>
   NOTIFICATION_TYPES.reduce((acc, type) => {
     acc[type] = true;
@@ -35,6 +38,14 @@ export default (sequelize) => {
         allowNull: false,
         defaultValue: defaultTypePreferences(),
       },
+      reportEmailFrequency: {
+        type: DataTypes.ENUM(...REPORT_EMAIL_FREQUENCIES),
+        allowNull: false,
+        defaultValue: "off",
+      },
+      // ngay CUOI cua ky da gui bao cao (chong gui lai khi job chay lai)
+      lastWeeklyReportAt: { type: DataTypes.DATEONLY, allowNull: true },
+      lastMonthlyReportAt: { type: DataTypes.DATEONLY, allowNull: true },
     },
     {
       tableName: "notification_preferences",

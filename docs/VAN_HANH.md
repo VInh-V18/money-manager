@@ -37,6 +37,7 @@ Tài liệu cho người triển khai và trực hệ thống: giám sát, kiể
   - Mỗi job chỉ cảnh báo tối đa 1 lần mỗi 6 giờ.
 - Job "im lặng" (quá lâu không chạy thành công, ví dụ instance ngủ) được đánh dấu trên trang quản trị và trong `/api/health/ready`.
 - SUPER_ADMIN có thể bấm **Chạy** để chạy ngay một job.
+- `weekly_report` / `monthly_report`: email báo cáo kỳ trước cho người đã bật trong Cài đặt → Thông báo. Gửi sáng thứ Hai / ngày 1; nếu SMTP lỗi, những ngày sau (đến thứ Tư / ngày 5) tự gửi bù, không gửi trùng. Kỳ không có giao dịch thì bỏ qua. Cần `MAIL_USER`, `MAIL_PASS` và `API_PUBLIC_URL` (cho link "Tắt báo cáo"); `REPORT_EMAIL_AI=false` để không gọi AI.
 - `DISABLE_JOBS=true`: instance chỉ phục vụ API, không chạy job nền. Dùng cho bản khôi phục thử hoặc replica.
 - Khi deploy, Render gửi SIGTERM. Server ngừng nhận request mới, chờ request đang chạy xong, dừng cron rồi đóng DB và Redis trước khi thoát (tối đa 10 giây).
 

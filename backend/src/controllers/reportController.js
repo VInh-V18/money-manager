@@ -31,6 +31,9 @@ import {
   parseDateOnly,
 } from "../utils/date.js";
 
+import env from "../config/env.js";
+import { REPORT_PERIODS, composeReportEmail, sendReportEmail } from "../services/emailReportService.js";
+
 const MAX_RANGE_DAYS = 366 * 5;
 
 /**
@@ -209,4 +212,32 @@ export const presetRanges = asyncHandler(async (req, res) => {
 export const cashflowForecast = asyncHandler(async (req, res) => {
   const days = Math.min(90, Math.max(7, Number(req.query.days) || 60));
   return ok(res, await forecastCashflow(req.user.id, { days }));
+});
+
+// ===== Bao cao dinh ky qua email =====
+const reportPeriodOf = (value) => {
+  const period = value || "weekly";
+  if (!REPORT_PERIODS.includes(period)) throw badRequest("Kỳ báo cáo phải là weekly hoặc monthly");
+  return period;
+};
+const publicBaseUrl = (req) => env.API_PUBLIC_URL || `${req.protocol}://${req.get("host")}`;
+
+/** Xem truoc email bao cao ky vua roi (HTML hien trong iframe sandbox) */
+export const emailReportPreview = asyncHandler(async (req, res) => {
+  const period = reportPeriodOf(req.query.period);
+  const email = await composeReportEmail(req.user.id, period, { baseUrl: publicBaseUrl(req) });
+  return ok(res, {
+    subject: email.subject,
+    html: email.html,
+    narrativeSource: email.narrative.source,
+    hasActivity: email.data.hasActivity,
+    range: { from: email.data.range.from, to: email.data.range.to, label: email.data.range.label },
+  });
+});
+
+/** Gui ngay ban thu toi email cua nguoi dung (ke ca ky khong co giao dich) */
+export const emailReportSendTest = asyncHandler(async (req, res) => {
+  const period = reportPeriodOf(req.body?.period);
+  const result = await sendReportEmail(req.user.id, period, { force: true, baseUrl: publicBaseUrl(req) });
+  return ok(res, result, `Đã gửi báo cáo thử tới ${req.user.email}`);
 });

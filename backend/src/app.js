@@ -10,6 +10,7 @@ import env from "./config/env.js";
 import { requestContextMiddleware } from "./utils/requestContext.js";
 import { accessLog } from "./middlewares/accessLog.js";
 import healthRoute from "./routes/healthRoute.js";
+import reportUnsubscribeRoute from "./routes/reportUnsubscribeRoute.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorMiddleware.js";
 
 // routes
@@ -82,6 +83,9 @@ export const createApp = () => {
       referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     })
   );
+
+  // link "Tat bao cao" trong email: cong khai, truoc cors() (form POST cung domain API)
+  app.use("/api/reports/email/unsubscribe", express.urlencoded({ extended: false, limit: "4kb" }), reportUnsubscribeRoute);
 
   app.use(
     cors({
