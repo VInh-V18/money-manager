@@ -133,6 +133,17 @@ export interface AiClassificationResponse {
   reason: string;
 }
 
+export type AiMemoryCategory = "preference" | "goal" | "fact";
+
+export interface AiMemory {
+  id: number;
+  content: string;
+  category: AiMemoryCategory;
+  source: "user" | "agent";
+  createdAt: string;
+  updatedAt: string;
+}
+
 export class AiStreamError extends Error {
   status: number;
   constructor(message: string, status = 500) {
@@ -228,6 +239,13 @@ export const aiService = {
     api.get("/ai/sessions", { params: { page, limit } }).then((r) => r.data.data as { total: number; page: number; items: AiChatSession[] }),
   getSession: (id: number) => api.get(`/ai/sessions/${id}`).then((r) => r.data.data as AiChatSessionDetail),
   deleteSession: (id: number) => api.delete(`/ai/sessions/${id}`).then((r) => r.data.data as { deleted: boolean }),
+
+  // Bo nho dai han cua tro ly
+  listMemories: () => api.get("/ai/memories").then((r) => r.data.data.items as AiMemory[]),
+  addMemory: (content: string, category: AiMemoryCategory = "fact") =>
+    api.post("/ai/memories", { content, category }).then((r) => r.data.data.memory as AiMemory),
+  deleteMemory: (id: number) => api.delete(`/ai/memories/${id}`).then(() => true),
+  clearMemories: () => api.delete("/ai/memories").then((r) => r.data.data as { deleted: number }),
 
   classify: (text: string, type?: "income" | "expense") =>
     api.post("/ai/classify", { text, type }).then((r) => r.data.data as AiClassificationResponse),

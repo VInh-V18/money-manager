@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Avatar, AvatarFallback, AvatarImage, Separator } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/common/PageHeader";
 import { BaseCurrencyCard } from "@/components/settings/BaseCurrencyCard";
+import { AiMemoryCard } from "@/components/settings/AiMemoryCard";
 import { authService } from "@/services/authService";
 import { notificationService } from "@/services/moduleServices";
 import { getErrorMessage } from "@/lib/axios";
@@ -433,6 +434,10 @@ export default function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <div className="mt-6">
+        <AiMemoryCard />
+      </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>

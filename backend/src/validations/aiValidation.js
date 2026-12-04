@@ -28,3 +28,8 @@ export const aiSpendingTotalSchema = z
     message: "fromDate phải trước hoặc bằng toDate",
     path: ["toDate"],
   });
+
+export const aiMemorySchema = z.object({
+  content: z.string().trim().min(3).max(300),
+  category: z.enum(["preference", "goal", "fact"]).default("fact"),
+});

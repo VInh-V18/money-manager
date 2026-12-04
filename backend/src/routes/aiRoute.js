@@ -9,6 +9,7 @@ import {
   aiTextSchema,
   aiActionListSchema,
   aiSpendingTotalSchema,
+  aiMemorySchema,
 } from "../validations/aiValidation.js";
 
 const router = express.Router();
@@ -37,6 +38,10 @@ router.post("/actions/:id/cancel", ctrl.cancelPendingAction);
 router.post("/classify", validate(aiTextSchema), ctrl.classify);
 router.post("/natural-transaction", aiLimiter, validate(aiTextSchema), ctrl.naturalTransaction);
 router.post("/drafts/text", aiLimiter, validate(aiTextSchema), ctrl.draftText);
+router.get("/memories", ctrl.getMemories);
+router.post("/memories", validate(aiMemorySchema), ctrl.createMemory);
+router.delete("/memories", ctrl.removeAllMemories);
+router.delete("/memories/:id", ctrl.removeMemory);
 router.post("/drafts/receipt", aiLimiter, uploadImage.single("receipt"), ctrl.draftReceipt);
 router.get("/spending-total", validate(aiSpendingTotalSchema, "query"), ctrl.spendingTotal);
 router.get("/monthly-analysis", aiLimiter, ctrl.monthlyAnalysis);

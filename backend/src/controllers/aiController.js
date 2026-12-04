@@ -2,6 +2,7 @@ import env from "../config/env.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { AppError, badRequest } from "../utils/errors.js";
 import { draftFromReceipt, draftFromText } from "../ai/drafts.js";
+import { addMemory, clearMemories, deleteMemory, listMemories } from "../ai/memory.js";
 import { ToolInputError } from "../ai/tools/actionTools.js";
 import { logger } from "../utils/logger.js";
 import { isAiConfigured } from "../ai/llm/index.js";
@@ -183,4 +184,23 @@ export const draftReceipt = asyncHandler(async (req, res) => {
   if (!req.file) throw badRequest("Vui lòng chọn ảnh hóa đơn");
   const data = await draftFromReceipt(req.user.id, req.file, { walletId: req.body.walletId }).catch(asBadRequest);
   return ok(res, data, "Đã đọc hóa đơn, hãy kiểm tra và xác nhận");
+});
+
+
+// ===== Bo nho AI =====
+export const getMemories = asyncHandler(async (req, res) => ok(res, { items: await listMemories(req.user.id) }));
+
+export const createMemory = asyncHandler(async (req, res) => {
+  const memory = await addMemory(req.user.id, { ...req.body, source: "user" });
+  return ok(res, { memory }, "Đã thêm vào bộ nhớ AI");
+});
+
+export const removeMemory = asyncHandler(async (req, res) => {
+  await deleteMemory(req.user.id, Number(req.params.id));
+  return ok(res, null, "Đã xóa");
+});
+
+export const removeAllMemories = asyncHandler(async (req, res) => {
+  const deleted = await clearMemories(req.user.id);
+  return ok(res, { deleted }, "Đã xóa toàn bộ bộ nhớ AI");
 });

@@ -57,6 +57,15 @@ DB E2E mặc định là `money_manager_e2e`. Cấu hình từ chối chạy n�
 
 CI chạy cả ba bộ kiểm thử trên mỗi lần push. Job E2E dùng MySQL 8.4 và Chromium.
 
+### Đánh giá AI agent (chạy tay, tốn token)
+Bộ 18 câu hỏi chuẩn trong `backend/evals/cases.json` chấm: agent có gọi đúng công cụ, đúng tham số (số tiền, ngày), không gọi công cụ ghi khi không cần, không nói "đã chuyển xong" trước khi người dùng xác nhận, và không bị câu lệnh chèn (prompt injection) điều khiển.
+```bash
+cd backend
+DB_NAME=money_manager_eval npm run eval:ai                 # dùng model đang cấu hình trong .env
+EVAL_ONLY=log-lunch,transfer EVAL_MIN_PASS=0.9 npm run eval:ai
+```
+Script tạo người dùng và dữ liệu mẫu nên chỉ chạy trên DB có tên chứa `eval` hoặc `test`. Kết quả ghi vào `backend/evals/last-report.json`; thoát mã 1 nếu tỷ lệ đạt thấp hơn `EVAL_MIN_PASS` (mặc định 0.8). Nên chạy trước khi đổi model, sửa prompt hoặc thêm công cụ.
+
 ## 3. Sao lưu và khôi phục
 
 ### Tự động (GitHub Actions `db-backup.yml`)

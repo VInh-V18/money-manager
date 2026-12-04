@@ -9,7 +9,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "check": "find src -name '*.js' -print0 | xargs -0 -n1 node --check"
+    "check": "find src -name '*.js' -print0 | xargs -0 -n1 node --check",
+    "eval:ai": "node scripts/ai-eval.mjs"
   },
   "type": "module",
   "keywords": [],

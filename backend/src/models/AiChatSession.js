@@ -7,6 +7,9 @@ export default (sequelize) => {
       id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
       userId: { type: DataTypes.INTEGER, allowNull: false },
       title: { type: DataTypes.STRING(255), allowNull: true },
+      // tom tat phan dau cuoc tro chuyen dai (de gui LLM it token ma van nho boi canh)
+      summary: { type: DataTypes.TEXT, allowNull: true },
+      summarizedUntilId: { type: DataTypes.INTEGER, allowNull: true },
     },
     {
       tableName: "ai_chat_sessions",

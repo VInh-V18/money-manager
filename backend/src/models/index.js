@@ -30,6 +30,7 @@ import WalletReconciliationModel from "./WalletReconciliation.js";
 import ExchangeRateModel from "./ExchangeRate.js";
 import RecurringDismissalModel from "./RecurringDismissal.js";
 import WalletMemberModel from "./WalletMember.js";
+import AiMemoryModel from "./AiMemory.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -60,6 +61,7 @@ const WalletReconciliation = WalletReconciliationModel(sequelize);
 const ExchangeRate = ExchangeRateModel(sequelize);
 const RecurringDismissal = RecurringDismissalModel(sequelize);
 const WalletMember = WalletMemberModel(sequelize);
+const AiMemory = AiMemoryModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -137,6 +139,9 @@ WalletReconciliation.belongsTo(User, { foreignKey: "userId" });
 
 User.hasMany(RecurringDismissal, { foreignKey: "userId", onDelete: "CASCADE" });
 RecurringDismissal.belongsTo(User, { foreignKey: "userId" });
+
+User.hasMany(AiMemory, { foreignKey: "userId", onDelete: "CASCADE" });
+AiMemory.belongsTo(User, { foreignKey: "userId" });
 
 // Vi chia se
 Wallet.hasMany(WalletMember, { foreignKey: "walletId", as: "members", onDelete: "CASCADE" });
@@ -245,6 +250,7 @@ export {
   ExchangeRate,
   RecurringDismissal,
   WalletMember,
+  AiMemory,
 };
 
 export default {
@@ -277,4 +283,5 @@ export default {
   ExchangeRate,
   RecurringDismissal,
   WalletMember,
+  AiMemory,
 };

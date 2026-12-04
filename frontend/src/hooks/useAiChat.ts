@@ -204,7 +204,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
             patchAssistant(assistantId, (m) => ({
               ...m,
               steps: (m.steps || []).map((s) =>
-                s.id === e.id ? { ...s, status: e.ok ? "done" : "error", summary: e.ok ? undefined : e.summary } : s
+                s.id === e.id ? { ...s, status: e.ok ? "done" : "error", summary: e.summary } : s
               ),
             }));
             break;
