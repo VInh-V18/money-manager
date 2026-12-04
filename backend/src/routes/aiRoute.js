@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import * as ctrl from "../controllers/aiController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
 import { validate } from "../middlewares/validateMiddleware.js";
+import { uploadImage } from "../middlewares/uploadMiddleware.js";
 import {
   aiChatSchema,
   aiTextSchema,
@@ -35,6 +36,8 @@ router.post("/actions/:id/confirm", ctrl.confirmPendingAction);
 router.post("/actions/:id/cancel", ctrl.cancelPendingAction);
 router.post("/classify", validate(aiTextSchema), ctrl.classify);
 router.post("/natural-transaction", aiLimiter, validate(aiTextSchema), ctrl.naturalTransaction);
+router.post("/drafts/text", aiLimiter, validate(aiTextSchema), ctrl.draftText);
+router.post("/drafts/receipt", aiLimiter, uploadImage.single("receipt"), ctrl.draftReceipt);
 router.get("/spending-total", validate(aiSpendingTotalSchema, "query"), ctrl.spendingTotal);
 router.get("/monthly-analysis", aiLimiter, ctrl.monthlyAnalysis);
 router.get("/savings", aiLimiter, ctrl.savings);

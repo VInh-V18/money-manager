@@ -38,9 +38,11 @@ interface Props {
   onSaved: () => void;
   /** Ghi vao vi duoc chia se: chi vi nay, danh muc lay theo chu vi */
   sharedWallet?: SharedWallet | null;
+  /** Dien san khi tao moi (vd ban nhap tu giong noi / hoa don) */
+  prefill?: Partial<Transaction> | null;
 }
 
-export function TransactionFormDialog({ open, onClose, transaction, onSaved, sharedWallet = null }: Props) {
+export function TransactionFormDialog({ open, onClose, transaction, onSaved, sharedWallet = null, prefill = null }: Props) {
   const isEdit = !!transaction;
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -111,23 +113,26 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
       }
     } else {
       reset({
-        type: "expense",
-        walletId: 0,
-        categoryId: null,
-        amount: 0,
-        description: "",
-        note: "",
+        type: prefill?.type || "expense",
+        walletId: prefill?.walletId || 0,
+        categoryId: prefill?.categoryId ?? null,
+        amount: prefill?.amount !== undefined ? Number(prefill.amount) : 0,
+        description: prefill?.description || "",
+        note: prefill?.note || "",
         tags: "",
-        transactionDate: toISODate(new Date()),
+        transactionDate: prefill?.transactionDate || toISODate(new Date()),
         transactionTime: null,
-        receiptUrl: null,
+        receiptUrl: prefill?.receiptUrl || null,
       });
       setReceiptPreview(undefined);
+      if (prefill?.receiptUrl && isPrivateAsset(prefill.receiptUrl)) {
+        fetchAssetObjectUrl(prefill.receiptUrl).then(setReceiptPreview).catch(() => setReceiptPreview(undefined));
+      }
     }
     setReceiptFile(null);
     // khong phu thuoc danh sach vi: vi tai xong sau khi nguoi dung da go so tien
     // thi khong duoc reset form (mat du lieu dang nhap)
-  }, [transaction, reset, open]);
+  }, [transaction, reset, open, prefill]);
 
   // chon san vi dau tien khi danh sach vi tai xong (chi khi chua chon)
   useEffect(() => {

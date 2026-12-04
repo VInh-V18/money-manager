@@ -9,6 +9,19 @@ export type AiChatRole = "user" | "assistant";
 export type AiActionKind = "create_transaction" | "transfer" | "goal_contribution" | "debt_payment" | "create_fixed_expense";
 export type AiActionStatus = "pending" | "executed" | "cancelled" | "failed" | "expired";
 
+export interface TransactionDraft {
+  type: "income" | "expense";
+  amount: number;
+  description: string;
+  transactionDate: string;
+  walletId: number;
+  categoryId: number | null;
+  note?: string;
+  merchant?: string;
+  receiptUrl?: string;
+  confidence?: number;
+}
+
 export interface AiAction {
   id: number;
   kind: AiActionKind;
@@ -219,6 +232,20 @@ export const aiService = {
   classify: (text: string, type?: "income" | "expense") =>
     api.post("/ai/classify", { text, type }).then((r) => r.data.data as AiClassificationResponse),
   spendingTotal: () => api.get("/ai/spending-total").then((r) => r.data.data as AiSpendingTotalResponse),
+  /** Cau noi / go nhanh -> the xac nhan (chua ghi gi) */
+  draftText: (text: string) =>
+    api.post("/ai/drafts/text", { text }).then((r) => r.data.data as { action: AiAction; draft: TransactionDraft }),
+
+  /** Anh hoa don -> the xac nhan kem anh (chua ghi gi) */
+  draftReceipt: (file: File, walletId?: number) => {
+    const form = new FormData();
+    form.append("receipt", file);
+    if (walletId) form.append("walletId", String(walletId));
+    return api
+      .post("/ai/drafts/receipt", form, { timeout: 90_000 })
+      .then((r) => r.data.data as { action: AiAction; draft: TransactionDraft });
+  },
+
   scanReceipt: (file: File) => {
     const form = new FormData();
     form.append("receipt", file);

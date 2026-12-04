@@ -75,43 +75,52 @@ const proposeTransaction = {
     transactionDate: dateArg.optional(),
     note: z.string().trim().max(1000).optional().nullable(),
   }),
-  handler: async (ctx, a) => {
-    const wallet = await ownWallet(ctx.userId, a.walletId);
-    let category = null;
-    if (a.categoryId) {
-      category = await Category.findOne({ where: { id: a.categoryId, userId: ctx.userId } });
-      if (!category) fail(`Danh mục #${a.categoryId} không tồn tại.`);
-      if (category.type !== a.type) fail(`Danh mục "${category.name}" là loại ${category.type}, không khớp ${a.type}.`);
-    }
-    const date = a.transactionDate || todayStr();
-    if (date > todayStr()) fail("Ngày giao dịch không được ở tương lai.");
+  handler: (ctx, a) => proposeTransactionDraft(ctx, a),
+};
 
-    const warnings = [];
-    if (a.type === "expense" && Number(wallet.balance) < a.amount) {
-      warnings.push(`Ví "${wallet.name}" chỉ còn ${fmt(wallet.balance, wallet.currency)} — không đủ để chi.`);
-    }
-    const payload = {
-      type: a.type,
-      amount: a.amount,
-      walletId: wallet.id,
-      categoryId: category?.id ?? null,
-      description: a.description || null,
-      note: a.note || null,
-      transactionDate: date,
-    };
-    return savePending(ctx, "create_transaction", payload, {
-      title: `${a.type === "income" ? "Ghi khoản thu" : "Ghi khoản chi"} ${fmt(a.amount, wallet.currency)}`,
-      fields: [
-        { label: "Loại", value: a.type === "income" ? "Thu nhập" : "Chi tiêu" },
-        { label: "Số tiền", value: fmt(a.amount, wallet.currency) },
-        { label: "Ví", value: wallet.name },
-        { label: "Danh mục", value: category?.name || "Chưa phân loại" },
-        { label: "Ngày", value: date },
-        ...(a.description ? [{ label: "Mô tả", value: a.description }] : []),
-      ],
-      warnings,
-    });
-  },
+/**
+ * Tao de xuat giao dich (cho nguoi dung xac nhan). Dung chung cho AI agent, nhap bang
+ * giong noi va doc anh hoa don. extra: receiptUrl (anh da luu), source (nguon tao).
+ */
+export const proposeTransactionDraft = async (ctx, a, { receiptUrl = null, source = "ai_agent", warnings: extraWarnings = [] } = {}) => {
+  const wallet = await ownWallet(ctx.userId, a.walletId);
+  let category = null;
+  if (a.categoryId) {
+    category = await Category.findOne({ where: { id: a.categoryId, userId: ctx.userId } });
+    if (!category) fail(`Danh mục #${a.categoryId} không tồn tại.`);
+    if (category.type !== a.type) fail(`Danh mục "${category.name}" là loại ${category.type}, không khớp ${a.type}.`);
+  }
+  const date = a.transactionDate || todayStr();
+  if (date > todayStr()) fail("Ngày giao dịch không được ở tương lai.");
+
+  const warnings = [...extraWarnings];
+  if (a.type === "expense" && Number(wallet.balance) < a.amount) {
+    warnings.push(`Ví "${wallet.name}" chỉ còn ${fmt(wallet.balance, wallet.currency)} — không đủ để chi.`);
+  }
+  const payload = {
+    type: a.type,
+    amount: a.amount,
+    walletId: wallet.id,
+    categoryId: category?.id ?? null,
+    description: a.description || null,
+    note: a.note || null,
+    transactionDate: date,
+    receiptUrl,
+    source,
+  };
+  return savePending(ctx, "create_transaction", payload, {
+    title: `${a.type === "income" ? "Ghi khoản thu" : "Ghi khoản chi"} ${fmt(a.amount, wallet.currency)}`,
+    fields: [
+      { label: "Loại", value: a.type === "income" ? "Thu nhập" : "Chi tiêu" },
+      { label: "Số tiền", value: fmt(a.amount, wallet.currency) },
+      { label: "Ví", value: wallet.name },
+      { label: "Danh mục", value: category?.name || "Chưa phân loại" },
+      { label: "Ngày", value: date },
+      ...(a.description ? [{ label: "Mô tả", value: a.description }] : []),
+      ...(receiptUrl ? [{ label: "Ảnh hóa đơn", value: "Đã đính kèm" }] : []),
+    ],
+    warnings,
+  });
 };
 
 const proposeTransfer = {

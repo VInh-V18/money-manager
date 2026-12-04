@@ -6,6 +6,7 @@ import { Op } from "sequelize";
 import { AiPendingAction, FixedExpense } from "../models/index.js";
 import { assertOwnedRefs } from "../services/ownershipService.js";
 import { firstDueOnOrAfter } from "../services/fixedExpenseService.js";
+import { assertOwnReceiptUrl } from "../services/fileService.js";
 import { formatDate, today } from "../utils/date.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { AppError, badRequest, notFoundError, conflictError } from "../utils/errors.js";
@@ -30,6 +31,8 @@ export const serializeAction = (a) => {
 
 const runners = {
   create_transaction: async (userId, p, dbTx) => {
+    // anh hoa don phai la file cua chinh user (payload do server tao, kiem tra lai cho chac)
+    if (p.receiptUrl) await assertOwnReceiptUrl(userId, p.receiptUrl);
     const tx = await createTransactionWithBalance(
       userId,
       {
@@ -41,7 +44,8 @@ const runners = {
         description: p.description,
         note: p.note,
         transactionDate: p.transactionDate,
-        metadata: { source: "ai_agent" },
+        receiptUrl: p.receiptUrl || null,
+        metadata: { source: p.source || "ai_agent" },
       },
       dbTx,
       { enforceBudget: true }

@@ -1,6 +1,8 @@
 import env from "../config/env.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { AppError } from "../utils/errors.js";
+import { AppError, badRequest } from "../utils/errors.js";
+import { draftFromReceipt, draftFromText } from "../ai/drafts.js";
+import { ToolInputError } from "../ai/tools/actionTools.js";
 import { logger } from "../utils/logger.js";
 import { isAiConfigured } from "../ai/llm/index.js";
 import { countUserMessagesToday } from "../ai/agent.js";
@@ -163,4 +165,22 @@ export const weekly = asyncHandler(async (req, res) => {
 export const anomaly = asyncHandler(async (req, res) => {
   const data = await detectAnomalies(req.user.id);
   return ok(res, data);
+});
+
+
+// ===== Ban nhap giao dich (giong noi / go nhanh / anh hoa don) -> the xac nhan =====
+const asBadRequest = (err) => {
+  if (err instanceof ToolInputError) throw badRequest(err.message);
+  throw err;
+};
+
+export const draftText = asyncHandler(async (req, res) => {
+  const data = await draftFromText(req.user.id, req.body.text).catch(asBadRequest);
+  return ok(res, data, "Đã soạn giao dịch, hãy kiểm tra và xác nhận");
+});
+
+export const draftReceipt = asyncHandler(async (req, res) => {
+  if (!req.file) throw badRequest("Vui lòng chọn ảnh hóa đơn");
+  const data = await draftFromReceipt(req.user.id, req.file, { walletId: req.body.walletId }).catch(asBadRequest);
+  return ok(res, data, "Đã đọc hóa đơn, hãy kiểm tra và xác nhận");
 });

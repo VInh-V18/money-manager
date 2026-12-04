@@ -9,7 +9,18 @@ export const toOpenAiMessages = (system, messages) => {
   const out = [];
   if (system) out.push({ role: "system", content: system });
   for (const msg of messages) {
-    if (msg.role === "user") out.push({ role: "user", content: String(msg.content ?? "") });
+    if (msg.role === "user") {
+      // anh (hoa don...) gui kem theo chuan image_url data URI (OpenAI, Ollama vision, OpenRouter)
+      out.push({
+        role: "user",
+        content: msg.images?.length
+          ? [
+              { type: "text", text: String(msg.content ?? "") },
+              ...msg.images.map((img) => ({ type: "image_url", image_url: { url: `data:${img.mimeType};base64,${img.data}` } })),
+            ]
+          : String(msg.content ?? ""),
+      });
+    }
     else if (msg.role === "assistant") {
       const entry = { role: "assistant", content: msg.content || null };
       if (msg.toolCalls?.length) {
