@@ -26,6 +26,8 @@ import { cleanupOrphanReceipts } from "../services/fileService.js";
 import { jsonFieldEquals } from "../utils/sqlJson.js";
 import { runMonitoredJob, withJobLock } from "./jobRunner.js";
 import { backfillBaseAmounts, fetchLatestRates } from "../services/currencyService.js";
+import { forecastCashflow } from "../services/cashflowForecastService.js";
+import { formatMoney } from "../utils/money.js";
 
 export { withJobLock };
 
@@ -338,6 +340,45 @@ const aiSessionCleanupJob = async () => {
 };
 
 /**
+ * Job 10: Canh bao dong tien - 07:40 moi ngay: du bao 14 ngay, bao truoc neu tong so du
+ * sap am hoac vi khong du tien cho khoan tu tru. Moi nguoi toi da 1 canh bao / 7 ngay.
+ */
+const cashflowAlertJob = async () => {
+  const since30 = formatDate(addDays(today(), -30));
+  const users = await Transaction.findAll({
+    where: { transactionDate: { [Op.gte]: since30 } },
+    attributes: ["userId"],
+    group: ["userId"],
+    raw: true,
+  });
+  let alerted = 0;
+  let failures = 0;
+  await mapLimit(users, USER_CONCURRENCY, async ({ userId }) => {
+    try {
+      if (await hasNotificationSince(userId, "low_balance", "cashflow", 0, addDays(today(), -7))) return;
+      const f = await forecastCashflow(userId, { days: 14 });
+      const warning = f.walletWarnings[0];
+      if (!f.goesNegativeOn && !warning) return;
+      const message = f.goesNegativeOn
+        ? `Theo dự báo, tổng số dư có thể xuống dưới 0 vào ngày ${f.goesNegativeOn} (thấp nhất ${formatMoney(f.lowest.balance, f.baseCurrency)}). Xem Báo cáo → Dự báo dòng tiền.`
+        : `Ví "${warning.walletName}" có thể thiếu ${formatMoney(warning.shortfall, warning.currency)} cho khoản "${warning.label}" ngày ${warning.date}.`;
+      await createNotification(userId, {
+        type: "low_balance",
+        severity: "warning",
+        title: "Cảnh báo dòng tiền 2 tuần tới",
+        message,
+        relatedEntity: { entityType: "cashflow", entityId: 0 },
+      });
+      alerted++;
+    } catch (err) {
+      failures++;
+      logger.error(`[JOB] Lỗi dự báo dòng tiền userId=${userId}: ${err.message}`, { stack: err.stack });
+    }
+  });
+  return { users: users.length, alerted, failures };
+};
+
+/**
  * Job 9: Ty gia - 06:10 moi ngay: lay ty gia moi + quy doi bu giao dich vi ngoai te
  */
 const fxRatesJob = async () => {
@@ -360,6 +401,7 @@ export const JOBS = [
   { name: "remind_log", schedule: "0 * * * *", handler: remindLogJob, maxAgeHours: 3, description: "Nhắc nhập giao dịch theo giờ người dùng chọn" },
   { name: "ai_session_cleanup", schedule: "0 3 1 * *", handler: aiSessionCleanupJob, maxAgeHours: 24 * 32, description: "Xóa phiên chat AI cũ hơn 90 ngày" },
   { name: "fx_rates", schedule: "10 6 * * *", handler: fxRatesJob, maxAgeHours: 50, description: "Cập nhật tỷ giá, quy đổi bù giao dịch ngoại tệ" },
+  { name: "cashflow_alert", schedule: "40 7 * * *", handler: cashflowAlertJob, maxAgeHours: 26, description: "Cảnh báo sớm khi số dư dự báo sắp âm" },
 ];
 
 export const findJob = (name) => JOBS.find((job) => job.name === name);
@@ -409,4 +451,5 @@ export {
   budgetRolloverJob,
   aiSessionCleanupJob,
   fxRatesJob,
+  cashflowAlertJob,
 };

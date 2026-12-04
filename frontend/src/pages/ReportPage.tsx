@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { PageHeader } from "@/components/common/PageHeader";
+import { CashflowForecastCard } from "@/components/report/CashflowForecastCard";
 import { EmptyState } from "@/components/common/EmptyState";
 import { reportService, downloadBlob } from "@/services/reportService";
 import { getErrorMessage } from "@/lib/axios";
@@ -185,6 +186,8 @@ export default function ReportPage() {
         title="Báo cáo"
         description="Phân tích thu chi và xuất Excel/PDF"
       />
+
+      <CashflowForecastCard />
 
       {/* Range picker + presets */}
       <Card className="mb-6">

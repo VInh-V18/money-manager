@@ -13,7 +13,23 @@ export type ReportFilters = {
   categoryId?: number;
 };
 
+export interface CashflowForecast {
+  baseCurrency: string;
+  horizon: { from: string; to: string; days: number };
+  startBalance: number;
+  endBalance: number;
+  lowest: { date: string; balance: number };
+  goesNegativeOn: string | null;
+  points: Array<{ date: string; balance: number; events: Array<{ label: string; amount: number; kind: string }> }>;
+  scheduled: Array<{ date: string; label: string; amount: number; kind: string }>;
+  walletWarnings: Array<{ walletId: number; walletName: string; date: string; label: string; shortfall: number; currency: string }>;
+  assumptions: { historyDaysUsed: number; avgDailyVariableIncome: number; avgDailyVariableExpense: number; reliability: "good" | "fair" | "low" };
+}
+
 export const reportService = {
+  cashflowForecast: (days = 60) =>
+    api.get("/reports/cashflow-forecast", { params: { days } }).then((r) => r.data.data as CashflowForecast),
+
   overview: () =>
     api.get("/reports/overview").then((r) => r.data.data as OverviewData),
 

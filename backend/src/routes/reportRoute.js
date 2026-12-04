@@ -12,6 +12,7 @@ router.get("/daily-stats", ctrl.dailyStats);
 router.get("/weekly-stats", ctrl.weeklyStats);
 router.get("/compare-months", ctrl.compareMonths);
 router.get("/forecast", ctrl.forecast);
+router.get("/cashflow-forecast", ctrl.cashflowForecast);
 router.get("/preset-ranges", ctrl.presetRanges);
 
 router.get("/export/excel", ctrl.exportExcel);

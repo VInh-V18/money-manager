@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { forecastCashflow } from "../services/cashflowForecastService.js";
 import { ok } from "../utils/response.js";
 import { badRequest } from "../utils/errors.js";
 import {
@@ -201,4 +202,11 @@ export const presetRanges = asyncHandler(async (req, res) => {
       to: formatDate(t),
     },
   });
+});
+
+
+/** Du bao dong tien 7-90 ngay (tien te chinh) */
+export const cashflowForecast = asyncHandler(async (req, res) => {
+  const days = Math.min(90, Math.max(7, Number(req.query.days) || 60));
+  return ok(res, await forecastCashflow(req.user.id, { days }));
 });
