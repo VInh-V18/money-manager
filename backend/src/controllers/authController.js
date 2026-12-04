@@ -26,8 +26,10 @@ import {
   disable2FA,
   regenerateBackupCodes,
 } from "../services/twoFactorService.js";
+import crypto from "crypto";
 import { createOAuthCode, consumeOAuthCode } from "../utils/oauthCodeStore.js";
 import env from "../config/env.js";
+import { safeEqual } from "../utils/tokenHash.js";
 
 const COOKIE_OPTS = {
   httpOnly: true,
@@ -37,27 +39,52 @@ const COOKIE_OPTS = {
   path: "/",
 };
 
+const OAUTH_STATE_COOKIE = "oauth_state";
+const OAUTH_STATE_COOKIE_OPTS = {
+  httpOnly: true,
+  // callback la dieu huong top-level tu nha cung cap -> Lax van gui cookie
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+  maxAge: 10 * 60 * 1000,
+  path: "/api/auth/oauth",
+};
+
 const trimTrailingSlash = (value = "") => value.replace(/\/+$/, "");
 
+/** Chi cho phep duong dan noi bo ("/x"), chan "//evil.com" va URL tuyet doi */
+const safeRedirectPath = (value) =>
+  typeof value === "string" && /^\/(?!\/)[^\s\\]*$/.test(value) ? value.slice(0, 200) : "/";
+
 export const signUp = asyncHandler(async (req, res) => {
-  await signUpService(req.body);
+  const { verificationRequired } = await signUpService(req.body);
   return created(
     res,
-    { email: req.body.email },
-    "Đăng ký thành công. Bạn có thể đăng nhập ngay."
+    { email: req.body.email, verificationRequired },
+    verificationRequired
+      ? "Đăng ký thành công. Hãy nhập mã OTP đã gửi tới email để kích hoạt tài khoản."
+      : "Đăng ký thành công. Bạn có thể đăng nhập ngay."
   );
 });
 
 export const signIn = asyncHandler(async (req, res) => {
-  const { user, accessToken, refreshToken } = await signInService({
+  const result = await signInService({
     identifier: req.body.identifier,
     password: req.body.password,
     userAgent: req.headers["user-agent"],
     ipAddress: req.ip,
   });
 
-  res.cookie("refreshToken", refreshToken, COOKIE_OPTS);
-  return ok(res, { user, accessToken }, "Đăng nhập thành công");
+  // Buoc 2: can ma 2FA -> chua tao phien, chua set cookie
+  if (result.requires2FA) {
+    return ok(
+      res,
+      { requires2FA: true, twoFactorToken: result.twoFactorToken },
+      "Nhập mã xác thực 2 bước để hoàn tất đăng nhập"
+    );
+  }
+
+  res.cookie("refreshToken", result.refreshToken, COOKIE_OPTS);
+  return ok(res, { user: result.user, accessToken: result.accessToken }, "Đăng nhập thành công");
 });
 
 const getOAuthRedirectUri = (req, provider) =>
@@ -70,11 +97,12 @@ const redirectOAuthError = (res, message) => {
 
 export const oauthStart = asyncHandler(async (req, res) => {
   const provider = req.params.provider;
-  // Include `from` in state so it survives the full OAuth redirect cycle
-  const from = typeof req.query.from === "string" ? req.query.from.slice(0, 200) : "/";
-  const state = Buffer.from(
-    JSON.stringify({ provider, ts: Date.now(), from })
-  ).toString("base64url");
+  const from = safeRedirectPath(req.query.from);
+  // state = nonce ngau nhien + from; nonce dong thoi luu vao cookie httpOnly.
+  // Callback chi chap nhan khi state khop cookie -> chong login CSRF.
+  const nonce = crypto.randomBytes(24).toString("hex");
+  const state = Buffer.from(JSON.stringify({ nonce, provider, from })).toString("base64url");
+  res.cookie(OAUTH_STATE_COOKIE, nonce, OAUTH_STATE_COOKIE_OPTS);
 
   let url;
   try {
@@ -104,18 +132,27 @@ export const oauthCallback = asyncHandler(async (req, res) => {
     return redirectOAuthError(res, "Không nhận được mã xác thực OAuth");
   }
 
-  // Extract `from` from state so we can pass it through to the frontend
-  let from = "/";
+  let stateData = null;
   try {
-    const stateRaw = Buffer.from(String(req.query.state || ""), "base64url").toString();
-    const stateData = JSON.parse(stateRaw);
-    if (typeof stateData.from === "string") from = stateData.from;
+    stateData = JSON.parse(Buffer.from(String(req.query.state || ""), "base64url").toString());
   } catch {
-    // Ignore malformed state — just use "/"
+    stateData = null;
   }
+  const cookieNonce = req.cookies?.[OAUTH_STATE_COOKIE];
+  res.clearCookie(OAUTH_STATE_COOKIE, { path: OAUTH_STATE_COOKIE_OPTS.path });
+  if (
+    !stateData ||
+    typeof stateData.nonce !== "string" ||
+    !cookieNonce ||
+    !safeEqual(stateData.nonce, cookieNonce) ||
+    stateData.provider !== provider
+  ) {
+    return redirectOAuthError(res, "Phiên đăng nhập OAuth không hợp lệ hoặc đã hết hạn, hãy thử lại");
+  }
+  const from = safeRedirectPath(stateData.from);
 
   try {
-    const { accessToken, refreshToken } = await signInWithOAuthService({
+    const result = await signInWithOAuthService({
       provider,
       code: String(req.query.code),
       redirectUri: getOAuthRedirectUri(req, provider),
@@ -125,7 +162,11 @@ export const oauthCallback = asyncHandler(async (req, res) => {
 
     // Store tokens server-side, redirect with a short-lived opaque code.
     // This keeps the access token out of the browser URL (OWASP A07).
-    const oauthCode = await createOAuthCode({ accessToken, refreshToken });
+    const oauthCode = await createOAuthCode(
+      result.requires2FA
+        ? { requires2FA: true, twoFactorToken: result.twoFactorToken }
+        : { accessToken: result.accessToken, refreshToken: result.refreshToken }
+    );
     const params = new URLSearchParams({ code: oauthCode });
     if (from && from !== "/") params.set("from", from);
     return res.redirect(`${trimTrailingSlash(env.CLIENT_URL)}/oauth/callback?${params.toString()}`);
@@ -150,6 +191,9 @@ export const exchangeOAuthCode = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: "Code không hợp lệ hoặc đã hết hạn" });
   }
 
+  if (tokens.requires2FA) {
+    return ok(res, { requires2FA: true, twoFactorToken: tokens.twoFactorToken }, "Nhập mã xác thực 2 bước");
+  }
   res.cookie("refreshToken", tokens.refreshToken, COOKIE_OPTS);
   return ok(res, { accessToken: tokens.accessToken }, "Đăng nhập OAuth thành công");
 });
@@ -168,8 +212,15 @@ export const refreshToken = asyncHandler(async (req, res) => {
       .status(401)
       .json({ success: false, message: "Không có refresh token" });
   }
-  const { accessToken } = await refreshTokenService(token);
-  return ok(res, { accessToken });
+  let result;
+  try {
+    result = await refreshTokenService(token);
+  } catch (err) {
+    res.clearCookie("refreshToken", { path: "/" });
+    throw err;
+  }
+  if (result.refreshToken) res.cookie("refreshToken", result.refreshToken, COOKIE_OPTS);
+  return ok(res, { accessToken: result.accessToken });
 });
 
 export const verifyEmail = asyncHandler(async (req, res) => {
@@ -179,7 +230,7 @@ export const verifyEmail = asyncHandler(async (req, res) => {
 
 export const resendVerifyOtp = asyncHandler(async (req, res) => {
   await resendOtpService({ email: req.body.email, purpose: "verify_email" });
-  return ok(res, null, "Đã gửi lại OTP");
+  return ok(res, null, "Nếu email cần xác thực, mã OTP mới đã được gửi");
 });
 
 export const forgotPassword = asyncHandler(async (req, res) => {
@@ -238,8 +289,11 @@ export const uploadAvatar = asyncHandler(async (req, res) => {
       .status(400)
       .json({ success: false, message: "Không có file upload" });
   }
-  const url = `/uploads/${req.file.filename}`;
-  await req.user.update({ avatarUrl: url, avatarId: req.file.filename });
+  const { saveUploadedImage, deleteFileByUrl } = await import("../services/fileService.js");
+  const previous = req.user.avatarUrl;
+  const { id, url } = await saveUploadedImage(req.user.id, "avatar", req.file);
+  await req.user.update({ avatarUrl: url, avatarId: id });
+  if (previous && previous !== url) await deleteFileByUrl(req.user.id, previous);
   return ok(res, { avatarUrl: url }, "Cập nhật avatar thành công");
 });
 

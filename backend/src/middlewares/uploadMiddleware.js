@@ -16,18 +16,8 @@ const ALLOWED_IMAGE_TYPES = {
   "image/webp": ".webp",
 };
 
-const imageStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => {
-    // Derive extension from MIME type — never trust the original filename extension
-    const ext = ALLOWED_IMAGE_TYPES[file.mimetype] || ".jpg";
-    // Sanitize original name: strip non-alphanumeric, truncate
-    const baseName = path.basename(file.originalname, path.extname(file.originalname))
-      .replace(/[^a-zA-Z0-9_-]/g, "_")
-      .slice(0, 30) || "upload";
-    cb(null, `${Date.now()}_${baseName}${ext}`);
-  },
-});
+// Giu file trong bo nho -> services/fileService.js kiem tra chu ky anh roi luu vao DB
+const imageStorage = multer.memoryStorage();
 
 const imageFilter = (req, file, cb) => {
   if (!ALLOWED_IMAGE_TYPES[file.mimetype]) {

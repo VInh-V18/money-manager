@@ -55,3 +55,18 @@ export const updateProfileSchema = z.object({
   defaultCurrency: z.string().max(10).optional(),
   timezone: z.string().max(50).optional(),
 });
+
+// ===== 2FA =====
+export const twoFactorVerifySchema = z.object({
+  twoFactorToken: z.string().min(10).max(2000),
+  token: z.string().trim().min(6).max(32),
+  useBackup: z.boolean().optional().default(false),
+});
+
+export const twoFactorEnableSchema = z.object({
+  token: z.string().trim().regex(/^\d{6}$/, "Mã TOTP gồm 6 chữ số"),
+});
+
+export const passwordConfirmSchema = z.object({
+  password: z.string().min(1, "Vui lòng nhập mật khẩu"),
+});

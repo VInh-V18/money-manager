@@ -15,9 +15,11 @@ import {
   ActivityLog,
   LoginHistory,
   WalletBalanceHistory,
+  User,
   sequelize,
 } from "../models/index.js";
-import { badRequest } from "../utils/errors.js";
+import { badRequest, conflictError } from "../utils/errors.js";
+import { jsonFieldEquals } from "../utils/sqlJson.js";
 import { getReportByRange } from "./reportService.js";
 import { createTransactionWithBalance } from "./transactionService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
@@ -25,8 +27,13 @@ import { withTransaction } from "../utils/dbTransaction.js";
 const formatVND = (n) =>
   new Intl.NumberFormat("vi-VN").format(Math.round(Number(n) || 0)) + " d";
 
-const csvEscape = (value) => {
-  const text = value === null || value === undefined ? "" : String(value);
+/**
+ * Escape 1 o CSV. Chuoi bat dau bang = + - @ tab CR bi Excel/Sheets hieu la cong thuc
+ * (CSV injection, vd =HYPERLINK(...)) -> them dau ' phia truoc. So thi giu nguyen.
+ */
+export const csvEscape = (value) => {
+  let text = value === null || value === undefined ? "" : String(value);
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
@@ -515,22 +522,47 @@ const TEMPLATE_FIELDS = [
   "usageCount",
 ];
 
-export const restoreUserBackupJson = async (userId, backup) => {
+const MAX_RESTORE_ROWS = 50_000;
+
+/**
+ * Khoi phuc backup JSON vao tai khoan hien tai.
+ *   - Bo qua ban ghi da xoa mem (deletedAt) -> so du vi khop voi giao dich duoc khoi phuc
+ *   - Moi file backup chi khoi phuc 1 lan (dau van tay luu trong activity log)
+ */
+export const restoreUserBackupJson = async (userId, backup, { fingerprint, ipAddress } = {}) => {
   if (!backup || backup.app !== "money-manager" || !backup.data) {
     throw badRequest("File backup không hợp lệ");
   }
 
   const data = backup.data;
-  const sourceWallets = Array.isArray(data.wallets) ? data.wallets : [];
-  const sourceCategories = Array.isArray(data.categories) ? data.categories : [];
-  const sourceTransactions = Array.isArray(data.transactions) ? data.transactions : [];
-  const sourceBudgets = Array.isArray(data.budgets) ? data.budgets : [];
-  const sourceGoals = Array.isArray(data.goals) ? data.goals : [];
-  const sourceDebts = Array.isArray(data.debts) ? data.debts : [];
-  const sourceFixedExpenses = Array.isArray(data.fixedExpenses) ? data.fixedExpenses : [];
-  const sourceTemplates = Array.isArray(data.templates) ? data.templates : [];
+  const alive = (rows) => (Array.isArray(rows) ? rows.filter((r) => r && typeof r === "object" && !r.deletedAt) : []);
+  const sourceWallets = alive(data.wallets);
+  const sourceCategories = alive(data.categories);
+  const sourceTransactions = alive(data.transactions);
+  const sourceBudgets = alive(data.budgets);
+  const sourceGoals = alive(data.goals);
+  const sourceDebts = alive(data.debts);
+  const sourceFixedExpenses = alive(data.fixedExpenses);
+  const sourceTemplates = alive(data.templates);
+  const totalRows = [sourceWallets, sourceCategories, sourceTransactions, sourceBudgets, sourceGoals, sourceDebts, sourceFixedExpenses, sourceTemplates]
+    .reduce((s, a) => s + a.length, 0);
+  if (totalRows > MAX_RESTORE_ROWS) throw badRequest(`Backup quá lớn (tối đa ${MAX_RESTORE_ROWS} bản ghi)`);
 
-  return sequelize.transaction(async (dbTx) => {
+  return withTransaction(async (dbTx) => {
+    // khoa user -> 2 lan khoi phuc dong thoi duoc xu ly tuan tu
+    await User.findByPk(userId, { transaction: dbTx, lock: dbTx.LOCK.UPDATE });
+    if (fingerprint) {
+      const already = await ActivityLog.count({
+        where: {
+          userId,
+          action: "restore_backup",
+          [Op.and]: [jsonFieldEquals("payload", "fingerprint", fingerprint)],
+        },
+        transaction: dbTx,
+      });
+      if (already) throw conflictError("File backup này đã được khôi phục trước đó");
+    }
+
     const walletIdMap = new Map();
     const categoryIdMap = new Map();
 
@@ -641,7 +673,7 @@ export const restoreUserBackupJson = async (userId, backup) => {
       templates++;
     }
 
-    return {
+    const summary = {
       wallets: walletIdMap.size,
       categories: categoryIdMap.size,
       transactions,
@@ -651,5 +683,10 @@ export const restoreUserBackupJson = async (userId, backup) => {
       fixedExpenses,
       templates,
     };
+    await ActivityLog.create(
+      { userId, action: "restore_backup", entityType: "user", entityId: userId, payload: { fingerprint, summary }, ipAddress },
+      { transaction: dbTx }
+    );
+    return summary;
   });
 };

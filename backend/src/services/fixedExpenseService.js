@@ -29,6 +29,21 @@ import { createNotification } from "./notificationService.js";
 const dayOfMonth = (dateOnly) =>
   typeof dateOnly === "string" ? Number(dateOnly.slice(8, 10)) : new Date(dateOnly).getDate();
 
+/**
+ * Ky den han dau tien >= notBefore, tinh theo lich tu startDate (giu ngay neo).
+ * Dung khi tao / doi lich chi co dinh -> KHONG bao gio quay lai cac ky da qua
+ * (truoc day dat nextDueDate = startDate khien cron tru bu tung ky trong qua khu).
+ */
+export const firstDueOnOrAfter = ({ startDate, frequency, customIntervalDays }, notBefore) => {
+  if (startDate >= notBefore) return startDate;
+  const anchor = dayOfMonth(startDate);
+  let due = startDate;
+  for (let i = 0; i < 20000 && due < notBefore; i += 1) {
+    due = formatDate(computeNextDueDate(due, frequency, customIntervalDays, anchor));
+  }
+  return due;
+};
+
 export const generateDueFixedExpenses = async (userId = null) => {
   const todayStr = formatDate(today());
   const where = {
@@ -84,7 +99,8 @@ export const generateDueFixedExpenses = async (userId = null) => {
           return "warned";
         }
 
-        const wallet = await Wallet.findByPk(fe.walletId, { transaction: dbTx });
+        // chi xet vi cua chinh chu khoan chi (du lieu cu co the tro sai vi)
+        const wallet = await Wallet.findOne({ where: { id: fe.walletId, userId: fe.userId }, transaction: dbTx });
         if (!wallet || toCents(wallet.balance) < toCents(fe.amount)) {
           // van day nextDueDate de tranh lap canh bao moi ngay
           await fe.update({ nextDueDate }, { transaction: dbTx });

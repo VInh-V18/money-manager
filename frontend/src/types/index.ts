@@ -50,7 +50,7 @@ export interface LoginHistory {
   id: number;
   userId: number | null;
   email: string | null;
-  status: "SUCCESS" | "FAILED_PASSWORD" | "FAILED_USER" | "LOCKED" | "OAUTH_SUCCESS" | "OAUTH_FAILED";
+  status: "SUCCESS" | "FAILED_PASSWORD" | "FAILED_USER" | "LOCKED" | "FAILED_2FA" | "OAUTH_SUCCESS" | "OAUTH_FAILED";
   reason: string | null;
   ipAddress: string | null;
   userAgent: string | null;

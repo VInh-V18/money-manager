@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { formatDate, today, startOfMonth, addDays } from "../../utils/date.js";
+import { formatDate, today, startOfMonth, addDays, isValidDateOnly } from "../../utils/date.js";
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-export const dateArg = z.string().regex(DATE_RE, "Ngày phải dạng YYYY-MM-DD");
+export const dateArg = z.string().regex(DATE_RE, "Ngày phải dạng YYYY-MM-DD").refine(isValidDateOnly, "Ngày không tồn tại");
 export const idArg = z.coerce.number().int().positive();
 
 export const todayStr = () => formatDate(today());

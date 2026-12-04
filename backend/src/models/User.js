@@ -26,6 +26,8 @@ export default (sequelize) => {
       timezone: { type: DataTypes.STRING(50), defaultValue: "Asia/Ho_Chi_Minh" },
       twoFactorEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
       twoFactorSecret: { type: DataTypes.STRING(255), allowNull: true },
+      // buoc thoi gian TOTP da dung gan nhat -> chong dung lai ma (replay)
+      twoFactorLastStep: { type: DataTypes.BIGINT, allowNull: true },
     },
     {
       tableName: "users",
@@ -35,7 +37,7 @@ export default (sequelize) => {
   );
 
   // Khong bao gio serialize bi mat ra JSON (res.json, log, backup...)
-  const SENSITIVE_FIELDS = ["hashedPassword", "twoFactorSecret"];
+  const SENSITIVE_FIELDS = ["hashedPassword", "twoFactorSecret", "twoFactorLastStep"];
   User.prototype.toJSON = function toJSON() {
     const values = { ...this.get() };
     for (const field of SENSITIVE_FIELDS) delete values[field];

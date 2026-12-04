@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { money, boolish } from "./common.js";
+import { money, boolish, updateSchemaOf } from "./common.js";
 
 const freqEnum = z.enum(["daily", "weekly", "monthly", "yearly", "custom"]);
 
@@ -19,8 +19,7 @@ export const createFixedExpenseSchema = z.object({
   note: z.string().max(500).optional().nullable(),
 });
 
-export const updateFixedExpenseSchema = createFixedExpenseSchema
-  .partial()
+export const updateFixedExpenseSchema = updateSchemaOf(createFixedExpenseSchema)
   .extend({
     isActive: boolish().optional(),
   });

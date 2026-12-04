@@ -27,6 +27,8 @@ import { formatDate, today } from "../utils/date.js";
 import { runAfterCommit } from "../utils/dbTransaction.js";
 import { createNotification } from "./notificationService.js";
 import { cache } from "../libs/redis.js";
+import { assertOwnedCategory } from "./ownershipService.js";
+import { assertStrictBudgets } from "./budgetService.js";
 
 const invalidateAiContext = (userId, dbTx) =>
   runAfterCommit(dbTx, () => cache.del(`ai:ctx:${userId}`));
@@ -190,13 +192,18 @@ export const createTransactionWithBalance = async (
   userId,
   data,
   dbTx,
-  { allowNegative = false } = {}
+  { allowNegative = false, enforceBudget = false } = {}
 ) => {
+  // danh muc phai thuoc user va cung loai thu/chi (moi duong tao GD deu qua day)
+  await assertOwnedCategory(userId, data.categoryId, { type: data.type, transaction: dbTx });
   const wallets = await lockWallets([data.walletId], dbTx, { userId });
   const wallet = wallets.get(Number(data.walletId));
 
   if (data.type === "expense" && !allowNegative) {
     assertSufficient(wallet, toCents(data.amount));
+  }
+  if (enforceBudget && data.type === "expense") {
+    await assertStrictBudgets(userId, data, dbTx);
   }
 
   const tx = await Transaction.create({ ...data, userId }, { transaction: dbTx });
@@ -218,7 +225,7 @@ export const updateTransactionWithBalance = async (
   txId,
   newData,
   dbTx,
-  { allowNegative = false } = {}
+  { allowNegative = false, enforceBudget = false } = {}
 ) => {
   const tx = await lockTransactionRow(txId, dbTx);
   if (!tx) throw notFoundError("Không tìm thấy giao dịch");
@@ -236,8 +243,22 @@ export const updateTransactionWithBalance = async (
   // 2. kiem tra so du voi gia tri moi (sau khi da hoan tac)
   const newType = newData.type ?? tx.type;
   const newAmount = newData.amount ?? tx.amount;
+  const newCategoryId = newData.categoryId !== undefined ? newData.categoryId : tx.categoryId;
+  await assertOwnedCategory(userId, newCategoryId, { type: newType, transaction: dbTx });
   if (newType === "expense" && !allowNegative) {
     assertSufficient(newWallet, toCents(newAmount));
+  }
+  if (enforceBudget && newType === "expense") {
+    await assertStrictBudgets(
+      userId,
+      {
+        categoryId: newCategoryId,
+        amount: newAmount,
+        transactionDate: newData.transactionDate ?? tx.transactionDate,
+        excludeTransactionId: tx.id,
+      },
+      dbTx
+    );
   }
 
   // 3. cap nhat GD + ap dung tac dong moi

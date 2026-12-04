@@ -17,7 +17,7 @@ export const loadPromptSnapshot = async (userId) => {
   const [wallets, categories, goals, debts] = await Promise.all([
     Wallet.findAll({ where: { userId }, attributes: ["id", "name", "type", "balance", "currency", "isActive"], order: [["id", "ASC"]], raw: true }),
     Category.findAll({ where: { userId }, attributes: ["id", "name", "type"], order: [["type", "ASC"], ["name", "ASC"]], limit: 120, raw: true }),
-    FinancialGoal.findAll({ where: { userId, status: "active" }, attributes: ["id", "name"], raw: true }),
+    FinancialGoal.findAll({ where: { userId, status: ["active", "overdue"] }, attributes: ["id", "name"], raw: true }),
     Debt.findAll({ where: { userId, status: { [Op.ne]: "paid" } }, attributes: ["id", "personName", "type", "amount", "paidAmount"], raw: true }),
   ]);
   return { wallets, categories, goals, debts };

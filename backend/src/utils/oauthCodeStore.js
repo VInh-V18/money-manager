@@ -44,9 +44,8 @@ setInterval(() => {
 /**
  * Store OAuth tokens and return a one-time code.
  */
-export const createOAuthCode = async ({ accessToken, refreshToken }) => {
+export const createOAuthCode = async (value) => {
   const code = crypto.randomBytes(32).toString("hex");
-  const value = { accessToken, refreshToken };
 
   await cache.set(`${CACHE_PREFIX}${code}`, value, TTL_SECONDS);
   // Always set in-memory too as fallback

@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { authService } from "@/services/authService";
 import { notificationService } from "@/services/moduleServices";
 import { getErrorMessage } from "@/lib/axios";
-import { getBackendAssetUrl } from "@/lib/env";
+import { useAssetUrl } from "@/lib/assets";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -53,6 +53,7 @@ const notificationLabels: Record<NotificationType, string> = {
 
 export default function SettingsPage() {
   const user = useAuthStore((s) => s.user);
+  const avatarSrc = useAssetUrl(user?.avatarUrl);
   const setUser = useAuthStore((s) => s.setUser);
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
@@ -217,8 +218,6 @@ export default function SettingsPage() {
     .join("")
     .slice(0, 2)
     .toUpperCase();
-
-  const avatarSrc = getBackendAssetUrl(user.avatarUrl);
 
   return (
     <div>
@@ -504,6 +503,7 @@ export default function SettingsPage() {
                 <SelectItem value="FAILED_PASSWORD">Sai mật khẩu</SelectItem>
                 <SelectItem value="FAILED_USER">Không tìm thấy tài khoản</SelectItem>
                 <SelectItem value="LOCKED">Tài khoản bị khóa</SelectItem>
+                <SelectItem value="FAILED_2FA">Sai mã 2FA</SelectItem>
                 <SelectItem value="OAUTH_SUCCESS">OAuth thành công</SelectItem>
                 <SelectItem value="OAUTH_FAILED">OAuth thất bại</SelectItem>
               </SelectContent>

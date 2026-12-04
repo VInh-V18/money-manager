@@ -15,7 +15,7 @@ import { TransactionFormDialog } from "@/components/transaction/TransactionFormD
 import { transactionService, type ListTxQuery } from "@/services/transactionService";
 import { walletService, categoryService } from "@/services/walletService";
 import { getErrorMessage } from "@/lib/axios";
-import { getBackendAssetUrl } from "@/lib/env";
+import { openAsset } from "@/lib/assets";
 import { onTransactionsChanged } from "@/lib/realtime";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { Transaction, Wallet, Category, Pagination } from "@/types";
@@ -552,15 +552,14 @@ export default function TransactionPage() {
                         </Badge>
                       ))}
                       {tx.receiptUrl && (
-                        <a
-                          href={getBackendAssetUrl(tx.receiptUrl)}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => openAsset(tx.receiptUrl!).catch(() => toast.error("Không mở được ảnh hóa đơn"))}
                           className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"
                         >
                           <Receipt className="size-3" />
                           Hóa đơn
-                        </a>
+                        </button>
                       )}
                     </div>
                   </div>

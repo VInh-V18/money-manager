@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { getBackendAssetUrl } from "@/lib/env";
+import { useAssetUrl } from "@/lib/assets";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { useNotificationStore } from "@/stores/useNotificationStore";
@@ -23,6 +23,7 @@ interface HeaderProps {
 export function Header({ onToggleSidebar }: HeaderProps) {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
+  const avatarSrc = useAssetUrl(user?.avatarUrl);
   const signOut = useAuthStore((s) => s.signOut);
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggle);
@@ -93,9 +94,7 @@ export function Header({ onToggleSidebar }: HeaderProps) {
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="relative h-9 px-2 gap-2">
             <Avatar className="size-7">
-              {user?.avatarUrl && (
-                <AvatarImage src={getBackendAssetUrl(user.avatarUrl)} alt={user.displayName} />
-              )}
+              {avatarSrc && <AvatarImage src={avatarSrc} alt={user?.displayName} />}
               <AvatarFallback className="text-xs bg-primary/10 text-primary">{initials}</AvatarFallback>
             </Avatar>
             <span className="hidden sm:inline-block max-w-[120px] truncate text-sm font-medium">

@@ -1,10 +1,25 @@
 import dotenv from "dotenv";
-dotenv.config();
+dotenv.config({ quiet: true });
+
+/**
+ * Mui gio nghiep vu cua ung dung. Moi phep tinh "hom nay", dau thang, han chi
+ * co dinh... dung gio dia phuong cua process, nen phai co dinh o day thay vi
+ * phu thuoc may chu (Render/Docker mac dinh UTC -> lech ngay tu 0h den 7h).
+ * Node ap dung process.env.TZ ngay khi gan.
+ */
+export const APP_TIMEZONE = (process.env.APP_TIMEZONE || "Asia/Ho_Chi_Minh").trim();
+process.env.TZ = APP_TIMEZONE;
 
 const t = (key, fallback = "") =>
   (process.env[key] || fallback).trim();
 
 const env = {
+  APP_TIMEZONE,
+  /** Origin duoc goi API/socket. Production chi dung CLIENT_URLS; dev them localhost. */
+  get ALLOWED_ORIGINS() {
+    const dev = this.NODE_ENV === "production" ? [] : ["http://localhost:5173", "http://127.0.0.1:5173"];
+    return new Set([...this.CLIENT_URLS, ...dev]);
+  },
   PORT: Number(t("PORT")) || 5001,
   NODE_ENV: t("NODE_ENV") || "development",
   API_PUBLIC_URL: t("API_PUBLIC_URL"),
@@ -37,6 +52,10 @@ const env = {
   MAIL_USER: t("MAIL_USER"),
   MAIL_PASS: t("MAIL_PASS"),
   MAIL_FROM_NAME: t("MAIL_FROM_NAME") || "Money Manager",
+  // Bat buoc xac thuc email khi dang ky. Mac dinh: bat neu da cau hinh SMTP.
+  REQUIRE_EMAIL_VERIFICATION: t("REQUIRE_EMAIL_VERIFICATION")
+    ? t("REQUIRE_EMAIL_VERIFICATION") === "true"
+    : Boolean(t("MAIL_USER") && t("MAIL_PASS")),
 
   GEMINI_API_KEY: t("GEMINI_API_KEY"),
   GEMINI_MODEL: t("GEMINI_MODEL") || "gemini-2.5-flash",

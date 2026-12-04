@@ -1,9 +1,10 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError } from "../utils/errors.js";
+import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import { assertOwnedRefs } from "../services/ownershipService.js";
 import { FixedExpense, Category, Wallet } from "../models/index.js";
-import { generateDueFixedExpenses } from "../services/fixedExpenseService.js";
-import { formatDate } from "../utils/date.js";
+import { generateDueFixedExpenses, firstDueOnOrAfter } from "../services/fixedExpenseService.js";
+import { formatDate, today, addDays, parseDateOnly } from "../utils/date.js";
 
 export const listFixedExpenses = asyncHandler(async (req, res) => {
   const items = await FixedExpense.findAll({
@@ -26,12 +27,25 @@ export const getFixedExpense = asyncHandler(async (req, res) => {
   return ok(res, { fixedExpense: fe });
 });
 
+const assertSchedule = ({ frequency, customIntervalDays, startDate, endDate }) => {
+  if (frequency === "custom" && !customIntervalDays) {
+    throw badRequest("Chu kỳ tùy chỉnh cần số ngày lặp lại");
+  }
+  if (endDate && endDate < startDate) throw badRequest("Ngày kết thúc phải sau ngày bắt đầu");
+};
+
 export const createFixedExpense = asyncHandler(async (req, res) => {
-  // tinh nextDueDate khoi tao = startDate
+  await assertOwnedRefs(req.user.id, {
+    walletId: req.body.walletId,
+    categoryId: req.body.categoryId,
+    categoryType: "expense",
+  });
+  assertSchedule(req.body);
+  // Ky dau tien: tu hom nay tro di (khong tru bu cac ky truoc ngay tao)
   const data = {
     ...req.body,
     userId: req.user.id,
-    nextDueDate: req.body.startDate,
+    nextDueDate: firstDueOnOrAfter(req.body, formatDate(today())),
   };
   const fe = await FixedExpense.create(data);
   return created(res, { fixedExpense: fe }, "Tạo thành công");
@@ -42,10 +56,28 @@ export const updateFixedExpense = asyncHandler(async (req, res) => {
   if (!fe) throw notFoundError("Không tìm thấy khoản chi cố định");
   if (fe.userId !== req.user.id) throw forbiddenError();
 
-  // neu doi frequency hoac startDate -> reset nextDueDate
+  await assertOwnedRefs(req.user.id, {
+    walletId: req.body.walletId,
+    categoryId: req.body.categoryId,
+    categoryType: "expense",
+  });
   const data = { ...req.body };
-  if (req.body.startDate || req.body.frequency || req.body.customIntervalDays) {
-    data.nextDueDate = req.body.startDate || fe.startDate;
+  const schedule = {
+    startDate: req.body.startDate ?? fe.startDate,
+    frequency: req.body.frequency ?? fe.frequency,
+    customIntervalDays: req.body.customIntervalDays !== undefined ? req.body.customIntervalDays : fe.customIntervalDays,
+    endDate: req.body.endDate !== undefined ? req.body.endDate : fe.endDate,
+  };
+  assertSchedule(schedule);
+  const scheduleChanged =
+    schedule.startDate !== fe.startDate ||
+    schedule.frequency !== fe.frequency ||
+    Number(schedule.customIntervalDays || 0) !== Number(fe.customIntervalDays || 0);
+  if (scheduleChanged) {
+    // ky moi: >= hom nay va sau ky da tru gan nhat -> khong tru trung / tru bu qua khu
+    const todayStr = formatDate(today());
+    const afterLast = fe.lastGeneratedDate ? formatDate(addDays(parseDateOnly(fe.lastGeneratedDate), 1)) : todayStr;
+    data.nextDueDate = firstDueOnOrAfter(schedule, afterLast > todayStr ? afterLast : todayStr);
   }
 
   await fe.update(data);

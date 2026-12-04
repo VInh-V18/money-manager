@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { money, boolish } from "./common.js";
+import { money, boolish, updateSchemaOf } from "./common.js";
 
 const periodEnum = z.enum(["daily", "weekly", "monthly", "yearly", "custom"]);
 
@@ -15,4 +15,4 @@ export const createBudgetSchema = z.object({
   note: z.string().max(500).optional().nullable(),
 });
 
-export const updateBudgetSchema = createBudgetSchema.partial();
+export const updateBudgetSchema = updateSchemaOf(createBudgetSchema);

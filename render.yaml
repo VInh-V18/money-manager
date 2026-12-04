@@ -9,6 +9,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: APP_TIMEZONE
+        value: Asia/Ho_Chi_Minh
       - key: DB_SSL
         value: "true"
       - key: DB_SYNC_ALTER

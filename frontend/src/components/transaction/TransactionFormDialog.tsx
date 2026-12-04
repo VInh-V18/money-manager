@@ -13,7 +13,7 @@ import { transactionService } from "@/services/transactionService";
 import { aiService } from "@/services/aiService";
 import { walletService, categoryService } from "@/services/walletService";
 import { getErrorMessage } from "@/lib/axios";
-import { getBackendAssetUrl } from "@/lib/env";
+import { fetchAssetObjectUrl, isPrivateAsset } from "@/lib/assets";
 import { toISODate } from "@/lib/utils";
 import type { Transaction, Wallet, Category } from "@/types";
 
@@ -90,7 +90,13 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved }: P
         transactionTime: transaction.transactionTime?.slice(0, 5) || null,
         receiptUrl: transaction.receiptUrl || null,
       });
-      setReceiptPreview(getBackendAssetUrl(transaction.receiptUrl));
+      setReceiptPreview(undefined);
+      const receipt = transaction.receiptUrl;
+      if (isPrivateAsset(receipt)) {
+        fetchAssetObjectUrl(receipt).then(setReceiptPreview).catch(() => setReceiptPreview(undefined));
+      } else if (receipt) {
+        setReceiptPreview(receipt);
+      }
     } else {
       reset({
         type: "expense",

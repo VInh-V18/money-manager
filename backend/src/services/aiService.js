@@ -682,18 +682,11 @@ export const deleteChatSession = async (userId, sessionId) => {
 export const askFinancialAssistant = (userId, { message, mode = "advisor", sessionId = null, onEvent, signal } = {}) =>
   runAgent({ userId, message, mode, sessionId, onEvent, signal });
 
-export const scanReceiptOcrService = async (imagePath) => {
+export const scanReceiptOcrService = async (imageBuffer, mimeType = "image/jpeg") => {
   if (!env.GEMINI_API_KEY) {
-    throw new AppError("Chưa cấu hình GEMINI_API_KEY trong backend/.env", 500);
+    throw new AppError("Chưa cấu hình GEMINI_API_KEY trong backend/.env", 503);
   }
-
-  const { readFileSync } = await import("fs");
-  const imageBuffer = readFileSync(imagePath);
-  const base64Image = imageBuffer.toString("base64");
-
-  const ext = (imagePath.split(".").pop() || "jpg").toLowerCase();
-  const mimeMap = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
-  const mimeType = mimeMap[ext] || "image/jpeg";
+  const base64Image = Buffer.from(imageBuffer).toString("base64");
 
   const todayStr = formatDate(today());
   const prompt = `Bạn là trợ lý phân tích hóa đơn. Đọc ảnh hóa đơn/biên lai và trả về JSON (chỉ JSON, không giải thích thêm):

@@ -9,7 +9,9 @@ import {
 } from "../models/index.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok } from "../utils/response.js";
-import { notFoundError } from "../utils/errors.js";
+import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import { withTransaction } from "../utils/dbTransaction.js";
+import { writeActivityLog } from "../services/activityLogService.js";
 import { escapeLike } from "../utils/sanitize.js";
 
 const paginate = (query) => {
@@ -68,7 +70,7 @@ export const listUsers = asyncHandler(async (req, res) => {
 
   const { rows, count } = await User.findAndCountAll({
     where,
-    attributes: { exclude: ["hashedPassword"] },
+    attributes: { exclude: ["hashedPassword", "twoFactorSecret", "twoFactorLastStep"] },
     order: [["createdAt", "DESC"]],
     limit,
     offset,
@@ -80,13 +82,55 @@ export const listUsers = asyncHandler(async (req, res) => {
   });
 });
 
+// Vai tro ADMIN duoc phep gan / duoc phep sua (chi nhung vai tro duoi ADMIN)
+const ADMIN_MANAGEABLE_ROLES = new Set(["USER", "PREMIUM_USER", "SUPPORT", "AUDITOR"]);
+
+/**
+ * Doi vai tro theo phan cap:
+ *   - Khong ai tu doi vai tro cua chinh minh
+ *   - ADMIN chi sua nguoi co vai tro duoi ADMIN va chi gan vai tro duoi ADMIN
+ *   - SUPER_ADMIN sua duoc tat ca, nhung khong ha cap SUPER_ADMIN cuoi cung
+ *   - Moi thay doi duoc ghi activity log
+ */
 export const updateUserRole = asyncHandler(async (req, res) => {
-  const user = await User.findByPk(req.params.id);
-  if (!user) throw notFoundError("Không tìm thấy user");
-  await user.update({ role: req.body.role });
-  const safe = user.toJSON();
-  delete safe.hashedPassword;
-  return ok(res, { user: safe }, "Đã cập nhật role");
+  const actor = req.user;
+  const newRole = req.body.role;
+  const targetId = Number(req.params.id);
+  if (targetId === actor.id) throw forbiddenError("Không thể tự thay đổi vai trò của chính mình");
+
+  const user = await withTransaction(async (dbTx) => {
+    const target = await User.findByPk(targetId, { transaction: dbTx, lock: dbTx.LOCK.UPDATE });
+    if (!target) throw notFoundError("Không tìm thấy user");
+    const oldRole = target.role;
+    if (oldRole === newRole) return target;
+
+    if (actor.role !== "SUPER_ADMIN") {
+      if (!ADMIN_MANAGEABLE_ROLES.has(oldRole)) {
+        throw forbiddenError("Chỉ SUPER_ADMIN được thay đổi vai trò của quản trị viên");
+      }
+      if (!ADMIN_MANAGEABLE_ROLES.has(newRole)) {
+        throw forbiddenError("Chỉ SUPER_ADMIN được cấp quyền ADMIN hoặc SUPER_ADMIN");
+      }
+    }
+    if (oldRole === "SUPER_ADMIN") {
+      const superAdmins = await User.count({ where: { role: "SUPER_ADMIN" }, transaction: dbTx });
+      if (superAdmins <= 1) throw badRequest("Không thể hạ cấp SUPER_ADMIN cuối cùng");
+    }
+
+    await target.update({ role: newRole }, { transaction: dbTx });
+    await writeActivityLog({
+      userId: actor.id,
+      action: "admin_change_role",
+      entityType: "user",
+      entityId: target.id,
+      payload: { from: oldRole, to: newRole, targetEmail: target.email },
+      ipAddress: req.ip,
+      transaction: dbTx,
+    });
+    return target;
+  });
+
+  return ok(res, { user }, "Đã cập nhật role");
 });
 
 export const listFeedback = asyncHandler(async (req, res) => {

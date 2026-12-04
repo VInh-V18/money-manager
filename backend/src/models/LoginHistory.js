@@ -13,6 +13,7 @@ export default (sequelize) => {
           "FAILED_PASSWORD",
           "FAILED_USER",
           "LOCKED",
+          "FAILED_2FA",
           "OAUTH_SUCCESS",
           "OAUTH_FAILED"
         ),

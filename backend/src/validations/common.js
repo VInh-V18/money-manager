@@ -37,3 +37,17 @@ export const boolish = () =>
     if (value === 0) return false;
     return value;
   }, z.boolean());
+
+const stripDefault = (schema) => (schema instanceof z.ZodDefault ? stripDefault(schema.unwrap()) : schema);
+
+/**
+ * Schema cho request CAP NHAT: moi truong deu tuy chon va KHONG ap gia tri mac dinh.
+ * (Zod v4: `.partial()` van ap .default() -> PUT {name} se ghi de cac truong khac
+ * ve mac dinh, vd currentAmount cua muc tieu ve 0.)
+ */
+export const updateSchemaOf = (objectSchema) =>
+  z.object(
+    Object.fromEntries(
+      Object.entries(objectSchema.shape).map(([key, field]) => [key, stripDefault(field).optional()])
+    )
+  );

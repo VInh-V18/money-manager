@@ -33,8 +33,10 @@ export default function SignUpPage() {
   });
 
   const onSubmit = async (data: FormData) => {
-    const ok = await signUp(data);
-    if (ok) navigate("/signin");
+    const result = await signUp(data);
+    if (!result.ok) return;
+    if (result.verificationRequired) navigate(`/verify-email?email=${encodeURIComponent(result.email)}`);
+    else navigate("/signin");
   };
 
   const handleOAuthLogin = (provider: OAuthProvider) => {

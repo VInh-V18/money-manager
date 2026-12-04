@@ -2,6 +2,20 @@
  * Cac ham xu ly ngay khong phu thuoc thu vien -> nhe va de doc
  */
 
+/** "YYYY-MM-DD" -> Date luc 00:00 gio dia phuong (new Date("YYYY-MM-DD") la UTC -> lech ngay) */
+export const parseDateOnly = (value) => {
+  if (value instanceof Date) return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  if (!m) return new Date(NaN);
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+};
+
+export const isValidDateOnly = (value) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = parseDateOnly(value);
+  return !Number.isNaN(d.getTime()) && formatDate(d) === value;
+};
+
 export const today = () => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());

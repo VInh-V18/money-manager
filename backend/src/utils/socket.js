@@ -9,12 +9,7 @@ export const initSocket = (httpServer) => {
   io = new Server(httpServer, {
     cors: {
       origin: (origin, callback) => {
-        const allowed = new Set([
-          ...env.CLIENT_URLS,
-          "http://localhost:5173",
-          "http://127.0.0.1:5173",
-        ]);
-        if (!origin || allowed.has(origin)) return callback(null, true);
+        if (!origin || env.ALLOWED_ORIGINS.has(origin)) return callback(null, true);
         return callback(new Error(`Socket CORS blocked: ${origin}`));
       },
       credentials: true,

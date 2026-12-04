@@ -1,6 +1,6 @@
 import express from "express";
 import * as ctrl from "../controllers/adminController.js";
-import { protectedRoute, requireAdmin } from "../middlewares/authMiddleware.js";
+import { protectedRoute, requireAdmin, requireRoles } from "../middlewares/authMiddleware.js";
 import { validate } from "../middlewares/validateMiddleware.js";
 import {
   updateFeedbackStatusSchema,
@@ -13,9 +13,15 @@ router.use(protectedRoute, requireAdmin);
 router.get("/dashboard", ctrl.dashboard);
 router.get("/users", ctrl.listUsers);
 router.get("/user-growth", ctrl.userGrowth);
-router.put("/users/:id/role", validate(updateUserRoleSchema), ctrl.updateUserRole);
+// AUDITOR / SUPPORT chi duoc xem; doi vai tro chi ADMIN tro len (kiem tra them trong controller)
+router.put("/users/:id/role", requireRoles("ADMIN", "SUPER_ADMIN"), validate(updateUserRoleSchema), ctrl.updateUserRole);
 router.get("/feedback", ctrl.listFeedback);
-router.put("/feedback/:id/status", validate(updateFeedbackStatusSchema), ctrl.updateFeedbackStatus);
+router.put(
+  "/feedback/:id/status",
+  requireRoles("ADMIN", "SUPER_ADMIN", "SUPPORT"),
+  validate(updateFeedbackStatusSchema),
+  ctrl.updateFeedbackStatus
+);
 router.get("/system-logs", ctrl.listSystemLogs);
 
 export default router;

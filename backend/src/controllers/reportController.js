@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok } from "../utils/response.js";
 import { badRequest } from "../utils/errors.js";
@@ -25,16 +26,29 @@ import {
   startOfYear,
   addDays,
   today,
+  isValidDateOnly,
+  parseDateOnly,
 } from "../utils/date.js";
 
-// helper: lay range tu query, mac dinh la thang nay
-const resolveRange = (req) => {
+const MAX_RANGE_DAYS = 366 * 5;
+
+/**
+ * Lay khoang ngay tu query (mac dinh thang nay). Bat buoc YYYY-MM-DD hop le,
+ * from <= to va toi da 5 nam -> chan chuoi tuy y vao truy van / header file,
+ * va chan khoang ngay khong lo lam treo vong lap theo ngay.
+ */
+export const resolveRange = (req) => {
   let from = req.query.fromDate;
   let to = req.query.toDate;
-  if (!from || !to) {
-    from = formatDate(startOfMonth());
-    to = formatDate(endOfMonth());
+  if (!from && !to) {
+    return { from: formatDate(startOfMonth()), to: formatDate(endOfMonth()) };
   }
+  if (!isValidDateOnly(from) || !isValidDateOnly(to)) {
+    throw badRequest("fromDate và toDate phải có dạng YYYY-MM-DD");
+  }
+  if (from > to) throw badRequest("fromDate phải trước hoặc bằng toDate");
+  const days = (parseDateOnly(to) - parseDateOnly(from)) / 86_400_000;
+  if (days > MAX_RANGE_DAYS) throw badRequest("Khoảng thời gian tối đa là 5 năm");
   return { from, to };
 };
 
@@ -134,7 +148,8 @@ export const restoreBackupJson = asyncHandler(async (req, res) => {
   } catch {
     throw badRequest("File JSON không hợp lệ");
   }
-  const result = await restoreUserBackupJson(req.user.id, backup);
+  const fingerprint = crypto.createHash("sha256").update(text).digest("hex");
+  const result = await restoreUserBackupJson(req.user.id, backup, { fingerprint, ipAddress: req.ip });
   return ok(res, result, "Khôi phục backup thành công");
 });
 

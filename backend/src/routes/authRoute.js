@@ -13,12 +13,16 @@ import {
   resetPasswordSchema,
   changePasswordSchema,
   updateProfileSchema,
+  twoFactorVerifySchema,
+  twoFactorEnableSchema,
+  passwordConfirmSchema,
 } from "../validations/authValidation.js";
 
 const router = express.Router();
 
 // rate limit cho cac route nhay cam
 const authLimiter = rateLimit({
+  skip: () => process.env.NODE_ENV === "test",
   windowMs: 15 * 60 * 1000,
   max: 30,
   standardHeaders: true,
@@ -68,6 +72,10 @@ router.post(
   ctrl.resetPassword
 );
 
+// ===== 2FA signin (public - buoc 2 sau khi password hop le) =====
+// Phai dat TRUOC protectedRoute: luc nay nguoi dung chua co access token.
+router.post("/2fa/verify", authLimiter, validate(twoFactorVerifySchema), ctrl.signInWith2FA);
+
 // ===== Private =====
 router.use(protectedRoute);
 
@@ -87,11 +95,9 @@ router.get("/activity-logs", ctrl.activityLogs);
 
 // ===== 2FA routes (protected) =====
 router.get("/2fa/setup", ctrl.setup2FA);
-router.post("/2fa/enable", ctrl.enable2FAHandler);
-router.post("/2fa/disable", ctrl.disable2FAHandler);
-router.post("/2fa/backup-codes/regenerate", ctrl.regenerateBackupCodesHandler);
+router.post("/2fa/enable", validate(twoFactorEnableSchema), ctrl.enable2FAHandler);
+router.post("/2fa/disable", validate(passwordConfirmSchema), ctrl.disable2FAHandler);
+router.post("/2fa/backup-codes/regenerate", validate(passwordConfirmSchema), ctrl.regenerateBackupCodesHandler);
 
-// ===== 2FA signin (public - buoc 2 sau khi password hop le) =====
-router.post("/2fa/verify", authLimiter, ctrl.signInWith2FA);
 
 export default router;

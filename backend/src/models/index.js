@@ -23,6 +23,7 @@ import TwoFactorBackupCodeModel from "./TwoFactorBackupCode.js";
 import AiChatSessionModel from "./AiChatSession.js";
 import AiChatMessageModel from "./AiChatMessage.js";
 import AiPendingActionModel from "./AiPendingAction.js";
+import StoredFileModel from "./StoredFile.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -47,6 +48,7 @@ const TwoFactorBackupCode = TwoFactorBackupCodeModel(sequelize);
 const AiChatSession = AiChatSessionModel(sequelize);
 const AiChatMessage = AiChatMessageModel(sequelize);
 const AiPendingAction = AiPendingActionModel(sequelize);
+const StoredFile = StoredFileModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -113,6 +115,9 @@ AiChatMessage.belongsTo(AiChatSession, { foreignKey: "sessionId" });
 
 User.hasMany(AiPendingAction, { foreignKey: "userId", onDelete: "CASCADE" });
 AiPendingAction.belongsTo(User, { foreignKey: "userId" });
+
+User.hasMany(StoredFile, { foreignKey: "userId", onDelete: "CASCADE" });
+StoredFile.belongsTo(User, { foreignKey: "userId" });
 
 // Category - cay cha con (self reference)
 Category.hasMany(Category, { foreignKey: "parentId", as: "children" });
@@ -207,6 +212,7 @@ export {
   AiChatSession,
   AiChatMessage,
   AiPendingAction,
+  StoredFile,
 };
 
 export default {
@@ -233,4 +239,5 @@ export default {
   AiChatSession,
   AiChatMessage,
   AiPendingAction,
+  StoredFile,
 };

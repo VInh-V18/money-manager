@@ -4,12 +4,16 @@ import type { ActivityLog, AuthSession, LoginHistory, PaginatedResult, User } fr
 
 export type OAuthProvider = "google" | "facebook" | "github";
 
+export type SignInResult =
+  | { user: User; accessToken: string; requires2FA?: undefined }
+  | { requires2FA: true; twoFactorToken: string; user?: undefined; accessToken?: undefined };
+
 export const authService = {
   signUp: (data: { username: string; email: string; password: string; displayName: string }) =>
-    api.post("/auth/signup", data).then((r) => r.data.data),
+    api.post("/auth/signup", data).then((r) => r.data.data as { email: string; verificationRequired: boolean }),
 
   signIn: (identifier: string, password: string) =>
-    api.post("/auth/signin", { identifier, password }).then((r) => r.data.data as { user: User; accessToken: string }),
+    api.post("/auth/signin", { identifier, password }).then((r) => r.data.data as SignInResult),
 
   signOut: () => api.post("/auth/signout").then((r) => r.data),
 

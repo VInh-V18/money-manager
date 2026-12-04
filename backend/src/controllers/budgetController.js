@@ -1,6 +1,7 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { assertOwnedCategory } from "../services/ownershipService.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError } from "../utils/errors.js";
+import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
 import { Budget, Category, Transaction } from "../models/index.js";
 import { Op, col, fn } from "sequelize";
 import {
@@ -84,7 +85,14 @@ export const getBudget = asyncHandler(async (req, res) => {
   return ok(res, { budget: { ...b.toJSON(), ...calc } });
 });
 
+const assertBudgetDates = (startDate, endDate, period) => {
+  if (period === "custom" && !endDate) throw badRequest("Ngân sách tùy chỉnh cần có ngày kết thúc");
+  if (endDate && startDate && endDate < startDate) throw badRequest("Ngày kết thúc phải sau ngày bắt đầu");
+};
+
 export const createBudget = asyncHandler(async (req, res) => {
+  await assertOwnedCategory(req.user.id, req.body.categoryId, { type: "expense" });
+  assertBudgetDates(req.body.startDate, req.body.endDate, req.body.period);
   const b = await Budget.create({ ...req.body, userId: req.user.id });
   return created(res, { budget: b }, "Tạo ngân sách thành công");
 });
@@ -93,6 +101,8 @@ export const updateBudget = asyncHandler(async (req, res) => {
   const b = await Budget.findByPk(req.params.id);
   if (!b) throw notFoundError("Không tìm thấy ngân sách");
   if (b.userId !== req.user.id) throw forbiddenError();
+  await assertOwnedCategory(req.user.id, req.body.categoryId, { type: "expense" });
+  assertBudgetDates(req.body.startDate ?? b.startDate, req.body.endDate !== undefined ? req.body.endDate : b.endDate, req.body.period ?? b.period);
   await b.update(req.body);
   return ok(res, { budget: b }, "Cập nhật ngân sách thành công");
 });

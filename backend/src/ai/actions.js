@@ -40,7 +40,8 @@ const runners = {
         transactionDate: p.transactionDate,
         metadata: { source: "ai_agent" },
       },
-      dbTx
+      dbTx,
+      { enforceBudget: true }
     );
     return { entity: "transaction", transactionId: tx.id };
   },

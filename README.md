@@ -128,6 +128,17 @@ Bộ test bao phủ các kịch bản đồng thời quan trọng: chuyển ti�
 đồng thời (chỉ hoàn tác một lần), idempotency key, cron chi cố định chạy chồng.
 CI (GitHub Actions) tự chạy toàn bộ test trên MySQL 8.4.
 
+## Bảo mật & vận hành
+
+- **Đăng nhập 2 bước (TOTP)**: bật trong Cài đặt; áp dụng cả khi đăng nhập Google/Facebook/GitHub. Sai mã 5 lần khóa tài khoản 15 phút; mỗi mã TOTP/backup code chỉ dùng 1 lần.
+- **Phiên đăng nhập**: access token chỉ nằm trong bộ nhớ trình duyệt; refresh token (cookie httpOnly) được xoay vòng mỗi lần làm mới và lưu dạng SHA-256. Token cũ bị dùng lại sau 30 giây ân hạn ⇒ thu hồi cả phiên.
+- **OTP email**: lưu dạng hash, tối đa 5 lần thử, gửi lại cách nhau ≥ 60 giây, không tiết lộ email có tồn tại hay không.
+- **Phân quyền quản trị**: `AUDITOR`/`SUPPORT` chỉ xem; `ADMIN` chỉ quản lý vai trò dưới ADMIN; chỉ `SUPER_ADMIN` cấp quyền quản trị; không tự đổi vai trò; mọi thay đổi ghi log.
+- **File người dùng** (avatar, ảnh hóa đơn) lưu trong DB (bảng `stored_files`), chỉ chủ sở hữu tải được qua `/api/files/:id`; kiểm tra chữ ký nhị phân ảnh. Ảnh hóa đơn không gắn giao dịch tự dọn sau 24 giờ.
+- **Múi giờ**: mọi phép tính ngày dùng `APP_TIMEZONE` (mặc định `Asia/Ho_Chi_Minh`) bất kể máy chủ chạy UTC.
+- **Cron** chạy an toàn khi có nhiều instance (khóa `GET_LOCK` của MySQL) và không gửi thông báo trùng.
+- **Email xác thực**: `REQUIRE_EMAIL_VERIFICATION` (mặc định bật khi đã cấu hình SMTP).
+
 ## Nguyên tắc xử lý tiền
 
 - Mọi phép cộng trừ tiền dùng `src/utils/money.js` (quy về cent), không dùng `Number` trực tiếp.

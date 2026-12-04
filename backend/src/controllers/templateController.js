@@ -1,4 +1,5 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { assertOwnedRefs } from "../services/ownershipService.js";
 import { ok, created } from "../utils/response.js";
 import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
 import {
@@ -34,6 +35,11 @@ export const getTemplate = asyncHandler(async (req, res) => {
 });
 
 export const createTemplate = asyncHandler(async (req, res) => {
+  await assertOwnedRefs(req.user.id, {
+    walletId: req.body.walletId,
+    categoryId: req.body.categoryId,
+    categoryType: req.body.type || "expense",
+  });
   const t = await ExpenseTemplate.create({
     ...req.body,
     userId: req.user.id,
@@ -45,6 +51,13 @@ export const updateTemplate = asyncHandler(async (req, res) => {
   const t = await ExpenseTemplate.findByPk(req.params.id);
   if (!t) throw notFoundError();
   if (t.userId !== req.user.id) throw forbiddenError();
+  const type = req.body.type ?? t.type;
+  await assertOwnedRefs(req.user.id, {
+    walletId: req.body.walletId,
+    // doi loai ma giu danh muc cu -> danh muc cu cung phai khop
+    categoryId: req.body.categoryId !== undefined ? req.body.categoryId : req.body.type ? t.categoryId : undefined,
+    categoryType: type,
+  });
   await t.update(req.body);
   return ok(res, { template: t });
 });
@@ -85,7 +98,8 @@ export const useTemplate = asyncHandler(async (req, res) => {
         note: t.defaultNote,
         transactionDate: req.body.transactionDate || formatDate(today()),
       },
-      dbTx
+      dbTx,
+      { enforceBudget: true }
     );
     // tang dem su dung
     await t.increment("usageCount", { by: 1, transaction: dbTx });

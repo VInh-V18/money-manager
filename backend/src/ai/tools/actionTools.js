@@ -178,7 +178,7 @@ const proposeGoalContribution = {
   handler: async (ctx, a) => {
     const g = await FinancialGoal.findOne({ where: { id: a.goalId, userId: ctx.userId } });
     if (!g) fail(`Mục tiêu #${a.goalId} không tồn tại.`);
-    if (g.status !== "active") fail(`Mục tiêu "${g.name}" không còn hoạt động (${g.status}).`);
+    if (!["active", "overdue"].includes(g.status)) fail(`Mục tiêu "${g.name}" không còn nhận tiền (${g.status}).`);
     const after = Number(g.currentAmount) + a.amount;
     return savePending(ctx, "goal_contribution", { goalId: g.id, amount: a.amount }, {
       title: `Nạp ${fmt(a.amount)} vào mục tiêu "${g.name}"`,

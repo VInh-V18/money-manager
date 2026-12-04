@@ -58,6 +58,14 @@ export const updateCategory = asyncHandler(async (req, res) => {
     if (parent.type !== cat.type) {
       throw badRequest("Danh mục cha phải cùng loại");
     }
+    // Chan vong lap: danh muc cha moi khong duoc la con/chau cua chinh no
+    const seen = new Set([cat.id]);
+    let cursor = parent;
+    while (cursor) {
+      if (seen.has(cursor.id)) throw badRequest("Không thể chọn danh mục con/cháu làm danh mục cha");
+      seen.add(cursor.id);
+      cursor = cursor.parentId ? await Category.findOne({ where: { id: cursor.parentId, userId: req.user.id } }) : null;
+    }
   }
 
   await cat.update(req.body);

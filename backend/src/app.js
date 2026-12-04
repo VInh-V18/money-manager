@@ -6,7 +6,6 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import rateLimit from "express-rate-limit";
-import path from "path";
 
 import env from "./config/env.js";
 import { morganStream } from "./utils/logger.js";
@@ -19,6 +18,7 @@ import categoryRoute from "./routes/categoryRoute.js";
 import transactionRoute from "./routes/transactionRoute.js";
 import reportRoute from "./routes/reportRoute.js";
 import aiRoute from "./routes/aiRoute.js";
+import fileRoute from "./routes/fileRoute.js";
 import feedbackRoute from "./routes/feedbackRoute.js";
 import adminRoute from "./routes/adminRoute.js";
 import { openApiDocument } from "./docs/openapi.js";
@@ -55,11 +55,7 @@ export const createApp = () => {
   app.set("trust proxy", 1);
   app.use(compression());
 
-  const allowedOrigins = new Set([
-    ...env.CLIENT_URLS,
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-  ]);
+  const allowedOrigins = env.ALLOWED_ORIGINS;
 
   app.use(
     helmet({
@@ -106,7 +102,7 @@ export const createApp = () => {
     app.use("/api", writeLimiter);
   }
 
-  app.use("/uploads", express.static(path.resolve(env.UPLOAD_DIR)));
+  // File nguoi dung KHONG con phuc vu cong khai qua /uploads: xem /api/files (can dang nhap + dung chu)
 
   app.get("/api/health", (req, res) => {
     res.json({
@@ -130,6 +126,7 @@ export const createApp = () => {
   app.use("/api/notifications", notifRouter);
   app.use("/api/reports", reportRoute);
   app.use("/api/ai", aiRoute);
+  app.use("/api/files", fileRoute);
   app.use("/api/feedback", feedbackRoute);
   app.use("/api/admin", adminRoute);
 

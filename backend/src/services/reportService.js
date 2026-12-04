@@ -16,6 +16,7 @@ import {
   startOfYear,
   addDays,
   today,
+  parseDateOnly,
 } from "../utils/date.js";
 
 const sumWhere = async (userId, type, fromDate, toDate) => {
@@ -275,8 +276,8 @@ export const getDailyStats = async (userId, fromDate, toDate, opts = {}) => {
 
   // fill mang ngay (de chart khong bi gap)
   const result = [];
-  let cur = new Date(fromDate);
-  const end = new Date(toDate);
+  let cur = parseDateOnly(fromDate);
+  const end = parseDateOnly(toDate);
   while (cur <= end) {
     const d = formatDate(cur);
     result.push(map[d] || { date: d, income: 0, expense: 0 });
@@ -289,8 +290,9 @@ export const getWeeklyStats = async (userId, fromDate, toDate, opts = {}) => {
   const daily = await getDailyStats(userId, fromDate, toDate, opts);
   const weeks = new Map();
   for (const item of daily) {
-    const date = new Date(item.date);
-    const weekStart = addDays(date, -date.getDay() + 1);
+    const date = parseDateOnly(item.date);
+    // tuan bat dau thu 2: CN (getDay=0) thuoc tuan da bat dau 6 ngay truoc
+    const weekStart = addDays(date, -((date.getDay() + 6) % 7));
     const key = formatDate(weekStart);
     if (!weeks.has(key)) {
       weeks.set(key, {

@@ -32,8 +32,12 @@ api.interceptors.response.use(
       url.includes("/auth/signin") ||
       url.includes("/auth/signup") ||
       url.includes("/auth/refresh") ||
+      url.includes("/auth/2fa/verify") ||
+      url.includes("/auth/oauth/exchange") ||
       url.includes("/auth/verify-email") ||
+      url.includes("/auth/resend-verify-otp") ||
       url.includes("/auth/forgot-password") ||
+      url.includes("/auth/verify-reset-otp") ||
       url.includes("/auth/reset-password")
     ) {
       return Promise.reject(error);
@@ -76,6 +80,13 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/** Ma loi may doc duoc tu backend (vd EMAIL_NOT_VERIFIED) */
+export const getErrorCode = (err: unknown): string | undefined =>
+  err instanceof AxiosError ? (err.response?.data as { code?: string })?.code : undefined;
+
+export const getErrorData = <T = unknown>(err: unknown): T | undefined =>
+  err instanceof AxiosError ? (err.response?.data as { data?: T })?.data : undefined;
 
 export const getErrorMessage = (err: unknown, fallback = "Có lỗi xảy ra"): string => {
   if (err instanceof AxiosError) {

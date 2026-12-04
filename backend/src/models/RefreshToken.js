@@ -6,7 +6,11 @@ export default (sequelize) => {
     {
       id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
       userId: { type: DataTypes.INTEGER, allowNull: false },
+      // SHA-256 cua refresh token (khong luu token goc). Token cu (truoc 005) la ban ro.
       token: { type: DataTypes.STRING(500), allowNull: false, unique: true },
+      // token lien truoc (da hash) - chap nhan trong thoi gian an han sau khi xoay vong
+      previousToken: { type: DataTypes.STRING(128), allowNull: true },
+      rotatedAt: { type: DataTypes.DATE, allowNull: true },
       // de revoke khi logout het thiet bi
       revoked: { type: DataTypes.BOOLEAN, defaultValue: false },
       revokedAt: { type: DataTypes.DATE, allowNull: true },

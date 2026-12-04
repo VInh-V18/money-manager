@@ -29,11 +29,19 @@ import {
   conflictError,
 } from "../utils/errors.js";
 import { addDays } from "../utils/date.js";
+import { hashToken, safeEqual } from "../utils/tokenHash.js";
+import { codedError, tooManyRequests } from "../utils/errors.js";
+import { logger } from "../utils/logger.js";
 
 const OTP_TTL_MINUTES = 10;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const RESET_TOKEN_TTL_MINUTES = 15;
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
+// Sau khi xoay vong refresh token, token lien truoc van dung duoc trong khoang nay
+// (nhieu tab cung refresh mot luc) nhung KHONG duoc xoay vong lan nua.
+const REFRESH_GRACE_SECONDS = 30;
 
 const DEFAULT_INCOME_CATS = [
   { name: "Lương", icon: "briefcase", color: "#10B981" },
@@ -167,6 +175,38 @@ const recordLoginHistory = async ({
   }).catch(() => {});
 };
 
+/**
+ * Tang so lan sai (atomic) va khoa tai khoan khi vuot nguong.
+ * @returns {Promise<boolean>} true neu vua bi khoa
+ */
+const registerFailedAttempt = async (userId) => {
+  await User.increment("failedLoginCount", { by: 1, where: { id: userId } });
+  const fresh = await User.findByPk(userId, { attributes: ["id", "failedLoginCount"] });
+  if (Number(fresh.failedLoginCount) >= MAX_FAILED_LOGIN_ATTEMPTS) {
+    await User.update(
+      { lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60 * 1000), failedLoginCount: 0 },
+      { where: { id: userId } }
+    );
+    return true;
+  }
+  return false;
+};
+
+const assertNotLocked = (user) => {
+  if (user.lockedUntil && user.lockedUntil > new Date()) {
+    throw unauthorizedError("Tài khoản đang bị khóa tạm thời. Vui lòng thử lại sau");
+  }
+};
+
+/** Tim phien theo refresh token: ban hash (moi) hoac ban ro (phien tao truoc migration 005) */
+const findSessionByToken = (rawToken, extraWhere = {}) =>
+  RefreshToken.findOne({
+    where: { token: { [Op.in]: [hashToken(rawToken), String(rawToken)] }, ...extraWhere },
+  });
+
+const isTokenOfRow = (row, rawToken) =>
+  Boolean(rawToken) && (row.token === hashToken(rawToken) || row.token === String(rawToken));
+
 const issueSession = async (user, { userAgent, ipAddress } = {}) => {
   const accessToken = signAccessToken({ id: user.id });
   const refreshToken = signRefreshToken({ id: user.id });
@@ -174,7 +214,7 @@ const issueSession = async (user, { userAgent, ipAddress } = {}) => {
 
   await RefreshToken.create({
     userId: user.id,
-    token: refreshToken,
+    token: hashToken(refreshToken),
     userAgent: userAgent?.slice(0, 500),
     ipAddress,
     ...clientInfo,
@@ -205,115 +245,140 @@ export const signUpService = async ({ username, email, password, displayName }) 
     );
   }
 
+  const verificationRequired = env.REQUIRE_EMAIL_VERIFICATION;
+
   // tao trong transaction de neu loi giua chung -> rollback
-  return sequelize.transaction(async (dbTx) => {
-    const user = await User.create(
+  const user = await sequelize.transaction(async (dbTx) => {
+    const created = await User.create(
       {
         username,
         email,
         hashedPassword: await hashPassword(password),
         displayName,
-        isVerified: true,
+        isVerified: !verificationRequired,
         passwordChangedAt: new Date(),
       },
       { transaction: dbTx }
     );
 
     // tao danh muc mac dinh cho user moi
-    await Category.bulkCreate(createDefaultCategories(user.id), { transaction: dbTx });
+    await Category.bulkCreate(createDefaultCategories(created.id), { transaction: dbTx });
 
-    return user;
+    return created;
   });
+
+  if (verificationRequired) {
+    // gui OTP; loi SMTP khong lam hong dang ky (user co the bam "gui lai")
+    await issueOtp(user, "verify_email").catch((err) =>
+      logger.warn(`[signup] không gửi được OTP xác thực: ${err.message}`)
+    );
+  }
+  return { user, verificationRequired };
 };
+
+/** Tao OTP moi (luu dang hash), huy OTP cu cung muc dich, gui email */
+const issueOtp = async (user, purpose) => {
+  await Otp.update({ used: true }, { where: { userId: user.id, purpose, used: false } });
+  const code = generateOtp();
+  await Otp.create({
+    userId: user.id,
+    purpose,
+    code: hashToken(code),
+    expiresAt: new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000),
+  });
+  await sendOtpEmail({ to: user.email, code, purpose, displayName: user.displayName });
+};
+
+const INVALID_OTP = "OTP không đúng hoặc đã hết hạn";
 
 /**
  * Xac thuc OTP cho purpose verify_email/reset_password
+ *   - Chi kiem tra OTP moi nhat con hieu luc; sai qua OTP_MAX_ATTEMPTS lan -> OTP bi huy
+ *   - Khong tiet lo email co ton tai hay khong
  *   - verify_email -> set user.isVerified = true
  *   - reset_password -> tra ve resetToken (15 phut)
  */
 export const verifyOtpService = async ({ email, code, purpose }) => {
   const user = await User.findOne({ where: { email } });
-  if (!user) throw notFoundError("Email không tồn tại");
+  if (!user) throw badRequest(INVALID_OTP);
 
   const otp = await Otp.findOne({
     where: {
       userId: user.id,
       purpose,
-      code,
       used: false,
       expiresAt: { [Op.gt]: new Date() },
+      // reset token (64 hex) cung nam trong bang nay: chi lay OTP 6 so
+      attempts: { [Op.lt]: OTP_MAX_ATTEMPTS },
     },
     order: [["createdAt", "DESC"]],
   });
-  if (!otp) throw badRequest("OTP không đúng hoặc đã hết hạn");
+  if (!otp) throw badRequest(INVALID_OTP);
 
-  await otp.update({ used: true });
+  if (!safeEqual(otp.code, hashToken(String(code)))) {
+    // tang atomic; vuot nguong -> huy luon
+    await Otp.increment("attempts", { by: 1, where: { id: otp.id } });
+    await Otp.update(
+      { used: true },
+      { where: { id: otp.id, attempts: { [Op.gte]: OTP_MAX_ATTEMPTS } } }
+    );
+    const left = OTP_MAX_ATTEMPTS - (otp.attempts + 1);
+    throw badRequest(
+      left > 0 ? `${INVALID_OTP}. Còn ${left} lần thử` : "Nhập sai quá nhiều lần, hãy yêu cầu mã OTP mới"
+    );
+  }
+
+  // danh dau da dung (co dieu kien -> 2 request dong thoi chi 1 thanh cong)
+  const [affected] = await Otp.update({ used: true }, { where: { id: otp.id, used: false } });
+  if (affected !== 1) throw badRequest(INVALID_OTP);
 
   if (purpose === "verify_email") {
     await user.update({ isVerified: true });
     return { verified: true };
   }
 
-  // reset_password -> sinh resetToken luu vao Otp moi (re-use bang)
   const resetToken = generateResetToken();
   await Otp.create({
     userId: user.id,
     purpose: "reset_password",
-    code: resetToken, // luu trong field code, danh dau bang prefix?
+    code: hashToken(resetToken),
+    // danh dau khong phai OTP 6 so (khong bi chon o buoc verify)
+    attempts: OTP_MAX_ATTEMPTS,
     expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60 * 1000),
     used: false,
   });
   return { resetToken };
 };
 
+/** Gui lai OTP. Khong tiet lo email ton tai; co thoi gian cho giua 2 lan gui. */
 export const resendOtpService = async ({ email, purpose }) => {
   const user = await User.findOne({ where: { email } });
-  if (!user) throw notFoundError("Email không tồn tại");
+  if (!user) return { sent: true };
+  if (purpose === "verify_email" && user.isVerified) return { sent: true };
 
-  // huy OTP cu cung purpose chua dung
-  await Otp.update(
-    { used: true },
-    { where: { userId: user.id, purpose, used: false } }
-  );
-
-  const code = generateOtp();
-  await Otp.create({
-    userId: user.id,
-    purpose,
-    code,
-    expiresAt: new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000),
+  const last = await Otp.findOne({
+    where: { userId: user.id, purpose, attempts: { [Op.lt]: OTP_MAX_ATTEMPTS } },
+    order: [["createdAt", "DESC"]],
   });
+  if (last && Date.now() - new Date(last.createdAt).getTime() < OTP_RESEND_COOLDOWN_SECONDS * 1000) {
+    throw tooManyRequests(`Vui lòng chờ ${OTP_RESEND_COOLDOWN_SECONDS} giây trước khi gửi lại mã`);
+  }
 
-  await sendOtpEmail({
-    to: email,
-    code,
-    purpose,
-    displayName: user.displayName,
-  });
-
+  await issueOtp(user, purpose);
   return { sent: true };
 };
 
-export const forgotPasswordService = async ({ email }) => {
-  const user = await User.findOne({ where: { email } });
-  // KHONG ne user co ton tai hay khong de tranh enumerate
-  if (!user) return { sent: true };
-  return resendOtpService({ email, purpose: "reset_password" });
-};
+export const forgotPasswordService = async ({ email }) => resendOtpService({ email, purpose: "reset_password" });
 
 export const resetPasswordService = async ({ email, resetToken, newPassword }) => {
   const user = await User.findOne({ where: { email } });
-  if (!user) throw notFoundError("Email không tồn tại");
-  assertStrongPassword(newPassword, { email: user.email, username: user.username });
-
-  const reused = await comparePassword(newPassword, user.hashedPassword);
-  if (reused) throw badRequest("Mật khẩu mới không được trùng mật khẩu cũ");
+  if (!user) throw badRequest("Reset token không hợp lệ hoặc đã hết hạn");
 
   const tokenRow = await Otp.findOne({
     where: {
       userId: user.id,
       purpose: "reset_password",
-      code: resetToken,
+      code: hashToken(resetToken),
       used: false,
       expiresAt: { [Op.gt]: new Date() },
     },
@@ -321,17 +386,27 @@ export const resetPasswordService = async ({ email, resetToken, newPassword }) =
   });
   if (!tokenRow) throw badRequest("Reset token không hợp lệ hoặc đã hết hạn");
 
+  assertStrongPassword(newPassword, { email: user.email, username: user.username });
+  const reused = await comparePassword(newPassword, user.hashedPassword);
+  if (reused) throw badRequest("Mật khẩu mới không được trùng mật khẩu cũ");
+
   await sequelize.transaction(async (dbTx) => {
+    const [affected] = await Otp.update(
+      { used: true },
+      { where: { id: tokenRow.id, used: false }, transaction: dbTx }
+    );
+    if (affected !== 1) throw badRequest("Reset token không hợp lệ hoặc đã hết hạn");
     await user.update(
       {
         hashedPassword: await hashPassword(newPassword),
         failedLoginCount: 0,
         lockedUntil: null,
         passwordChangedAt: new Date(),
+        // dat lai mat khau qua email = da chung minh so huu email
+        isVerified: true,
       },
       { transaction: dbTx }
     );
-    await tokenRow.update({ used: true }, { transaction: dbTx });
     // logout het thiet bi cu
     await RefreshToken.update(
       { revoked: true, revokedAt: new Date() },
@@ -375,14 +450,7 @@ export const signInService = async ({ identifier, password, userAgent, ipAddress
 
   const ok = await comparePassword(password, user.hashedPassword);
   if (!ok) {
-    const failedLoginCount = Number(user.failedLoginCount || 0) + 1;
-    const shouldLock = failedLoginCount >= MAX_FAILED_LOGIN_ATTEMPTS;
-    await user.update({
-      failedLoginCount,
-      lockedUntil: shouldLock
-        ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000)
-        : user.lockedUntil,
-    });
+    const shouldLock = await registerFailedAttempt(user.id);
     await recordLoginHistory({
       userId: user.id,
       email: user.email,
@@ -400,6 +468,12 @@ export const signInService = async ({ identifier, password, userAgent, ipAddress
 
   if (user.failedLoginCount || user.lockedUntil) {
     await user.update({ failedLoginCount: 0, lockedUntil: null });
+  }
+
+  if (!user.isVerified) {
+    throw codedError("Email chưa được xác thực. Hãy nhập mã OTP đã gửi tới email của bạn.", 403, "EMAIL_NOT_VERIFIED", {
+      email: user.email,
+    });
   }
 
   // Neu 2FA duoc bat, tra challenge token thay vi tao phien ngay
@@ -439,14 +513,32 @@ export const signInWith2FAService = async ({
   }
 
   const userId = payload.id;
+  const pending = await User.findByPk(userId);
+  if (!pending) throw unauthorizedError("2FA challenge token không hợp lệ hoặc đã hết hạn");
+  assertNotLocked(pending);
 
-  if (useBackup) {
-    await useBackupCode(userId, token);
-  } else {
-    await verify2FAToken(userId, token);
+  try {
+    if (useBackup) await useBackupCode(userId, token);
+    else await verify2FAToken(userId, token);
+  } catch (err) {
+    // ma sai cung dem vao so lan sai dang nhap -> chong do ma TOTP 6 so
+    const locked = await registerFailedAttempt(userId);
+    await recordLoginHistory({
+      userId,
+      email: pending.email,
+      status: locked ? "LOCKED" : "FAILED_2FA",
+      reason: locked ? "Too many failed 2FA attempts" : "Wrong 2FA code",
+      userAgent,
+      ipAddress,
+    });
+    if (locked) {
+      throw unauthorizedError(`Nhập sai mã quá ${MAX_FAILED_LOGIN_ATTEMPTS} lần. Tài khoản bị khóa ${LOCK_MINUTES} phút`);
+    }
+    throw err;
   }
 
   const user = await User.findByPk(userId);
+  if (user.failedLoginCount) await user.update({ failedLoginCount: 0 });
   const session = await issueSession(user, { userAgent, ipAddress });
   await recordLoginHistory({
     userId: user.id,
@@ -468,7 +560,9 @@ const oauthProviders = {
     scope: "openid email profile",
     mapProfile: (profile) => ({
       providerUserId: profile.sub,
-      email: profile.email,
+      // Chi tin email Google da xac thuc (tranh chiem tai khoan qua email chua xac thuc)
+      email: profile.email_verified === false ? null : profile.email,
+      emailUnverified: profile.email_verified === false,
       displayName: profile.name || profile.email,
       avatarUrl: profile.picture || null,
     }),
@@ -609,8 +703,11 @@ export const signInWithOAuthService = async ({
 }) => {
   const oauthToken = await exchangeOAuthCode({ provider, code, redirectUri });
   const profile = await fetchOAuthProfile(provider, oauthToken);
+  if (profile.emailUnverified) {
+    throw unauthorizedError("Email của tài khoản Google chưa được xác thực");
+  }
   const email = buildOAuthEmail(provider, profile);
-  if (!email) throw unauthorizedError("Tai khoan OAuth khong co email");
+  if (!email) throw unauthorizedError("Tài khoản OAuth không có email");
 
   let user = await User.findOne({ where: { email } });
   if (!user) {
@@ -638,6 +735,12 @@ export const signInWithOAuthService = async ({
     });
   }
 
+  assertNotLocked(user);
+  // OAuth khong duoc bo qua 2FA
+  if (user.twoFactorEnabled) {
+    return { requires2FA: true, twoFactorToken: sign2FAChallengeToken(user.id) };
+  }
+
   const session = await issueSession(user, { userAgent, ipAddress });
   await recordLoginHistory({
     userId: user.id,
@@ -649,40 +752,74 @@ export const signInWithOAuthService = async ({
   return session;
 };
 
-export const refreshTokenService = async (oldToken) => {
-  const row = await RefreshToken.findOne({
-    where: { token: oldToken, revoked: false },
-  });
-  if (!row) throw unauthorizedError("Refresh token không hợp lệ");
-  if (row.expiresAt < new Date()) {
-    throw unauthorizedError("Refresh token hết hạn");
-  }
-
-  // verify chữ ký
+/**
+ * Refresh token co xoay vong:
+ *   - Moi lan refresh cap refresh token MOI, luu hash; token cu thanh "previousToken"
+ *   - Token cu gui lai trong REFRESH_GRACE_SECONDS (nhieu tab cung luc): chi cap access token
+ *   - Token cu gui lai SAU thoi gian an han = dau hieu bi danh cap -> thu hoi ca phien
+ * @returns {{ accessToken, refreshToken?: string }} refreshToken chi co khi vua xoay vong
+ */
+export const refreshTokenService = async (rawToken) => {
   const { verifyRefreshToken } = await import("../utils/jwt.js");
   let payload;
   try {
-    payload = verifyRefreshToken(oldToken);
+    payload = verifyRefreshToken(rawToken);
   } catch {
-    throw unauthorizedError("Refresh token sai chữ ký");
+    throw unauthorizedError("Refresh token không hợp lệ");
   }
-  if (payload.id !== row.userId) {
-    throw unauthorizedError("Refresh token không khớp");
+
+  const tokenHash = hashToken(rawToken);
+  let row = await findSessionByToken(rawToken);
+  let usingPrevious = false;
+  if (!row) {
+    row = await RefreshToken.findOne({ where: { previousToken: tokenHash } });
+    if (!row) throw unauthorizedError("Refresh token không hợp lệ");
+    usingPrevious = true;
   }
+
+  if (row.revoked) throw unauthorizedError("Phiên đăng nhập đã kết thúc");
+  if (row.expiresAt < new Date()) throw unauthorizedError("Refresh token hết hạn");
+  if (payload.id !== row.userId) throw unauthorizedError("Refresh token không khớp");
 
   const user = await User.findByPk(row.userId);
   if (!user) throw unauthorizedError("User không tồn tại");
 
-  await row.update({ lastActiveAt: new Date() });
-  const accessToken = signAccessToken({ id: user.id });
-  return { accessToken };
+  if (usingPrevious) {
+    const withinGrace =
+      row.rotatedAt && Date.now() - new Date(row.rotatedAt).getTime() <= REFRESH_GRACE_SECONDS * 1000;
+    if (!withinGrace) {
+      await row.update({ revoked: true, revokedAt: new Date() });
+      logger.warn(`[auth] refresh token cũ bị dùng lại, thu hồi phiên #${row.id} của user ${row.userId}`);
+      throw unauthorizedError("Phiên đăng nhập đã bị thu hồi vì phát hiện token bị dùng lại");
+    }
+    await row.update({ lastActiveAt: new Date() });
+    return { accessToken: signAccessToken({ id: user.id }) };
+  }
+
+  // xoay vong co dieu kien: neu 2 request cung luc, chi 1 request thang
+  const newRefreshToken = signRefreshToken({ id: user.id });
+  const [affected] = await RefreshToken.update(
+    {
+      token: hashToken(newRefreshToken),
+      previousToken: tokenHash,
+      rotatedAt: new Date(),
+      lastActiveAt: new Date(),
+    },
+    { where: { id: row.id, token: row.token, revoked: false } }
+  );
+  if (affected !== 1) {
+    // request khac vua xoay vong -> token nay la "previous", con trong an han
+    return { accessToken: signAccessToken({ id: user.id }) };
+  }
+  return { accessToken: signAccessToken({ id: user.id }), refreshToken: newRefreshToken };
 };
 
 export const signOutService = async (refreshToken) => {
   if (!refreshToken) return;
+  const hashed = hashToken(refreshToken);
   await RefreshToken.update(
     { revoked: true, revokedAt: new Date() },
-    { where: { token: refreshToken } }
+    { where: { [Op.or]: [{ token: { [Op.in]: [hashed, String(refreshToken)] } }, { previousToken: hashed }] } }
   );
 };
 
@@ -705,7 +842,7 @@ export const listSessionsService = async (userId, currentRefreshToken) => {
     lastActiveAt: row.lastActiveAt,
     expiresAt: row.expiresAt,
     createdAt: row.createdAt,
-    isCurrent: currentRefreshToken ? row.token === currentRefreshToken : false,
+    isCurrent: isTokenOfRow(row, currentRefreshToken),
   }));
 };
 
@@ -715,12 +852,14 @@ export const revokeSessionService = async (userId, sessionId, currentRefreshToke
   });
   if (!row) throw notFoundError("Không tìm thấy phiên đăng nhập");
   await row.update({ revoked: true, revokedAt: new Date() });
-  return { revokedCurrent: currentRefreshToken ? row.token === currentRefreshToken : false };
+  return { revokedCurrent: isTokenOfRow(row, currentRefreshToken) };
 };
 
 export const revokeOtherSessionsService = async (userId, currentRefreshToken) => {
   const where = { userId, revoked: false };
-  if (currentRefreshToken) where.token = { [Op.ne]: currentRefreshToken };
+  if (currentRefreshToken) {
+    where.token = { [Op.notIn]: [hashToken(currentRefreshToken), String(currentRefreshToken)] };
+  }
   const [count] = await RefreshToken.update(
     { revoked: true, revokedAt: new Date() },
     { where }

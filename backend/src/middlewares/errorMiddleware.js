@@ -14,6 +14,8 @@ export const errorHandler = (err, req, res, _next) => {
     return res.status(err.statusCode).json({
       success: false,
       message: err.message,
+      ...(err.code ? { code: err.code } : {}),
+      ...(err.data ? { data: err.data } : {}),
       ...(err.errors ? { errors: err.errors } : {}),
     });
   }

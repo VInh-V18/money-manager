@@ -14,6 +14,12 @@ import { formatDateTime } from "@/lib/utils";
 import type { ActivityLog, Feedback, User } from "@/types";
 
 const ADMIN_ROLES = new Set(["ADMIN", "SUPER_ADMIN", "SUPPORT", "AUDITOR"]);
+// Khop voi phan cap o backend: ADMIN chi quan ly vai tro duoi ADMIN; SUPPORT/AUDITOR chi xem
+const BELOW_ADMIN = new Set(["USER", "PREMIUM_USER", "SUPPORT", "AUDITOR"]);
+const canAssignRole = (actor: User["role"], role: User["role"]) =>
+  actor === "SUPER_ADMIN" || (actor === "ADMIN" && BELOW_ADMIN.has(role));
+const canEditRole = (actor: User["role"], targetRole: User["role"]) =>
+  actor === "SUPER_ADMIN" || (actor === "ADMIN" && BELOW_ADMIN.has(targetRole));
 const FEEDBACK_STATUSES: Feedback["status"][] = ["reviewing", "resolved", "closed"];
 const USER_ROLES: User["role"][] = ["USER", "PREMIUM_USER", "SUPPORT", "AUDITOR", "ADMIN", "SUPER_ADMIN"];
 
@@ -200,14 +206,16 @@ export default function AdminPage() {
                       <Select
                         value={item.role}
                         onValueChange={(role) => updateUserRole(item.id, role as User["role"])}
-                        disabled={item.id === user.id && item.role === "SUPER_ADMIN"}
+                        disabled={!canEditRole(user.role, item.role) || item.id === user.id}
                       >
                         <SelectTrigger className="w-full sm:w-40">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           {USER_ROLES.map((role) => (
-                            <SelectItem key={role} value={role}>{role}</SelectItem>
+                            <SelectItem key={role} value={role} disabled={!canAssignRole(user.role, role)}>
+                              {role}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>

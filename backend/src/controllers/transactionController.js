@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { Op, col, fn, where as sqlWhere } from "sequelize";
+import { Op, col, fn, where as sqlWhere, literal } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
 import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
@@ -14,6 +14,7 @@ import {
 import { writeActivityLog } from "../services/activityLogService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { mulMoney } from "../utils/money.js";
+import { saveUploadedImage, detectImageMime, assertOwnReceiptUrl } from "../services/fileService.js";
 
 const transactionInclude = [
   { model: Wallet },
@@ -97,7 +98,8 @@ export const listTransactions = asyncHandler(async (req, res) => {
   if (tag) {
     where[Op.and] = [
       ...(where[Op.and] || []),
-      sqlWhere(fn("JSON_SEARCH", col("metadata"), "one", tag, null, "$.tags[*]"), {
+      // duong dan JSON phai la literal: Sequelize doi "$" trong tham so fn() thanh "$$"
+      sqlWhere(fn("JSON_SEARCH", col("metadata"), "one", tag, null, literal("'$.tags[*]'")), {
         [Op.ne]: null,
       }),
     ];
@@ -179,14 +181,16 @@ export const uploadTransactionReceipt = asyncHandler(async (req, res) => {
   if (!req.file) {
     throw badRequest("Vui lòng chọn ảnh hóa đơn");
   }
-  const receiptUrl = `/uploads/${req.file.filename}`;
-  return ok(res, { receiptUrl }, "Đã tải ảnh hóa đơn");
+  const { url } = await saveUploadedImage(req.user.id, "receipt", req.file);
+  return ok(res, { receiptUrl: url }, "Đã tải ảnh hóa đơn");
 });
 
 export const scanReceiptOcr = asyncHandler(async (req, res) => {
   if (!req.file) throw badRequest("Vui lòng chọn ảnh hóa đơn");
   const { scanReceiptOcrService } = await import("../services/aiService.js");
-  const result = await scanReceiptOcrService(req.file.path);
+  const mimeType = detectImageMime(req.file.buffer);
+  if (!mimeType) throw badRequest("File không phải ảnh hợp lệ (JPEG, PNG, GIF, WebP)");
+  const result = await scanReceiptOcrService(req.file.buffer, mimeType);
   return ok(res, result, "Đã phân tích hóa đơn");
 });
 
@@ -252,12 +256,14 @@ export const createTransaction = asyncHandler(async (req, res) => {
   data.idempotencyKey = idempotencyKey;
   data.checksum = buildTransactionChecksum(req.user.id, data);
   await assertCategoryMatches(req.user.id, data.categoryId, data.type);
+  await assertOwnReceiptUrl(req.user.id, data.receiptUrl);
 
   let tx;
   try {
     tx = await withTransaction(async (dbTx) => {
       const createdTx = await createTransactionWithBalance(req.user.id, data, dbTx, {
         allowNegative,
+        enforceBudget: true,
       });
       await writeActivityLog({
         userId: req.user.id,
@@ -298,6 +304,9 @@ export const updateTransaction = asyncHandler(async (req, res) => {
   const categoryToCheck =
     data.categoryId !== undefined ? data.categoryId : data.type ? current.categoryId : null;
   await assertCategoryMatches(req.user.id, categoryToCheck, newType);
+  if (data.receiptUrl !== undefined && data.receiptUrl !== current.receiptUrl) {
+    await assertOwnReceiptUrl(req.user.id, data.receiptUrl);
+  }
 
   await withTransaction(async (dbTx) => {
     const { transaction, oldValue } = await updateTransactionWithBalance(
@@ -305,7 +314,7 @@ export const updateTransaction = asyncHandler(async (req, res) => {
       current.id,
       data,
       dbTx,
-      { allowNegative }
+      { allowNegative, enforceBudget: true }
     );
     await writeActivityLog({
       userId: req.user.id,

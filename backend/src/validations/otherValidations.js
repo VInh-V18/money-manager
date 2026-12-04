@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { money, moneyNonNegative, boolish } from "./common.js";
+import { money, moneyNonNegative, boolish, updateSchemaOf } from "./common.js";
 
 // ===== FinancialGoal =====
 export const createGoalSchema = z.object({
@@ -14,7 +14,7 @@ export const createGoalSchema = z.object({
   note: z.string().max(500).optional().nullable(),
 });
 
-export const updateGoalSchema = createGoalSchema.partial().extend({
+export const updateGoalSchema = updateSchemaOf(createGoalSchema).extend({
   status: z.enum(["active", "completed", "cancelled"]).optional(),
 });
 
@@ -39,7 +39,7 @@ export const createDebtSchema = z.object({
   note: z.string().max(500).optional().nullable(),
 });
 
-export const updateDebtSchema = createDebtSchema.partial();
+export const updateDebtSchema = updateSchemaOf(createDebtSchema);
 
 export const payDebtSchema = z.object({
   amount: money(),
@@ -63,7 +63,7 @@ export const createTemplateSchema = z.object({
   sortOrder: z.coerce.number().int().default(0),
 });
 
-export const updateTemplateSchema = createTemplateSchema.partial();
+export const updateTemplateSchema = updateSchemaOf(createTemplateSchema);
 
 export const useTemplateSchema = z.object({
   // cho phep override 1 vai field khi tao tu mau

@@ -1,4 +1,5 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { assertOwnedWallet } from "../services/ownershipService.js";
 import { ok, created } from "../utils/response.js";
 import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
 import { FinancialGoal } from "../models/index.js";
@@ -48,8 +49,25 @@ export const getGoal = asyncHandler(async (req, res) => {
   return ok(res, { goal: enrichGoal(g) });
 });
 
+/** Trang thai suy ra tu so tien khi client khong chi dinh */
+const deriveGoalStatus = (current, data) => {
+  if (data.status) return data.status;
+  const target = Number(data.targetAmount ?? current?.targetAmount);
+  const amount = Number(data.currentAmount ?? current?.currentAmount ?? 0);
+  const status = current?.status ?? "active";
+  if (["cancelled", "paused"].includes(status)) return status;
+  if (target > 0 && amount >= target) return "completed";
+  if (status === "completed") return "active";
+  return status;
+};
+
 export const createGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.create({ ...req.body, userId: req.user.id });
+  await assertOwnedWallet(req.user.id, req.body.walletId);
+  const g = await FinancialGoal.create({
+    ...req.body,
+    userId: req.user.id,
+    status: deriveGoalStatus(null, req.body),
+  });
   return created(res, { goal: enrichGoal(g) }, "Tạo mục tiêu thành công");
 });
 
@@ -57,7 +75,8 @@ export const updateGoal = asyncHandler(async (req, res) => {
   const g = await FinancialGoal.findByPk(req.params.id);
   if (!g) throw notFoundError();
   if (g.userId !== req.user.id) throw forbiddenError();
-  await g.update(req.body);
+  await assertOwnedWallet(req.user.id, req.body.walletId);
+  await g.update({ ...req.body, status: deriveGoalStatus(g, req.body) });
   return ok(res, { goal: enrichGoal(g) }, "Cập nhật thành công");
 });
 

@@ -37,13 +37,21 @@ export const protectedRoute = async (req, res, next) => {
   }
 };
 
-export const requireAdmin = (req, res, next) => {
-  const allowed = new Set(["ADMIN", "SUPER_ADMIN", "SUPPORT", "AUDITOR"]);
-  if (!req.user || !allowed.has(req.user.role)) {
-    return res.status(403).json({ success: false, message: "Không có quyền admin" });
-  }
-  next();
+/** Cac vai tro nhan vien duoc vao khu vuc quan tri (it nhat la xem) */
+export const STAFF_ROLES = ["ADMIN", "SUPER_ADMIN", "SUPPORT", "AUDITOR"];
+
+/** Chi cho phep cac vai tro duoc liet ke */
+export const requireRoles = (...roles) => {
+  const allowed = new Set(roles);
+  return (req, res, next) => {
+    if (!req.user || !allowed.has(req.user.role)) {
+      return res.status(403).json({ success: false, message: "Bạn không có quyền thực hiện thao tác này" });
+    }
+    next();
+  };
 };
+
+export const requireAdmin = requireRoles(...STAFF_ROLES);
 
 /**
  * Middleware bao dam resource thuoc ve user hien tai.
