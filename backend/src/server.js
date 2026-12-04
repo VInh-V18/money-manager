@@ -4,10 +4,12 @@ import fs from "fs";
 import env from "./config/env.js";
 import { logger } from "./utils/logger.js";
 import { connectDB } from "./config/database.js";
-import { syncModels } from "./models/index.js";
-import { initSocket } from "./utils/socket.js";
-import { initCronJobs } from "./jobs/cronJobs.js";
+import { sequelize, syncModels } from "./models/index.js";
+import { initSocket, getIo } from "./utils/socket.js";
+import { initCronJobs, stopCronJobs } from "./jobs/cronJobs.js";
 import { createApp, createHttpServer } from "./app.js";
+import { initSentry, captureException, flushSentry } from "./observability/sentry.js";
+import { closeRedis } from "./libs/redis.js";
 
 const logsDir = path.resolve("logs");
 if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
@@ -15,7 +17,52 @@ if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
 const app = createApp();
 const httpServer = createHttpServer(app);
 
+process.on("unhandledRejection", (reason) => {
+  logger.error(`[PROCESS] Promise bị từ chối không được xử lý: ${reason?.message || reason}`, {
+    stack: reason?.stack,
+  });
+  captureException(reason, { tags: { source: "unhandledRejection" } });
+});
+
+process.on("uncaughtException", (err) => {
+  logger.error(`[PROCESS] Lỗi không bắt được: ${err.message}`, { stack: err.stack });
+  captureException(err, { tags: { source: "uncaughtException" } });
+  // trang thai tien trinh khong con tin cay -> thoat de Render/Docker khoi dong lai
+  flushSentry(2000).finally(() => process.exit(1));
+});
+
+let shuttingDown = false;
+/**
+ * Tat em: ngung nhan request moi, cho request dang chay xong, dung cron,
+ * dong socket/DB/Redis roi moi thoat (Render gui SIGTERM khi deploy ban moi).
+ */
+const shutdown = async (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info(`[PROCESS] Nhận ${signal}, đang tắt...`);
+  const force = setTimeout(() => {
+    logger.warn("[PROCESS] Quá 10s, buộc thoát");
+    process.exit(1);
+  }, 10_000);
+  force.unref();
+  try {
+    stopCronJobs();
+    getIo()?.close();
+    await new Promise((resolve) => httpServer.close(() => resolve()));
+    await sequelize.close();
+    await closeRedis();
+    await flushSentry(2000);
+  } catch (err) {
+    logger.error(`[PROCESS] Lỗi khi tắt: ${err.message}`);
+  } finally {
+    process.exit(0);
+  }
+};
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
 const start = async () => {
+  if (await initSentry()) logger.info("✓ Sentry đã bật");
   await connectDB();
   await syncModels({
     alter: env.DB_SYNC_ALTER === "true",
@@ -24,13 +71,15 @@ const start = async () => {
   initSocket(httpServer);
   initCronJobs();
   httpServer.listen(env.PORT, () => {
-    logger.info(`Server chạy tại http://localhost:${env.PORT}`);
+    logger.info(`Server chạy tại http://localhost:${env.PORT} (version ${env.APP_VERSION})`);
     logger.info(`Health check: http://localhost:${env.PORT}/api/health`);
   });
 };
 
-start().catch((err) => {
-  logger.error("Khởi động server thất bại:", err);
+start().catch(async (err) => {
+  logger.error(`Khởi động server thất bại: ${err.message}`, { stack: err.stack });
+  captureException(err, { tags: { source: "startup" } });
+  await flushSentry(2000);
   process.exit(1);
 });
 

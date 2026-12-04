@@ -1,5 +1,6 @@
 import { AppError } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
+import { captureException } from "../observability/sentry.js";
 
 export const notFoundHandler = (req, res) => {
   res.status(404).json({
@@ -42,14 +43,28 @@ export const errorHandler = (err, req, res, _next) => {
     return res.status(400).json({ success: false, message: "Yêu cầu bị chặn bởi CORS" });
   }
 
-  // Unexpected errors — log full details server-side, never expose internals to client
-  logger.error(`[ERROR] ${req.method} ${req.originalUrl} — ${err.message}`, {
+  // Body JSON loi cu phap / qua lon -> loi cua client, khong phai 500
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({ success: false, message: "Body JSON không hợp lệ" });
+  }
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ success: false, message: "Dữ liệu gửi lên quá lớn" });
+  }
+
+  // Unexpected errors — log full details server-side, never expose internals to client.
+  // requestId tra ve client de nguoi dung bao loi -> tim dung dong log / su kien Sentry.
+  logger.error(`[ERROR] ${req.method} ${req.originalUrl.split("?")[0]} — ${err.message}`, {
     stack: err.stack,
+    userId: req.user?.id,
+  });
+  captureException(err, {
+    tags: { method: req.method, route: req.route?.path || req.originalUrl.split("?")[0] },
     userId: req.user?.id,
   });
 
   return res.status(500).json({
     success: false,
     message: "Lỗi server, vui lòng thử lại sau",
+    ...(req.id ? { requestId: req.id } : {}),
   });
 };

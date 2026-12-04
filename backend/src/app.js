@@ -4,11 +4,12 @@ import compression from "compression";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import morgan from "morgan";
 import rateLimit from "express-rate-limit";
 
 import env from "./config/env.js";
-import { morganStream } from "./utils/logger.js";
+import { requestContextMiddleware } from "./utils/requestContext.js";
+import { accessLog } from "./middlewares/accessLog.js";
+import healthRoute from "./routes/healthRoute.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorMiddleware.js";
 
 // routes
@@ -53,6 +54,10 @@ const writeLimiter = rateLimit({
 export const createApp = () => {
   const app = express();
   app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  // dat dau tien: moi log/loi sau do deu co requestId
+  app.use(requestContextMiddleware);
+  if (env.NODE_ENV !== "test") app.use(accessLog);
   app.use(compression());
 
   const allowedOrigins = env.ALLOWED_ORIGINS;
@@ -85,6 +90,8 @@ export const createApp = () => {
         return callback(new Error(`CORS blocked origin: ${origin}`));
       },
       credentials: true,
+      // cho phep frontend doc requestId de hien "Mã lỗi" khi bao loi
+      exposedHeaders: ["X-Request-Id"],
     })
   );
 
@@ -92,9 +99,6 @@ export const createApp = () => {
   app.use(express.json({ limit: "2mb" }));
   app.use(express.urlencoded({ extended: true, limit: "2mb" }));
   app.use(cookieParser());
-  if (env.NODE_ENV !== "test") {
-    app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev", { stream: morganStream }));
-  }
 
   // Rate limit (tat trong test de chay duoc kich ban request dong thoi)
   if (env.NODE_ENV !== "test") {
@@ -104,12 +108,7 @@ export const createApp = () => {
 
   // File nguoi dung KHONG con phuc vu cong khai qua /uploads: xem /api/files (can dang nhap + dung chu)
 
-  app.get("/api/health", (req, res) => {
-    res.json({
-      success: true,
-      data: { status: "ok", uptime: process.uptime(), env: env.NODE_ENV },
-    });
-  });
+  app.use("/api/health", healthRoute);
   app.get("/api/docs/openapi.json", (req, res) => {
     res.json(openApiDocument);
   });

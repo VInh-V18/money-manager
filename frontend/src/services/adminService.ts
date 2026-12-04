@@ -15,7 +15,49 @@ export interface AdminUserGrowth {
   count: number | string;
 }
 
+export interface HealthCheck {
+  ok: boolean;
+  skipped?: boolean;
+  latencyMs?: number;
+  error?: string;
+}
+
+export interface SystemHealth {
+  status: "ok" | "degraded" | "down";
+  version: string;
+  uptimeSec: number;
+  checks: Record<"database" | "migrations" | "redis" | "jobs", HealthCheck>;
+}
+
+export interface JobHealth {
+  name: string;
+  description: string;
+  schedule: string;
+  lastRun: {
+    id: number;
+    status: "running" | "success" | "partial" | "failed";
+    startedAt: string;
+    durationMs: number | null;
+    summary: Record<string, unknown> | null;
+    error: string | null;
+  } | null;
+  lastSuccessAt: string | null;
+  failures24h: number;
+  stale: boolean;
+  healthy: boolean;
+}
+
 export const adminService = {
+  systemHealth: () => api.get("/admin/system/health").then((r) => r.data.data as SystemHealth),
+
+  systemJobs: () =>
+    api.get("/admin/system/jobs").then((r) => r.data.data as { jobs: JobHealth[] }),
+
+  runJob: (name: string) =>
+    api
+      .post(`/admin/system/jobs/${name}/run`)
+      .then((r) => r.data.data as { ran: boolean; status: string; runId?: number }),
+
   dashboard: () => api.get("/admin/dashboard").then((r) => r.data.data as AdminDashboard),
 
   userGrowth: () =>

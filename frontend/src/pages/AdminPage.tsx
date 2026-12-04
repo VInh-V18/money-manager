@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/common/PageHeader";
+import { SystemHealthCard } from "@/components/admin/SystemHealthCard";
 import { adminService, type AdminDashboard, type AdminUserGrowth } from "@/services/adminService";
 import { getErrorMessage } from "@/lib/axios";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -281,6 +282,8 @@ export default function AdminPage() {
               </CardContent>
             </Card>
           </div>
+
+          {user.role !== "SUPPORT" && <SystemHealthCard canRun={user.role === "SUPER_ADMIN"} />}
 
           <Card>
             <CardHeader>

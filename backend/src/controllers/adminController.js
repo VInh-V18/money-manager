@@ -2,6 +2,7 @@ import { Op, fn, col } from "sequelize";
 import {
   ActivityLog,
   Feedback,
+  JobRun,
   LoginHistory,
   Transaction,
   User,
@@ -13,6 +14,9 @@ import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { writeActivityLog } from "../services/activityLogService.js";
 import { escapeLike } from "../utils/sanitize.js";
+import { checkReadiness } from "../services/healthService.js";
+import { getJobsHealth } from "../jobs/jobRunner.js";
+import { JOBS, runJobNow } from "../jobs/cronJobs.js";
 
 const paginate = (query) => {
   const page = Math.max(1, Number(query.page) || 1);
@@ -182,4 +186,35 @@ export const userGrowth = asyncHandler(async (req, res) => {
     raw: true,
   });
   return ok(res, { items: rows.reverse() });
+});
+
+
+// ===== He thong: suc khoe + job nen =====
+export const systemHealth = asyncHandler(async (req, res) => {
+  const report = await checkReadiness({ jobs: JOBS });
+  return ok(res, report);
+});
+
+export const systemJobs = asyncHandler(async (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 50, 200);
+  const where = req.query.job ? { jobName: String(req.query.job) } : {};
+  const [jobs, recent] = await Promise.all([
+    getJobsHealth(JOBS),
+    JobRun.findAll({ where, order: [["startedAt", "DESC"]], limit }),
+  ]);
+  return ok(res, { jobs, recent });
+});
+
+export const runSystemJob = asyncHandler(async (req, res) => {
+  const result = await runJobNow(req.params.name, "manual");
+  if (!result) throw notFoundError("Không có job này");
+  await writeActivityLog({
+    userId: req.user.id,
+    action: "RUN_JOB",
+    entityType: "job",
+    entityId: null,
+    payload: { job: req.params.name, status: result.status, runId: result.runId },
+    ipAddress: req.ip,
+  });
+  return ok(res, result, result.ran ? `Đã chạy job ${req.params.name}` : "Job đang chạy ở instance khác");
 });

@@ -41,3 +41,18 @@ export const isValidMoneyAmount = (value) => {
   // toi da 2 chu so thap phan
   return Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
 };
+
+/**
+ * Hien thi so tien cho thong bao/email: VND -> "1.500.000đ", ngoai te -> "$12.50".
+ * Ma tien te la -> "12,5 XYZ" (khong nem loi).
+ */
+export const formatMoney = (value, currency = "VND") => {
+  const amount = Number(value) || 0;
+  const cur = String(currency || "VND").toUpperCase();
+  if (cur === "VND") return `${new Intl.NumberFormat("vi-VN").format(Math.round(amount))}đ`;
+  try {
+    return new Intl.NumberFormat("vi-VN", { style: "currency", currency: cur }).format(amount);
+  } catch {
+    return `${new Intl.NumberFormat("vi-VN").format(amount)} ${cur}`;
+  }
+};

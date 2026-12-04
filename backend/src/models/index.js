@@ -24,6 +24,7 @@ import AiChatSessionModel from "./AiChatSession.js";
 import AiChatMessageModel from "./AiChatMessage.js";
 import AiPendingActionModel from "./AiPendingAction.js";
 import StoredFileModel from "./StoredFile.js";
+import JobRunModel from "./JobRun.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -49,6 +50,7 @@ const AiChatSession = AiChatSessionModel(sequelize);
 const AiChatMessage = AiChatMessageModel(sequelize);
 const AiPendingAction = AiPendingActionModel(sequelize);
 const StoredFile = StoredFileModel(sequelize);
+const JobRun = JobRunModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -213,6 +215,7 @@ export {
   AiChatMessage,
   AiPendingAction,
   StoredFile,
+  JobRun,
 };
 
 export default {
@@ -240,4 +243,5 @@ export default {
   AiChatMessage,
   AiPendingAction,
   StoredFile,
+  JobRun,
 };

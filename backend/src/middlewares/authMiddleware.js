@@ -1,6 +1,7 @@
 import { verifyAccessToken } from "../utils/jwt.js";
 import { unauthorizedError } from "../utils/errors.js";
 import { User } from "../models/index.js";
+import { setContextValue } from "../utils/requestContext.js";
 
 /**
  * Bao ve route private. Lay token tu header Authorization: Bearer ...
@@ -31,6 +32,7 @@ export const protectedRoute = async (req, res, next) => {
     }
 
     req.user = user;
+    setContextValue("userId", user.id);
     next();
   } catch (err) {
     next(err);

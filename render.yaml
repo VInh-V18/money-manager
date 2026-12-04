@@ -41,6 +41,12 @@ services:
       # CLIENT_URLS        = https://your-app.vercel.app
       # API_PUBLIC_URL     = https://money-manager-api.onrender.com
       #
+      # --- Giám sát (tuỳ chọn) ---
+      # SENTRY_DSN           = https://...@sentry.io/...
+      # ALERT_EMAILS         = ops@example.com
+      #   (Render tự cấp RENDER_GIT_COMMIT -> dùng làm version/release)
+      #   Uptime monitor nên trỏ vào /api/health/ready (503 khi DB/migration lỗi)
+      #
       # --- OAuth providers (chỉ điền provider nào bạn dùng) ---
       # GOOGLE_CLIENT_ID     = ...
       # GOOGLE_CLIENT_SECRET = ...

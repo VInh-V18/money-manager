@@ -76,6 +76,14 @@ const env = {
 
   REDIS_URL: t("REDIS_URL"),
 
+  // ===== Van hanh =====
+  // Email nhan canh bao khi job nen loi (cach nhau dau phay); admin van nhan thong bao trong app
+  ALERT_EMAILS: t("ALERT_EMAILS")
+    .split(",")
+    .map((email) => email.trim())
+    .filter(Boolean),
+  APP_VERSION: t("APP_VERSION") || t("RENDER_GIT_COMMIT").slice(0, 12) || "dev",
+
   UPLOAD_DIR: t("UPLOAD_DIR") || "uploads",
   MAX_FILE_SIZE: Number(t("MAX_FILE_SIZE")) || 5 * 1024 * 1024,
 

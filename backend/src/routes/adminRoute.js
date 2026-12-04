@@ -23,5 +23,8 @@ router.put(
   ctrl.updateFeedbackStatus
 );
 router.get("/system-logs", ctrl.listSystemLogs);
+router.get("/system/health", ctrl.systemHealth);
+router.get("/system/jobs", ctrl.systemJobs);
+router.post("/system/jobs/:name/run", requireRoles("SUPER_ADMIN"), ctrl.runSystemJob);
 
 export default router;

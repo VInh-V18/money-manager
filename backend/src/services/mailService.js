@@ -1,6 +1,10 @@
 import { getTransporter, mailFrom } from "../config/mail.js";
 import { AppError } from "../utils/errors.js";
 
+/** Noi dung thong bao co the chua ten do nguoi dung dat (vi, khoan chi...) -> escape truoc khi nhung HTML */
+export const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+
 export const sendOtpEmail = async ({ to, code, purpose, displayName }) => {
   const transporter = getTransporter();
 
@@ -50,11 +54,11 @@ export const sendNotificationEmail = async ({ to, title, message, severity = "in
   return transporter.sendMail({
     from: mailFrom,
     to,
-    subject: `${title} - Money Manager`,
+    subject: `${String(title).replace(/[\r\n]+/g, " ")} - Money Manager`,
     html: `
       <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111827;">
-        <h2 style="color:${color};margin:0 0 12px;">${title}</h2>
-        <p style="font-size:15px;line-height:1.6;margin:0;">${message}</p>
+        <h2 style="color:${color};margin:0 0 12px;">${escapeHtml(title)}</h2>
+        <p style="font-size:15px;line-height:1.6;margin:0;">${escapeHtml(message)}</p>
         <p style="color:#6b7280;font-size:13px;margin-top:24px;">Bạn nhận email này vì đã bật thông báo email trong Money Manager.</p>
       </div>
     `,
