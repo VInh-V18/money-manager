@@ -23,6 +23,7 @@ import fileRoute from "./routes/fileRoute.js";
 import feedbackRoute from "./routes/feedbackRoute.js";
 import adminRoute from "./routes/adminRoute.js";
 import currencyRoute from "./routes/currencyRoute.js";
+import importRoute from "./routes/importRoute.js";
 import { openApiDocument } from "./docs/openapi.js";
 import {
   budgetRouter,
@@ -130,6 +131,7 @@ export const createApp = () => {
   app.use("/api/feedback", feedbackRoute);
   app.use("/api/admin", adminRoute);
   app.use("/api/currencies", currencyRoute);
+  app.use("/api/imports", importRoute);
 
   app.get("/api", (req, res) => {
     res.json({ success: true, message: "Money Manager API" });

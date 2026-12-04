@@ -369,7 +369,7 @@ const KEYWORD_DICTIONARY = [
   },
 ];
 
-const classifyByKeywords = (text, categories) => {
+export const classifyByKeywords = (text, categories) => {
   const normalized = normalizeText(text);
 
   for (const group of KEYWORD_DICTIONARY) {

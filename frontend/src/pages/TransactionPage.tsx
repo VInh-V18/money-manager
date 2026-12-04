@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "react-router";
-import { Plus, Pencil, Trash2, Filter, X, Search, ListOrdered, ChevronLeft, ChevronRight, ArrowUpRight, ArrowDownRight, Bookmark, Save, RotateCcw, Receipt } from "lucide-react";
+import { Plus, Pencil, Trash2, Filter, X, Search, ListOrdered, ChevronLeft, ChevronRight, ArrowUpRight, ArrowDownRight, Bookmark, Save, RotateCcw, Receipt, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { getErrorMessage } from "@/lib/axios";
 import { openAsset } from "@/lib/assets";
 import { onTransactionsChanged } from "@/lib/realtime";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { StatementImportDialog } from "@/components/import/StatementImportDialog";
 import type { Transaction, Wallet, Category, Pagination } from "@/types";
 
 type SavedTxFilter = {
@@ -64,6 +65,7 @@ export default function TransactionPage() {
 
   // dialogs
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [delLoading, setDelLoading] = useState(false);
@@ -255,6 +257,9 @@ export default function TransactionPage() {
                 <Trash2 className="size-4" /> Xóa đã chọn ({selectedIds.size})
               </Button>
             )}
+            <Button variant="outline" onClick={() => setImportOpen(true)} className="flex-1 sm:flex-none">
+              <FileSpreadsheet className="size-4" /> Nhập sao kê
+            </Button>
             <Button onClick={() => { setEditing(null); setFormOpen(true); }} className="flex-1 sm:flex-none">
               <Plus className="size-4" /> Thêm giao dịch
             </Button>
@@ -653,6 +658,7 @@ export default function TransactionPage() {
         loading={bulkDeleteLoading}
         onConfirm={handleBulkDelete}
       />
+      <StatementImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   );
 }

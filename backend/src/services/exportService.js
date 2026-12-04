@@ -193,15 +193,23 @@ export const parseAmount = (value) => {
   return Number.isFinite(amount) && amount > 0 && amount <= MAX_AMOUNT ? amount : null;
 };
 
-/** "2026-12-04", "2026-12-04 08:00:00", "04/12/2026", "4-12-2026" -> "2026-12-04" (hoac null) */
+/**
+ * "2026-12-04", "2026-12-04 08:00:00", "04/12/2026", "4-12-2026", "04/12/2026 08:15:30"
+ * hoac Date (o ngay cua Excel, gio UTC) -> "2026-12-04" (hoac null)
+ */
 export const parseCsvDate = (value) => {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${value.getUTCFullYear()}-${pad(value.getUTCMonth() + 1)}-${pad(value.getUTCDate())}`;
+  }
   const text = String(value ?? "").trim();
   let y;
   let m;
   let d;
   let match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(text);
   if (match) [, y, m, d] = match;
-  else if ((match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text))) [, d, m, y] = match;
+  else if ((match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T,]+\d{1,2}:\d{2}(?::\d{2})?.*)?$/.exec(text))) [, d, m, y] = match;
   else return null;
   const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   return isValidDateOnly(iso) ? iso : null;

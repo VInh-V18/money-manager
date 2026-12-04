@@ -43,6 +43,14 @@ export const errorHandler = (err, req, res, _next) => {
     return res.status(400).json({ success: false, message: "Yêu cầu bị chặn bởi CORS" });
   }
 
+  // Loi upload (file qua lon, qua nhieu file, sai ten truong) -> loi cua client
+  if (err.name === "MulterError") {
+    const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    const message =
+      err.code === "LIMIT_FILE_SIZE" ? "File quá lớn" : err.code === "LIMIT_UNEXPECTED_FILE" ? "Sai tên trường file" : "File tải lên không hợp lệ";
+    return res.status(status).json({ success: false, message });
+  }
+
   // Body JSON loi cu phap / qua lon -> loi cua client, khong phai 500
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ success: false, message: "Body JSON không hợp lệ" });
