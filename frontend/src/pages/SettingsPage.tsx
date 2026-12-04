@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { BaseCurrencyCard } from "@/components/settings/BaseCurrencyCard";
 import { AiMemoryCard } from "@/components/settings/AiMemoryCard";
 import { ReportEmailSettings } from "@/components/settings/ReportEmailSettings";
+import { SecurityCard } from "@/components/settings/SecurityCard";
 import { authService } from "@/services/authService";
 import { notificationService } from "@/services/moduleServices";
 import { getErrorMessage } from "@/lib/axios";
@@ -447,6 +448,10 @@ export default function SettingsPage() {
         <AiMemoryCard />
       </div>
 
+      <div className="mt-6">
+        <SecurityCard />
+      </div>
+
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -522,6 +527,8 @@ export default function SettingsPage() {
                 <SelectItem value="FAILED_2FA">Sai mã 2FA</SelectItem>
                 <SelectItem value="OAUTH_SUCCESS">OAuth thành công</SelectItem>
                 <SelectItem value="OAUTH_FAILED">OAuth thất bại</SelectItem>
+                <SelectItem value="PASSKEY_SUCCESS">Passkey thành công</SelectItem>
+                <SelectItem value="PASSKEY_FAILED">Passkey thất bại</SelectItem>
               </SelectContent>
             </Select>
             {loginHistory.length === 0 ? (

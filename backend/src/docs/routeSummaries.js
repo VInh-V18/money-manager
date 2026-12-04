@@ -27,6 +27,13 @@ export const ROUTE_SUMMARIES = {
   "DELETE /auth/sessions/others": "Đăng xuất mọi thiết bị khác",
   "GET /auth/login-history": "Lịch sử đăng nhập",
   "GET /auth/activity-logs": "Nhật ký hoạt động",
+  "POST /auth/passkeys/login/options": "Bắt đầu đăng nhập bằng passkey (challenge)",
+  "POST /auth/passkeys/login/verify": "Hoàn tất đăng nhập bằng passkey",
+  "GET /auth/passkeys": "Danh sách passkey của tôi",
+  "POST /auth/passkeys/register/options": "Bắt đầu thêm passkey",
+  "POST /auth/passkeys/register/verify": "Hoàn tất thêm passkey",
+  "PATCH /auth/passkeys/{id}": "Đổi tên passkey",
+  "DELETE /auth/passkeys/{id}": "Xóa passkey",
   // Wallets
   "GET /wallets": "Danh sách ví + tổng số dư quy đổi",
   "POST /wallets": "Tạo ví",

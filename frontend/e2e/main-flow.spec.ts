@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { PASSWORD, enable2FAViaApi, newAccount, pickOption, signInViaUi, signUpViaApi, totpNow } from "./helpers";
 
 test("đăng ký → đăng nhập → tạo ví → thêm giao dịch → số dư và báo cáo cập nhật", async ({ page }) => {

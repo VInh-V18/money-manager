@@ -28,6 +28,7 @@ import { runMonitoredJob, withJobLock } from "./jobRunner.js";
 import { backfillBaseAmounts, fetchLatestRates } from "../services/currencyService.js";
 import { forecastCashflow } from "../services/cashflowForecastService.js";
 import { formatMoney } from "../utils/money.js";
+import { cleanupPasskeyChallenges } from "../services/passkeyService.js";
 import { getTransporter } from "../config/mail.js";
 import { reportPeriod, sendReportEmail } from "../services/emailReportService.js";
 import { isQueueEnabled, startEmailWorker, startJobQueue, stopJobQueue, withTimeout } from "./queue.js";
@@ -211,6 +212,7 @@ const securityCleanupJob = async () => {
   ]);
 
   const orphanReceipts = await cleanupOrphanReceipts(24);
+  const expiredPasskeyChallenges = await cleanupPasskeyChallenges();
   const [expiredActions] = await AiPendingAction.update(
     { status: "expired", resolvedAt: now },
     { where: { status: "pending", expiresAt: { [Op.lt]: now } } },
@@ -220,7 +222,7 @@ const securityCleanupJob = async () => {
   const prunedJobRuns = await JobRun.destroy({
     where: { startedAt: { [Op.lt]: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) } },
   });
-  return { deletedOtp, revokedSessions, orphanReceipts, expiredActions, prunedJobRuns };
+  return { deletedOtp, revokedSessions, orphanReceipts, expiredActions, prunedJobRuns, expiredPasskeyChallenges };
 };
 
 /**

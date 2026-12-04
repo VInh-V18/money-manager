@@ -23,6 +23,7 @@ services:
       # DB_NAME            = defaultdb
       # DB_USER            = avnadmin
       # DB_PASSWORD        = <password>
+      # DB_SSL_CA          = <nội dung ca.pem của Aiven, hoặc base64 của nó> (xác minh chứng chỉ MySQL)
       #
       # JWT_ACCESS_SECRET  = <random 64 chars>
       # JWT_REFRESH_SECRET = <random 64 chars>
@@ -35,7 +36,13 @@ services:
       #
       # GEMINI_API_KEY     = <gemini key>
       #
-      # REDIS_URL          = redis://<host>:<port>   (optional — falls back to in-memory)
+      # REDIS_URL          = redis://<host>:<port>   (tuỳ chọn: có thì job nền chạy qua BullMQ,
+      #                      email thông báo tự gửi lại khi SMTP lỗi; không có -> node-cron)
+      # JOB_QUEUE          = auto | cron
+      #
+      # --- Passkey (WebAuthn) ---
+      # WEBAUTHN_RP_ID     = your-app.vercel.app   (tên miền frontend, không có https://)
+      # WEBAUTHN_ORIGINS   = https://your-app.vercel.app   (mặc định = CLIENT_URLS)
       #
       # CLIENT_URL         = https://your-app.vercel.app
       # CLIENT_URLS        = https://your-app.vercel.app

@@ -21,6 +21,7 @@
   "license": "ISC",
   "dependencies": {
     "@sentry/node": "^11.23.0",
+    "@simplewebauthn/server": "^13.3.3",
     "bcrypt": "^6.0.0",
     "bullmq": "^5.81.6",
     "compression": "^1.8.1",
@@ -60,6 +61,7 @@
     "@types/nodemailer": "^8.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "nodemon": "^3.1.14",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
@@ -71,6 +73,7 @@
     "uuid": "^11.1.1",
     "nodemon": {
       "minimatch": "^11.0.8"
-    }
+    },
+    "ws": "^8.23.1"
   }
 }

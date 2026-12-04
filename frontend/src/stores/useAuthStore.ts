@@ -2,7 +2,8 @@ import { create } from "zustand";
 import { toast } from "sonner";
 import { authService } from "@/services/authService";
 import { getErrorCode, getErrorData, getErrorMessage } from "@/lib/axios";
-import { connectSocket, disconnectSocket, getSocket } from "@/lib/socket";
+import { connectSocket, disconnectSocket, getSocket, setSessionRevokedHandler } from "@/lib/socket";
+import { authenticateWithPasskey, passkeyErrorMessage } from "@/lib/passkey";
 import { isNetworkError } from "@/lib/offlineQueue";
 import type { User } from "@/types";
 
@@ -61,6 +62,10 @@ interface AuthState {
   signIn: (identifier: string, password: string) => Promise<SignInOutcome>;
   verify2FA: (twoFactorToken: string, code: string, useBackup?: boolean) => Promise<boolean>;
   signOut: () => Promise<void>;
+  /** Dang nhap bang passkey (khong mat khau, khong buoc 2FA) */
+  signInWithPasskey: () => Promise<boolean>;
+  /** Phien bi dang xuat tu xa / doi mat khau: xoa trang thai tai cho, khong goi API */
+  forceSignOut: (message: string) => void;
   fetchMe: () => Promise<void>;
   initAuth: () => Promise<void>;
   /** co mang tro lai: lam moi phien neu dang o che do offline */
@@ -161,6 +166,31 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     toast.success("Đã đăng xuất");
   },
 
+  signInWithPasskey: async () => {
+    try {
+      set({ loading: true });
+      const { user, accessToken } = await authenticateWithPasskey();
+      set({ user, accessToken, offline: false });
+      cacheUser(user);
+      connectSocket(accessToken);
+      toast.success(`Chào ${user.displayName}`);
+      return true;
+    } catch (error) {
+      toast.error(passkeyErrorMessage(error, "Đăng nhập bằng passkey không thành công"));
+      return false;
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  forceSignOut: (message) => {
+    disconnectSocket();
+    get().clearState();
+    cacheUser(null);
+    if (typeof caches !== "undefined") void caches.delete("api-cache").catch(() => undefined);
+    toast.warning(message);
+  },
+
   fetchMe: async () => {
     try {
       const user = await authService.fetchMe();
@@ -211,3 +241,13 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   },
 }));
 
+
+const REVOKE_MESSAGES: Record<string, string> = {
+  password_changed: "Mật khẩu vừa được đổi, hãy đăng nhập lại.",
+  password_reset: "Mật khẩu vừa được đặt lại, hãy đăng nhập lại.",
+};
+
+// server ngat socket kem "session:revoked" -> ve man dang nhap ngay, khong doi token het han
+setSessionRevokedHandler(({ reason }) => {
+  useAuthStore.getState().forceSignOut(REVOKE_MESSAGES[reason || ""] || "Thiết bị này đã bị đăng xuất từ xa.");
+});

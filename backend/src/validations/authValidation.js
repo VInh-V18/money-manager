@@ -70,3 +70,22 @@ export const twoFactorEnableSchema = z.object({
 export const passwordConfirmSchema = z.object({
   password: z.string().min(1, "Vui lòng nhập mật khẩu"),
 });
+
+// ===== Passkey (WebAuthn) =====
+// response la JSON do trinh duyet tra ve (thu vien kiem tra chi tiet khi xac minh)
+const webauthnResponse = z
+  .object({ id: z.string().min(1).max(1024), rawId: z.string().max(1024), type: z.literal("public-key") })
+  .loose();
+
+export const passkeyRegisterSchema = z.object({
+  challengeId: z.uuid(),
+  response: webauthnResponse,
+  name: z.string().trim().max(100).optional(),
+});
+
+export const passkeyLoginSchema = z.object({
+  challengeId: z.uuid(),
+  response: webauthnResponse,
+});
+
+export const passkeyRenameSchema = z.object({ name: z.string().trim().min(1).max(100) });

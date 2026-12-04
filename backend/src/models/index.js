@@ -31,6 +31,8 @@ import ExchangeRateModel from "./ExchangeRate.js";
 import RecurringDismissalModel from "./RecurringDismissal.js";
 import WalletMemberModel from "./WalletMember.js";
 import AiMemoryModel from "./AiMemory.js";
+import PasskeyModel from "./Passkey.js";
+import PasskeyChallengeModel from "./PasskeyChallenge.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -62,6 +64,8 @@ const ExchangeRate = ExchangeRateModel(sequelize);
 const RecurringDismissal = RecurringDismissalModel(sequelize);
 const WalletMember = WalletMemberModel(sequelize);
 const AiMemory = AiMemoryModel(sequelize);
+const Passkey = PasskeyModel(sequelize);
+const PasskeyChallenge = PasskeyChallengeModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -119,6 +123,8 @@ NotificationPreference.belongsTo(User, { foreignKey: "userId" });
 
 User.hasMany(TwoFactorBackupCode, { foreignKey: "userId", onDelete: "CASCADE" });
 TwoFactorBackupCode.belongsTo(User, { foreignKey: "userId" });
+User.hasMany(Passkey, { foreignKey: "userId", onDelete: "CASCADE" });
+Passkey.belongsTo(User, { foreignKey: "userId" });
 
 User.hasMany(AiChatSession, { foreignKey: "userId", onDelete: "CASCADE" });
 AiChatSession.belongsTo(User, { foreignKey: "userId" });
@@ -251,6 +257,8 @@ export {
   RecurringDismissal,
   WalletMember,
   AiMemory,
+  Passkey,
+  PasskeyChallenge,
 };
 
 export default {
@@ -284,4 +292,6 @@ export default {
   RecurringDismissal,
   WalletMember,
   AiMemory,
+  Passkey,
+  PasskeyChallenge,
 };

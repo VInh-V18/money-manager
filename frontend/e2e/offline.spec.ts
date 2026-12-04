@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { API_URL, apiToken, signInViaUi, signUpViaApi } from "./helpers";
 
 test("mất mạng khi đang nhập: giao dịch vào hàng đợi rồi tự đồng bộ khi có mạng", async ({ page, context, request }) => {

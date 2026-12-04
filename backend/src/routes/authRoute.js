@@ -16,6 +16,9 @@ import {
   twoFactorVerifySchema,
   twoFactorEnableSchema,
   passwordConfirmSchema,
+  passkeyLoginSchema,
+  passkeyRegisterSchema,
+  passkeyRenameSchema,
 } from "../validations/authValidation.js";
 
 const router = express.Router();
@@ -38,6 +41,9 @@ router.get("/oauth/:provider/callback", authLimiter, ctrl.oauthCallback);
 // Exchange one-time OAuth code for tokens (keeps access token out of URL)
 router.post("/oauth/exchange", authLimiter, ctrl.exchangeOAuthCode);
 router.post("/signout", ctrl.signOut);
+// Dang nhap bang passkey (khong mat khau, khong can ten dang nhap)
+router.post("/passkeys/login/options", authLimiter, ctrl.passkeyLoginOptions);
+router.post("/passkeys/login/verify", authLimiter, validate(passkeyLoginSchema), ctrl.passkeyLoginVerify);
 router.post("/refresh", ctrl.refreshToken);
 
 router.post(
@@ -78,6 +84,13 @@ router.post("/2fa/verify", authLimiter, validate(twoFactorVerifySchema), ctrl.si
 
 // ===== Private =====
 router.use(protectedRoute);
+
+// ===== Passkey (da dang nhap) =====
+router.get("/passkeys", ctrl.passkeyList);
+router.post("/passkeys/register/options", authLimiter, ctrl.passkeyRegisterOptions);
+router.post("/passkeys/register/verify", authLimiter, validate(passkeyRegisterSchema), ctrl.passkeyRegisterVerify);
+router.patch("/passkeys/:id", validate(passkeyRenameSchema), ctrl.passkeyRename);
+router.delete("/passkeys/:id", ctrl.passkeyDelete);
 
 router.get("/me", ctrl.me);
 router.put("/profile", validate(updateProfileSchema), ctrl.updateProfile);

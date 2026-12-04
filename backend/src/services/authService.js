@@ -2,6 +2,7 @@
  * Service auth: tach logic phuc tap khoi controller
  */
 import crypto from "crypto";
+import { activeSessionIds, kickSessions } from "./sessionGuard.js";
 import { Op } from "sequelize";
 import {
   User,
@@ -155,7 +156,11 @@ const getClientInfo = (userAgent = "") => {
   return { browser, os, deviceName };
 };
 
-const recordLoginHistory = async ({
+/**
+ * @param {{ userId?: number | null, email?: string | null, status: string, reason?: string | null,
+ *   userAgent?: string, ipAddress?: string }} entry
+ */
+export const recordLoginHistory = async ({
   userId,
   email,
   status,
@@ -207,12 +212,11 @@ const findSessionByToken = (rawToken, extraWhere = {}) =>
 const isTokenOfRow = (row, rawToken) =>
   Boolean(rawToken) && (row.token === hashToken(rawToken) || row.token === String(rawToken));
 
-const issueSession = async (user, { userAgent, ipAddress } = {}) => {
-  const accessToken = signAccessToken({ id: user.id });
+export const issueSession = async (user, { userAgent, ipAddress } = {}) => {
   const refreshToken = signRefreshToken({ id: user.id });
   const clientInfo = getClientInfo(userAgent);
 
-  await RefreshToken.create({
+  const session = await RefreshToken.create({
     userId: user.id,
     token: hashToken(refreshToken),
     userAgent: userAgent?.slice(0, 500),
@@ -221,6 +225,8 @@ const issueSession = async (user, { userAgent, ipAddress } = {}) => {
     lastActiveAt: new Date(),
     expiresAt: addDays(new Date(), 7),
   });
+  // sid: thu hoi phien (dang xuat thiet bi) co hieu luc ngay voi access token dang dung
+  const accessToken = signAccessToken({ id: user.id, sid: session.id });
 
   return { user: safeUserJson(user), accessToken, refreshToken };
 };
@@ -390,6 +396,7 @@ export const resetPasswordService = async ({ email, resetToken, newPassword }) =
   const reused = await comparePassword(newPassword, user.hashedPassword);
   if (reused) throw badRequest("Mật khẩu mới không được trùng mật khẩu cũ");
 
+  const sids = await activeSessionIds(user.id);
   await sequelize.transaction(async (dbTx) => {
     const [affected] = await Otp.update(
       { used: true },
@@ -413,6 +420,7 @@ export const resetPasswordService = async ({ email, resetToken, newPassword }) =
       { where: { userId: user.id, revoked: false }, transaction: dbTx }
     );
   });
+  await kickSessions(user.id, sids, "password_reset");
   return { reset: true };
 };
 
@@ -793,7 +801,7 @@ export const refreshTokenService = async (rawToken) => {
       throw unauthorizedError("Phiên đăng nhập đã bị thu hồi vì phát hiện token bị dùng lại");
     }
     await row.update({ lastActiveAt: new Date() });
-    return { accessToken: signAccessToken({ id: user.id }) };
+    return { accessToken: signAccessToken({ id: user.id, sid: row.id }) };
   }
 
   // xoay vong co dieu kien: neu 2 request cung luc, chi 1 request thang
@@ -809,9 +817,9 @@ export const refreshTokenService = async (rawToken) => {
   );
   if (affected !== 1) {
     // request khac vua xoay vong -> token nay la "previous", con trong an han
-    return { accessToken: signAccessToken({ id: user.id }) };
+    return { accessToken: signAccessToken({ id: user.id, sid: row.id }) };
   }
-  return { accessToken: signAccessToken({ id: user.id }), refreshToken: newRefreshToken };
+  return { accessToken: signAccessToken({ id: user.id, sid: row.id }), refreshToken: newRefreshToken };
 };
 
 export const signOutService = async (refreshToken) => {
@@ -852,6 +860,7 @@ export const revokeSessionService = async (userId, sessionId, currentRefreshToke
   });
   if (!row) throw notFoundError("Không tìm thấy phiên đăng nhập");
   await row.update({ revoked: true, revokedAt: new Date() });
+  await kickSessions(userId, [row.id]);
   return { revokedCurrent: isTokenOfRow(row, currentRefreshToken) };
 };
 
@@ -860,10 +869,12 @@ export const revokeOtherSessionsService = async (userId, currentRefreshToken) =>
   if (currentRefreshToken) {
     where.token = { [Op.notIn]: [hashToken(currentRefreshToken), String(currentRefreshToken)] };
   }
+  const sids = await activeSessionIds(userId, where.token ? { token: where.token } : {});
   const [count] = await RefreshToken.update(
     { revoked: true, revokedAt: new Date() },
     { where }
   );
+  await kickSessions(userId, sids);
   return { revokedCount: count };
 };
 
@@ -920,6 +931,7 @@ export const changePasswordService = async (userId, { currentPassword, newPasswo
   const reused = await comparePassword(newPassword, user.hashedPassword);
   if (reused) throw badRequest("Mật khẩu mới không được trùng mật khẩu cũ");
 
+  const sids = await activeSessionIds(userId);
   await sequelize.transaction(async (dbTx) => {
     await user.update(
       {
@@ -936,4 +948,5 @@ export const changePasswordService = async (userId, { currentPassword, newPasswo
       { where: { userId, revoked: false }, transaction: dbTx }
     );
   });
+  await kickSessions(userId, sids, "password_changed");
 };

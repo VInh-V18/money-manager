@@ -35,6 +35,8 @@ const env = {
   DB_USER: t("DB_USER") || "root",
   DB_PASSWORD: t("DB_PASSWORD"),
   DB_SSL: t("DB_SSL") || "false",
+  /** CA cua MySQL de xac minh chung chi (PEM, base64 PEM hoac duong dan file) */
+  DB_SSL_CA: t("DB_SSL_CA"),
   DB_SYNC_ALTER: t("DB_SYNC_ALTER") || "false",
   DB_SYNC_FORCE: t("DB_SYNC_FORCE") || "false",
 
@@ -90,6 +92,13 @@ const env = {
   DISABLE_JOBS: t("DISABLE_JOBS") === "true",
   /** "auto" (mac dinh): co REDIS_URL thi dung hang doi BullMQ, khong thi node-cron. "cron": luon node-cron */
   JOB_QUEUE: (t("JOB_QUEUE") || "auto").toLowerCase(),
+  /** So request / phut / nguoi dung (ngoai gioi han theo IP) */
+  USER_RATE_LIMIT_READ: Number(t("USER_RATE_LIMIT_READ")) || 600,
+  USER_RATE_LIMIT_WRITE: Number(t("USER_RATE_LIMIT_WRITE")) || 120,
+  /** Passkey: RP ID = ten mien frontend (khong co scheme/cong); origin duoc phep (mac dinh CLIENT_URLS) */
+  WEBAUTHN_RP_ID: t("WEBAUTHN_RP_ID"),
+  WEBAUTHN_RP_NAME: t("WEBAUTHN_RP_NAME") || "Money Manager",
+  WEBAUTHN_ORIGINS: t("WEBAUTHN_ORIGINS"),
   /** /api/docs (Swagger UI) + /api/docs/openapi.json: mac dinh bat ngoai production */
   API_DOCS: t("API_DOCS") ? t("API_DOCS") === "true" : (process.env.NODE_ENV || "development") !== "production",
   APP_VERSION: t("APP_VERSION") || t("RENDER_GIT_COMMIT").slice(0, 12) || "dev",

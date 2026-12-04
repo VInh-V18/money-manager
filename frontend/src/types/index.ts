@@ -33,7 +33,17 @@ export interface User {
   /** tien te quy doi cho tong so du / bao cao / ngan sach */
   baseCurrency?: string;
   timezone: string;
+  twoFactorEnabled?: boolean;
   createdAt: string;
+}
+
+export interface PasskeyInfo {
+  id: number;
+  name: string;
+  deviceType: string | null;
+  backedUp: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
 }
 
 export interface AuthSession {
@@ -52,7 +62,16 @@ export interface LoginHistory {
   id: number;
   userId: number | null;
   email: string | null;
-  status: "SUCCESS" | "FAILED_PASSWORD" | "FAILED_USER" | "LOCKED" | "FAILED_2FA" | "OAUTH_SUCCESS" | "OAUTH_FAILED";
+  status:
+    | "SUCCESS"
+    | "FAILED_PASSWORD"
+    | "FAILED_USER"
+    | "LOCKED"
+    | "FAILED_2FA"
+    | "OAUTH_SUCCESS"
+    | "OAUTH_FAILED"
+    | "PASSKEY_SUCCESS"
+    | "PASSKEY_FAILED";
   reason: string | null;
   ipAddress: string | null;
   userAgent: string | null;

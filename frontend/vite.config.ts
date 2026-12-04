@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { previewHeaders } from "./securityHeaders";
 
 export default defineConfig({
   plugins: [
@@ -61,6 +62,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+  },
+  // E2E chay tren `vite preview` voi dung CSP production
+  preview: {
+    headers: previewHeaders(),
   },
   build: {
     rollupOptions: {

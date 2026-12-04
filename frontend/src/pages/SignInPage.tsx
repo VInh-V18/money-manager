@@ -3,12 +3,13 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { TrendingUp, Eye, EyeOff, Chrome, Github, Globe2, ShieldCheck, ArrowLeft } from "lucide-react";
+import { TrendingUp, Eye, EyeOff, Chrome, Fingerprint, Github, Globe2, ShieldCheck, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { authService, type OAuthProvider } from "@/services/authService";
+import { passkeySupported } from "@/lib/passkey";
 
 const schema = z.object({
   identifier: z.string().min(1, "Vui lòng nhập email hoặc username"),
@@ -90,6 +91,7 @@ export default function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const signIn = useAuthStore((s) => s.signIn);
+  const signInWithPasskey = useAuthStore((s) => s.signInWithPasskey);
   const loading = useAuthStore((s) => s.loading);
   const accessToken = useAuthStore((s) => s.accessToken);
   const [showPwd, setShowPwd] = useState(false);
@@ -193,6 +195,21 @@ export default function SignInPage() {
             <span className="text-xs text-muted-foreground">Hoặc đăng nhập bằng</span>
             <div className="h-px flex-1 bg-border" />
           </div>
+
+          {passkeySupported() && (
+            <Button
+              type="button"
+              variant="outline"
+              className="mb-2 w-full"
+              disabled={loading}
+              onClick={async () => {
+                if (await signInWithPasskey()) navigate(redirectTo, { replace: true });
+              }}
+            >
+              <Fingerprint className="mr-2 size-4" />
+              Passkey (vân tay, khuôn mặt, PIN)
+            </Button>
+          )}
 
           <div className="grid gap-2 sm:grid-cols-3">
             <Button

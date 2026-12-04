@@ -1,7 +1,24 @@
+import rateLimit from "express-rate-limit";
+import env from "../config/env.js";
 import { verifyAccessToken } from "../utils/jwt.js";
-import { unauthorizedError } from "../utils/errors.js";
+import { codedError, unauthorizedError } from "../utils/errors.js";
 import { User } from "../models/index.js";
 import { setContextValue } from "../utils/requestContext.js";
+import { isSessionActive } from "../services/sessionGuard.js";
+
+/**
+ * Gioi han theo NGUOI DUNG (bo sung cho gioi han theo IP o app.js): 1 tai khoan bi lo token
+ * hoac script loi khong the ban API vo han tu nhieu IP. Doc va ghi tinh rieng.
+ */
+const userLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: (req) => (req.method === "GET" || req.method === "HEAD" ? env.USER_RATE_LIMIT_READ : env.USER_RATE_LIMIT_WRITE),
+  keyGenerator: (req) => `u:${req.user.id}:${req.method === "GET" || req.method === "HEAD" ? "r" : "w"}`,
+  skip: () => env.NODE_ENV === "test",
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Tài khoản gửi quá nhiều yêu cầu, vui lòng thử lại sau ít phút" },
+});
 
 /**
  * Bao ve route private. Lay token tu header Authorization: Bearer ...
@@ -31,9 +48,15 @@ export const protectedRoute = async (req, res, next) => {
       return next(unauthorizedError("Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại"));
     }
 
+    // phien da bi dang xuat tu xa (Cai dat -> Thiet bi) -> chan ngay, khong doi token het han
+    if (payload.sid && !(await isSessionActive(payload.sid, user.id))) {
+      return next(codedError("Phiên đăng nhập này đã bị đăng xuất", 401, "SESSION_REVOKED"));
+    }
+
     req.user = user;
+    req.auth = { sid: payload.sid ?? null };
     setContextValue("userId", user.id);
-    next();
+    return userLimiter(req, res, next);
   } catch (err) {
     next(err);
   }

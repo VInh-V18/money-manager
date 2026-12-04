@@ -15,7 +15,9 @@ export default (sequelize) => {
           "LOCKED",
           "FAILED_2FA",
           "OAUTH_SUCCESS",
-          "OAUTH_FAILED"
+          "OAUTH_FAILED",
+          "PASSKEY_SUCCESS",
+          "PASSKEY_FAILED"
         ),
         allowNull: false,
       },
