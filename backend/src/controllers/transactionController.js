@@ -119,7 +119,7 @@ export const listTransactions = asyncHandler(async (req, res) => {
     limit,
     offset: (page - 1) * limit,
     include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color", "type"] },
+      { model: Wallet, attributes: ["id", "name", "icon", "color", "type", "currency"] },
       { model: Category, attributes: ["id", "name", "icon", "color", "type"] },
     ],
   });
@@ -145,7 +145,7 @@ export const getRecentTransactions = asyncHandler(async (req, res) => {
     ],
     limit,
     include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color"] },
+      { model: Wallet, attributes: ["id", "name", "icon", "color", "currency"] },
       { model: Category, attributes: ["id", "name", "icon", "color"] },
     ],
   });
@@ -166,7 +166,7 @@ export const searchTransactions = asyncHandler(async (req, res) => {
     limit: 50,
     order: [["transactionDate", "DESC"]],
     include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color"] },
+      { model: Wallet, attributes: ["id", "name", "icon", "color", "currency"] },
       { model: Category, attributes: ["id", "name", "icon", "color"] },
     ],
   });

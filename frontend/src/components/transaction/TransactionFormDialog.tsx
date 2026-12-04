@@ -14,7 +14,7 @@ import { aiService } from "@/services/aiService";
 import { walletService, categoryService } from "@/services/walletService";
 import { getErrorMessage } from "@/lib/axios";
 import { fetchAssetObjectUrl, isPrivateAsset } from "@/lib/assets";
-import { toISODate } from "@/lib/utils";
+import { toISODate, currencyDecimals } from "@/lib/utils";
 import type { Transaction, Wallet, Category } from "@/types";
 
 const schema = z.object({
@@ -64,6 +64,8 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved }: P
   });
 
   const txType = watch("type");
+  const selectedWalletId = watch("walletId");
+  const walletCurrency = wallets.find((w) => w.id === selectedWalletId)?.currency || "VND";
   const description = watch("description");
 
   useEffect(() => {
@@ -262,7 +264,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved }: P
           />
 
           <div className="space-y-2">
-            <Label>Số tiền</Label>
+            <Label>Số tiền {walletCurrency !== "VND" && <span className="text-muted-foreground">({walletCurrency})</span>}</Label>
             <Controller
               control={control}
               name="amount"
@@ -270,6 +272,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved }: P
                 <CurrencyInput
                   value={field.value}
                   onChange={field.onChange}
+                  decimals={currencyDecimals(walletCurrency)}
                   placeholder="0"
                   className="text-2xl font-bold h-14"
                 />
@@ -289,7 +292,10 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved }: P
                     <SelectTrigger><SelectValue placeholder="Chọn ví" /></SelectTrigger>
                     <SelectContent>
                       {wallets.map((w) => (
-                        <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
+                        <SelectItem key={w.id} value={String(w.id)}>
+                          {w.name}
+                          {w.currency && w.currency !== "VND" ? ` (${w.currency})` : ""}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

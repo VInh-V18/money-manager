@@ -6,7 +6,7 @@ import { logger } from "./utils/logger.js";
 import { connectDB } from "./config/database.js";
 import { sequelize, syncModels } from "./models/index.js";
 import { initSocket, getIo } from "./utils/socket.js";
-import { initCronJobs, stopCronJobs } from "./jobs/cronJobs.js";
+import { initCronJobs, stopCronJobs, ensureFreshRates } from "./jobs/cronJobs.js";
 import { createApp, createHttpServer } from "./app.js";
 import { initSentry, captureException, flushSentry } from "./observability/sentry.js";
 import { closeRedis } from "./libs/redis.js";
@@ -71,7 +71,10 @@ const start = async () => {
   initSocket(httpServer);
   // DISABLE_JOBS=true: instance chi phuc vu API (ban sao kiem thu khoi phuc, replica doc...)
   if (env.DISABLE_JOBS) logger.warn("Job nền đang TẮT (DISABLE_JOBS=true)");
-  else initCronJobs();
+  else {
+    initCronJobs();
+    ensureFreshRates().catch((err) => logger.warn(`[FX] Không kiểm tra được tỷ giá: ${err.message}`));
+  }
   httpServer.listen(env.PORT, () => {
     logger.info(`Server chạy tại http://localhost:${env.PORT} (version ${env.APP_VERSION})`);
     logger.info(`Health check: http://localhost:${env.PORT}/api/health`);

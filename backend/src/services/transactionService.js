@@ -29,6 +29,7 @@ import { createNotification } from "./notificationService.js";
 import { cache } from "../libs/redis.js";
 import { assertOwnedCategory } from "./ownershipService.js";
 import { assertStrictBudgets } from "./budgetService.js";
+import { computeBaseAmount, getConversionRate } from "./currencyService.js";
 
 const invalidateAiContext = (userId, dbTx) =>
   runAfterCommit(dbTx, () => cache.del(`ai:ctx:${userId}`));
@@ -151,9 +152,9 @@ const applyTxToWallet = (tx, wallet, sign, reason, dbTx) =>
     dbTx,
   });
 
-const detectAbnormalExpense = async (tx, dbTx) => {
-  if (tx.type !== "expense") return;
-  const amount = Number(tx.amount);
+const detectAbnormalExpense = async (tx, dbTx, currency = "VND") => {
+  if (tx.type !== "expense" || tx.baseAmount === null || tx.baseAmount === undefined) return;
+  const amount = Number(tx.baseAmount);
   const where = {
     id: { [Op.ne]: tx.id },
     userId: tx.userId,
@@ -164,7 +165,7 @@ const detectAbnormalExpense = async (tx, dbTx) => {
 
   const [count, total] = await Promise.all([
     Transaction.count({ where, transaction: dbTx }),
-    Transaction.sum("amount", { where, transaction: dbTx }),
+    Transaction.sum("baseAmount", { where, transaction: dbTx }),
   ]);
   if (count < 5) return;
 
@@ -178,7 +179,7 @@ const detectAbnormalExpense = async (tx, dbTx) => {
       type: "abnormal_spending",
       severity: "warning",
       title: "Chi tiêu bất thường",
-      message: `Khoản chi ${amount} cao hơn mức trung bình ${Math.round(average)} trong 90 ngày gần đây.`,
+      message: `Khoản chi ${formatMoney(amount, currency)} cao gấp ${Math.round((amount / average) * 10) / 10} lần mức trung bình ${formatMoney(average, currency)} trong 90 ngày gần đây.`,
       relatedEntity: { entityType: "transaction", entityId: tx.id },
     },
     dbTx
@@ -210,13 +211,21 @@ export const createTransactionWithBalance = async (
   if (data.type === "expense" && !allowNegative) {
     assertSufficient(wallet, toCents(data.amount));
   }
+  // quy doi ve tien te chinh (bao cao/ngan sach dung baseAmount)
+  const { baseCurrency, ...fx } = await computeBaseAmount({
+    userId,
+    walletCurrency: wallet.currency,
+    amount: data.amount,
+    date: data.transactionDate,
+    transaction: dbTx,
+  });
   if (enforceBudget && data.type === "expense") {
-    await assertStrictBudgets(userId, data, dbTx);
+    await assertStrictBudgets(userId, { ...data, ...fx }, dbTx);
   }
 
-  const tx = await Transaction.create({ ...data, userId }, { transaction: dbTx });
+  const tx = await Transaction.create({ ...data, ...fx, userId }, { transaction: dbTx });
   await applyTxToWallet(tx, wallet, +1, "transaction_create", dbTx);
-  await detectAbnormalExpense(tx, dbTx);
+  await detectAbnormalExpense(tx, dbTx, baseCurrency);
   invalidateAiContext(userId, dbTx);
   return tx;
 };
@@ -259,13 +268,22 @@ export const updateTransactionWithBalance = async (
   if (newType === "expense" && !allowNegative) {
     assertSufficient(newWallet, toCents(newAmount));
   }
+  const newDate = newData.transactionDate ?? tx.transactionDate;
+  const { baseCurrency: _base, ...fx } = await computeBaseAmount({
+    userId,
+    walletCurrency: newWallet.currency,
+    amount: newAmount,
+    date: newDate,
+    transaction: dbTx,
+  });
   if (enforceBudget && newType === "expense") {
     await assertStrictBudgets(
       userId,
       {
         categoryId: newCategoryId,
         amount: newAmount,
-        transactionDate: newData.transactionDate ?? tx.transactionDate,
+        ...fx,
+        transactionDate: newDate,
         excludeTransactionId: tx.id,
       },
       dbTx
@@ -273,7 +291,7 @@ export const updateTransactionWithBalance = async (
   }
 
   // 3. cap nhat GD + ap dung tac dong moi
-  await tx.update(newData, { transaction: dbTx });
+  await tx.update({ ...newData, ...fx }, { transaction: dbTx });
   await applyTxToWallet(tx, newWallet, +1, "transaction_update_apply", dbTx);
   invalidateAiContext(userId, dbTx);
 
@@ -341,14 +359,28 @@ export const transferBetweenWallets = async (userId, data, dbTx) => {
   if (!fromWallet.isActive || !toWallet.isActive) {
     throw badRequest("Không thể chuyển tiền với ví đã ngừng hoạt động");
   }
-  if ((fromWallet.currency || "VND") !== (toWallet.currency || "VND")) {
-    throw badRequest(
-      `Hai ví khác loại tiền (${fromWallet.currency} → ${toWallet.currency}), chưa hỗ trợ quy đổi`
-    );
-  }
-
   const amountCents = toCents(amount);
   const feeCents = toCents(fee);
+
+  // Hai vi khac loai tien: so tien nhan = so nguoi dung nhap (theo sao ke) hoac quy doi theo ty gia
+  const fromCurrency = String(fromWallet.currency || "VND").toUpperCase();
+  const toCurrency = String(toWallet.currency || "VND").toUpperCase();
+  let toAmountCents = amountCents;
+  let exchangeRate = null;
+  if (fromCurrency !== toCurrency) {
+    if (data.toAmount !== undefined && data.toAmount !== null) {
+      toAmountCents = toCents(data.toAmount);
+      exchangeRate = toAmountCents / amountCents;
+    } else {
+      const rate = await getConversionRate(fromCurrency, toCurrency, transferDate, { transaction: dbTx });
+      if (rate === null) {
+        throw badRequest(`Chưa có tỷ giá ${fromCurrency} → ${toCurrency}. Hãy nhập số tiền ví đích nhận được.`);
+      }
+      toAmountCents = Math.round(amountCents * rate);
+      exchangeRate = rate;
+    }
+    if (toAmountCents <= 0) throw badRequest("Số tiền nhận phải lớn hơn 0");
+  }
   const totalDeductCents = amountCents + feeCents;
   if (toCents(fromWallet.balance) < totalDeductCents) {
     throw badRequest(
@@ -363,6 +395,8 @@ export const transferBetweenWallets = async (userId, data, dbTx) => {
       toWalletId: toWallet.id,
       amount: fromCents(amountCents),
       fee: fromCents(feeCents),
+      toAmount: exchangeRate === null ? null : fromCents(toAmountCents),
+      exchangeRate,
       transferDate,
       note,
     },
@@ -380,7 +414,7 @@ export const transferBetweenWallets = async (userId, data, dbTx) => {
   await changeWalletBalance({
     ...common,
     wallet: toWallet,
-    deltaCents: amountCents,
+    deltaCents: toAmountCents,
     reason: "wallet_transfer_in",
   });
 

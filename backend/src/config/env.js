@@ -76,6 +76,9 @@ const env = {
 
   REDIS_URL: t("REDIS_URL"),
 
+  // Ty gia (goc USD). Mac dinh API cong khai khong can key; co the tro sang nguon khac cung dinh dang.
+  FX_API_URL: t("FX_API_URL") || "https://open.er-api.com/v6/latest/USD",
+
   // ===== Van hanh =====
   // Email nhan canh bao khi job nen loi (cach nhau dau phay); admin van nhan thong bao trong app
   ALERT_EMAILS: t("ALERT_EMAILS")

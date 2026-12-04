@@ -27,6 +27,7 @@ import AiPendingActionModel from "./AiPendingAction.js";
 import StoredFileModel from "./StoredFile.js";
 import JobRunModel from "./JobRun.js";
 import WalletReconciliationModel from "./WalletReconciliation.js";
+import ExchangeRateModel from "./ExchangeRate.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -54,6 +55,7 @@ const AiPendingAction = AiPendingActionModel(sequelize);
 const StoredFile = StoredFileModel(sequelize);
 const JobRun = JobRunModel(sequelize);
 const WalletReconciliation = WalletReconciliationModel(sequelize);
+const ExchangeRate = ExchangeRateModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -225,6 +227,7 @@ export {
   StoredFile,
   JobRun,
   WalletReconciliation,
+  ExchangeRate,
 };
 
 export default {
@@ -254,4 +257,5 @@ export default {
   StoredFile,
   JobRun,
   WalletReconciliation,
+  ExchangeRate,
 };

@@ -30,6 +30,8 @@ export interface User {
   isVerified: boolean;
   role: "USER" | "ADMIN" | "SUPER_ADMIN" | "PREMIUM_USER" | "SUPPORT" | "AUDITOR";
   defaultCurrency: string;
+  /** tien te quy doi cho tong so du / bao cao / ngan sach */
+  baseCurrency?: string;
   timezone: string;
   createdAt: string;
 }
@@ -358,6 +360,9 @@ export interface FinancialHealth {
 
 export interface OverviewData {
   totalBalance: number;
+  baseCurrency?: string;
+  balancesByCurrency?: Record<string, number>;
+  unconvertedCurrencies?: string[];
   todayIncome: number;
   todayExpense: number;
   monthIncome: number;

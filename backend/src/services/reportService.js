@@ -8,7 +8,7 @@ import {
   FixedExpense,
 } from "../models/index.js";
 import { calculateBudgetsSummary } from "./budgetService.js";
-import { summarizeBalances } from "./walletService.js";
+import { summarizeUserBalances } from "./currencyService.js";
 import {
   formatDate,
   startOfMonth,
@@ -27,7 +27,7 @@ const sumWhere = async (userId, type, fromDate, toDate) => {
       type,
       transactionDate: { [Op.between]: [fromDate, toDate] },
     },
-    attributes: [[fn("SUM", col("amount")), "total"]],
+    attributes: [[fn("SUM", col("baseAmount")), "total"]],
     raw: true,
   });
   return Number(r?.total || 0);
@@ -54,7 +54,7 @@ const getFinancialHealth = async (userId, summary) => {
   ]);
 
   const activeWallets = wallets.filter((wallet) => !wallet.excludeFromTotal);
-  const { totalBalance } = summarizeBalances(activeWallets);
+  const { totalBalance } = await summarizeUserBalances(userId, activeWallets);
   const lowWallets = activeWallets.filter((wallet) => {
     const threshold = Number(wallet.lowBalanceThreshold || 0);
     return threshold > 0 && Number(wallet.balance) <= threshold;
@@ -127,7 +127,7 @@ export const getOverview = async (userId) => {
     }),
   ]);
 
-  const { totalBalance, baseCurrency, balancesByCurrency } = summarizeBalances(wallets);
+  const { totalBalance, baseCurrency, balancesByCurrency, unconverted, ratesAsOf } = await summarizeUserBalances(userId, wallets);
 
   const monthNet = monthIncome - monthExpense;
   const savingRate = monthIncome > 0 ? (monthNet / monthIncome) * 100 : 0;
@@ -151,6 +151,8 @@ export const getOverview = async (userId) => {
     totalBalance,
     baseCurrency,
     balancesByCurrency,
+    unconvertedCurrencies: unconverted,
+    ratesAsOf,
     todayIncome,
     todayExpense,
     monthIncome,
@@ -175,7 +177,7 @@ export const getReportByRange = async (userId, fromDate, toDate, opts = {}) => {
     where,
     attributes: [
       "type",
-      [fn("SUM", col("amount")), "total"],
+      [fn("SUM", col("baseAmount")), "total"],
       [fn("COUNT", col("id")), "count"],
     ],
     group: ["type"],
@@ -202,7 +204,7 @@ export const getReportByRange = async (userId, fromDate, toDate, opts = {}) => {
     attributes: [
       "categoryId",
       "type",
-      [fn("SUM", col("amount")), "total"],
+      [fn("SUM", col("baseAmount")), "total"],
       [fn("COUNT", col("Transaction.id")), "count"],
     ],
     group: ["categoryId", "type", "Category.id", "Category.name", "Category.icon", "Category.color"],
@@ -260,7 +262,7 @@ export const getDailyStats = async (userId, fromDate, toDate, opts = {}) => {
     attributes: [
       "transactionDate",
       "type",
-      [fn("SUM", col("amount")), "total"],
+      [fn("SUM", col("baseAmount")), "total"],
     ],
     group: ["transactionDate", "type"],
     order: [["transactionDate", "ASC"]],

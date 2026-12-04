@@ -6,9 +6,20 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /** Format số tiền VND */
+/**
+ * Tien te mac dinh khi khong truyen (= tien te chinh cua nguoi dung). Tong so du,
+ * bao cao, ngan sach deu tinh theo tien te chinh; so du/giao dich cua tung vi
+ * truyen currency cua vi.
+ */
+let defaultCurrency = "VND";
+export const setDefaultCurrency = (currency?: string | null) => {
+  defaultCurrency = (currency || "VND").toUpperCase();
+};
+export const getDefaultCurrency = () => defaultCurrency;
+
 export function formatCurrency(
   amount: number | string | null | undefined,
-  currency: string | null | undefined = "VND"
+  currency: string | null | undefined = defaultCurrency
 ): string {
   const n = Number(amount || 0);
   if (!currency || currency.toUpperCase() === "VND") {

@@ -10,6 +10,7 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage, Separator } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/common/PageHeader";
+import { BaseCurrencyCard } from "@/components/settings/BaseCurrencyCard";
 import { authService } from "@/services/authService";
 import { notificationService } from "@/services/moduleServices";
 import { getErrorMessage } from "@/lib/axios";
@@ -282,6 +283,8 @@ export default function SettingsPage() {
         </Card>
 
         <div className="space-y-6">
+          <BaseCurrencyCard />
+
           <Card>
             <CardHeader>
               <CardTitle>Giao diện</CardTitle>

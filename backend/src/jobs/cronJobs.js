@@ -8,6 +8,7 @@ import {
   AiChatSession,
   AiPendingAction,
   Budget,
+  ExchangeRate,
   JobRun,
   Debt,
   FinancialGoal,
@@ -24,6 +25,7 @@ import { logger } from "../utils/logger.js";
 import { cleanupOrphanReceipts } from "../services/fileService.js";
 import { jsonFieldEquals } from "../utils/sqlJson.js";
 import { runMonitoredJob, withJobLock } from "./jobRunner.js";
+import { backfillBaseAmounts, fetchLatestRates } from "../services/currencyService.js";
 
 export { withJobLock };
 
@@ -336,6 +338,15 @@ const aiSessionCleanupJob = async () => {
 };
 
 /**
+ * Job 9: Ty gia - 06:10 moi ngay: lay ty gia moi + quy doi bu giao dich vi ngoai te
+ */
+const fxRatesJob = async () => {
+  const { saved } = await fetchLatestRates();
+  const converted = await backfillBaseAmounts();
+  return { saved, converted };
+};
+
+/**
  * Danh sach job nen (dung chung cho node-cron va hang doi BullMQ).
  * maxAgeHours: qua lau khong co lan chay thanh cong -> coi la "im lang" (canh bao).
  */
@@ -348,6 +359,7 @@ export const JOBS = [
   { name: "budget_warning", schedule: "0 9 * * *", handler: budgetWarningJob, maxAgeHours: 26, description: "Cảnh báo ngân sách sắp hết / vượt" },
   { name: "remind_log", schedule: "0 * * * *", handler: remindLogJob, maxAgeHours: 3, description: "Nhắc nhập giao dịch theo giờ người dùng chọn" },
   { name: "ai_session_cleanup", schedule: "0 3 1 * *", handler: aiSessionCleanupJob, maxAgeHours: 24 * 32, description: "Xóa phiên chat AI cũ hơn 90 ngày" },
+  { name: "fx_rates", schedule: "10 6 * * *", handler: fxRatesJob, maxAgeHours: 50, description: "Cập nhật tỷ giá, quy đổi bù giao dịch ngoại tệ" },
 ];
 
 export const findJob = (name) => JOBS.find((job) => job.name === name);
@@ -374,6 +386,14 @@ export const initCronJobs = () => {
   logger.info(`✓ Cron jobs đã khởi tạo (${JOBS.length} jobs)`);
 };
 
+/** Khoi dong: chua co ty gia hom nay (deploy moi, instance ngu qua dem) -> lay ngay, khong chan khoi dong */
+export const ensureFreshRates = async () => {
+  const latest = await ExchangeRate.max("rateDate");
+  if (latest && latest >= formatDate(today())) return false;
+  void runMonitoredJob("fx_rates", fxRatesJob, { trigger: "startup" });
+  return true;
+};
+
 /** Dung lich (khi tat server) - job dang chay van duoc chay not */
 export const stopCronJobs = () => {
   while (scheduledTasks.length) scheduledTasks.pop().stop();
@@ -388,4 +408,5 @@ export {
   goalStatusJob,
   budgetRolloverJob,
   aiSessionCleanupJob,
+  fxRatesJob,
 };

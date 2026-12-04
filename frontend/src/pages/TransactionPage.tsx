@@ -462,7 +462,7 @@ export default function TransactionPage() {
                     </div>
                     <div className="flex items-center justify-between gap-3 sm:justify-end">
                       <span className={tx.type === "income" ? "font-semibold text-income" : "font-semibold text-expense"}>
-                        {formatCurrency(tx.amount)}
+                        {formatCurrency(tx.amount, tx.Wallet?.currency)}
                       </span>
                       <Button size="sm" variant="outline" onClick={() => restoreTransaction(tx.id)}>
                         <RotateCcw className="size-4" /> Khôi phục
@@ -566,7 +566,7 @@ export default function TransactionPage() {
                   <div className="ml-9 flex w-[calc(100%-2.25rem)] items-center justify-between gap-2 text-left sm:ml-0 sm:block sm:w-auto sm:shrink-0 sm:text-right">
                     <p className={`flex items-center gap-1 font-semibold ${tx.type === "income" ? "text-income" : "text-expense"}`}>
                       {tx.type === "income" ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
-                      {formatCurrency(tx.amount)}
+                      {formatCurrency(tx.amount, tx.Wallet?.currency)}
                     </p>
                     <div className="flex shrink-0 gap-1 sm:hidden">
                       <Button size="icon-sm" variant="ghost" onClick={() => { setEditing(tx); setFormOpen(true); }}>

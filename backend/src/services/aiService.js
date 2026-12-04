@@ -15,7 +15,7 @@ import {
 import { AppError } from "../utils/errors.js";
 import { formatDate, addDays, today, startOfMonth, endOfMonth, daysBetween } from "../utils/date.js";
 import { calculateBudgetsSummary } from "./budgetService.js";
-import { summarizeBalances } from "./walletService.js";
+import { summarizeUserBalances } from "./currencyService.js";
 import { createTransactionWithBalance } from "./transactionService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { runAgent } from "../ai/agent.js";
@@ -36,7 +36,7 @@ const summarizeByCategory = async (userId, fromDate, toDate) => {
     attributes: [
       "type",
       [col("Category.name"), "categoryName"],
-      [fn("SUM", col("Transaction.amount")), "total"],
+      [fn("SUM", col("Transaction.baseAmount")), "total"],
       [fn("COUNT", col("Transaction.id")), "count"],
     ],
     include: [{ model: Category, attributes: [] }],
@@ -60,7 +60,7 @@ const summarizeByCategory = async (userId, fromDate, toDate) => {
 
 const summarizeCashflow = async (userId, fromDate, toDate) => {
   const rows = await Transaction.findAll({
-    attributes: ["type", [fn("SUM", col("amount")), "total"], [fn("COUNT", col("id")), "count"]],
+    attributes: ["type", [fn("SUM", col("baseAmount")), "total"], [fn("COUNT", col("id")), "count"]],
     where: {
       userId,
       transactionDate: { [Op.between]: [fromDate, toDate] },
@@ -135,8 +135,8 @@ export const getFinancialContext = async (userId) => {
     balance: money(wallet.balance),
   }));
 
-  // chi cong vi dang hoat dong, khong excludeFromTotal, cung loai tien chinh
-  const { totalBalance, balancesByCurrency } = summarizeBalances(normalizedWallets);
+  // vi dang hoat dong, khong excludeFromTotal; vi ngoai te quy doi ve tien te chinh
+  const { totalBalance, balancesByCurrency, baseCurrency } = await summarizeUserBalances(userId, normalizedWallets);
   const activeWallets = normalizedWallets.filter((wallet) => wallet.isActive !== false);
   const spend30 = cashflow30.expense;
   const avgDailySpend30 = spend30 ? Math.round(spend30 / 30) : 0;
@@ -186,6 +186,7 @@ export const getFinancialContext = async (userId) => {
     generatedAt: new Date().toISOString(),
     range: { last30Days: { from: start30, to: end }, last90Days: { from: start90, to: end } },
     totals: {
+      baseCurrency,
       totalBalance,
       balancesByCurrency,
       cashflow30,
@@ -585,7 +586,7 @@ export const getSpendingTotal = async (userId, { fromDate, toDate } = {}) => {
   const to = toDate || formatDate(endOfMonth());
   const rows = await Transaction.findAll({
     attributes: [
-      [fn("SUM", col("amount")), "total"],
+      [fn("SUM", col("baseAmount")), "total"],
       [fn("COUNT", col("id")), "count"],
     ],
     where: {

@@ -34,6 +34,8 @@ export const walletService = {
         totalBalance: number;
         baseCurrency?: string;
         balancesByCurrency?: Record<string, number>;
+        unconverted?: string[];
+        ratesAsOf?: string | null;
       }),
 
   get: (id: number) =>
@@ -64,6 +66,7 @@ export const walletService = {
     toWalletId: number;
     amount: number;
     fee?: number;
+    toAmount?: number;
     transferDate: string;
     note?: string;
   }) => api.post("/wallets/transfer", data).then((r) => {

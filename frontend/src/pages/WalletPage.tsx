@@ -31,6 +31,8 @@ export default function WalletPage() {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [totalBalance, setTotalBalance] = useState(0);
   const [otherCurrencies, setOtherCurrencies] = useState<Array<[string, number]>>([]);
+  const [baseCurrency, setBaseCurrency] = useState("VND");
+  const [unconverted, setUnconverted] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -43,10 +45,12 @@ export default function WalletPage() {
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const { wallets, totalBalance, baseCurrency = "VND", balancesByCurrency = {} } = await walletService.list();
+      const { wallets, totalBalance, baseCurrency = "VND", balancesByCurrency = {}, unconverted = [] } = await walletService.list();
       setWallets(wallets);
       setTotalBalance(totalBalance);
-      // ngoai te hien rieng, khong cong lan vao tong VND
+      setBaseCurrency(baseCurrency);
+      setUnconverted(unconverted);
+      // ngoai te: tong da quy doi, hien them so goc de doi chieu
       setOtherCurrencies(Object.entries(balancesByCurrency).filter(([cur]) => cur !== baseCurrency));
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -85,8 +89,11 @@ export default function WalletPage() {
       <PageHeader
         title="Ví tiền"
         description={
-          `Tổng số dư: ${formatCurrency(totalBalance)}` +
-          otherCurrencies.map(([cur, amount]) => ` · ${formatCurrency(amount, cur)}`).join("")
+          `Tổng số dư: ${formatCurrency(totalBalance, baseCurrency)}` +
+          (otherCurrencies.length
+            ? ` (gồm ${otherCurrencies.map(([cur, amount]) => formatCurrency(amount, cur)).join(", ")} đã quy đổi)`
+            : "") +
+          (unconverted.length ? ` · chưa có tỷ giá: ${unconverted.join(", ")}` : "")
         }
         action={
           <Button onClick={() => { setEditing(null); setFormOpen(true); }}>

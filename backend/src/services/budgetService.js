@@ -12,7 +12,7 @@ import {
   today,
 } from "../utils/date.js";
 import { badRequest } from "../utils/errors.js";
-import { toCents, fromCents } from "../utils/money.js";
+import { toCents, fromCents, formatMoney } from "../utils/money.js";
 
 /**
  * Danh muc + toan bo danh muc con chau (an toan voi vong cha-con du lieu cu).
@@ -110,7 +110,7 @@ export const calculateBudgetSpent = async (budget) => {
 
   const result = await Transaction.findOne({
     where,
-    attributes: [[fn("SUM", col("amount")), "totalSpent"]],
+    attributes: [[fn("SUM", col("baseAmount")), "totalSpent"]],
     raw: true,
   });
   const spent = Number(result?.totalSpent || 0);
@@ -171,7 +171,7 @@ export const performBudgetRollover = async (userId = null, refDate = today()) =>
         spentWhere.categoryId = { [Op.in]: categoryScope(descendantsByUser.get(budget.userId), budget.categoryId) };
       }
 
-      const prevSpent = Number((await Transaction.sum("amount", { where: spentWhere })) || 0);
+      const prevSpent = Number((await Transaction.sum("baseAmount", { where: spentWhere })) || 0);
       const prevEffectiveLimit = Number(budget.amount) + Math.max(0, Number(budget.rolloverAmount || 0));
       const carryover = fromCents(Math.max(0, toCents(prevEffectiveLimit) - toCents(prevSpent)));
 
@@ -215,7 +215,7 @@ export const assertStrictBudgets = async (userId, data, dbTx) => {
     // Doc thuong dung snapshot chup tu dau transaction -> 2 khoan chi dong thoi cung lot qua.
     const replacements = { userId, from, to, scope: scope || [0], exclude: data.excludeTransactionId || 0 };
     const [[row]] = await Transaction.sequelize.query(
-      `SELECT COALESCE(SUM(amount), 0) AS spent FROM transactions
+      `SELECT COALESCE(SUM(baseAmount), 0) AS spent FROM transactions
        WHERE userId = :userId AND type = 'expense' AND deletedAt IS NULL
          AND transactionDate BETWEEN :from AND :to
          ${scope ? "AND categoryId IN (:scope)" : ""}
@@ -225,10 +225,12 @@ export const assertStrictBudgets = async (userId, data, dbTx) => {
     );
     const spent = Number(row?.spent || 0);
     const limit = Number(budget.amount) + (budget.rolloverEnabled ? Math.max(0, Number(budget.rolloverAmount || 0)) : 0);
-    if (toCents(spent) + toCents(data.amount) > toCents(limit)) {
+    // so sanh theo tien te chinh: khoan chi tu vi ngoai te da quy doi (baseAmount)
+    const spendCents = toCents(data.baseAmount ?? data.amount);
+    if (toCents(spent) + spendCents > toCents(limit)) {
       const remaining = fromCents(Math.max(0, toCents(limit) - toCents(spent)));
       throw badRequest(
-        `Vượt ngân sách "${budget.name}" (chế độ nghiêm ngặt): còn ${remaining}, khoản chi ${Number(data.amount)}`
+        `Vượt ngân sách "${budget.name}" (chế độ nghiêm ngặt): còn ${formatMoney(remaining)}, khoản chi ${formatMoney(fromCents(spendCents))}`
       );
     }
   }
@@ -276,7 +278,7 @@ export const calculateBudgetsSummary = async (userId) => {
         },
         attributes: [
           "categoryId",
-          [fn("SUM", col("amount")), "totalSpent"],
+          [fn("SUM", col("baseAmount")), "totalSpent"],
         ],
         group: ["categoryId"],
         raw: true,

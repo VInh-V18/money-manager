@@ -1,4 +1,5 @@
-import { Debt } from "../models/index.js";
+import { Debt, Wallet } from "../models/index.js";
+import { getUserBaseCurrency } from "./currencyService.js";
 import { badRequest, notFoundError, forbiddenError } from "../utils/errors.js";
 import { addMoney, compareMoney } from "../utils/money.js";
 import { createTransactionWithBalance } from "./transactionService.js";
@@ -25,6 +26,14 @@ export const recordDebtPayment = async (userId, debtId, { amount, walletId, payD
 
   let transaction = null;
   if (walletId) {
+    // khoan no tinh theo tien te chinh -> chi tra/thu qua vi cung loai tien (tranh tru sai don vi)
+    const [wallet, baseCurrency] = await Promise.all([
+      Wallet.findOne({ where: { id: walletId, userId }, attributes: ["currency"], transaction: dbTx }),
+      getUserBaseCurrency(userId, { transaction: dbTx }),
+    ]);
+    if (wallet && String(wallet.currency || "VND").toUpperCase() !== baseCurrency) {
+      throw badRequest(`Khoản nợ tính bằng ${baseCurrency}; hãy chọn ví ${baseCurrency} để thanh toán`);
+    }
     const txType = d.type === "owed_by_me" ? "expense" : "income";
     const desc = d.type === "owed_by_me" ? `Trả nợ ${d.personName}` : `${d.personName} trả nợ`;
     transaction = await createTransactionWithBalance(

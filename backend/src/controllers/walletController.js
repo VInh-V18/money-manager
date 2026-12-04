@@ -11,7 +11,7 @@ import {
   ExpenseTemplate,
   FinancialGoal,
 } from "../models/index.js";
-import { summarizeBalances } from "../services/walletService.js";
+import { summarizeUserBalances } from "../services/currencyService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { transferBetweenWallets } from "../services/transactionService.js";
 import { writeActivityLog } from "../services/activityLogService.js";
@@ -29,9 +29,9 @@ export const listWallets = asyncHandler(async (req, res) => {
 
   // Tong so du chi cong cac vi cung loai tien chinh (VND); vi ngoai te
   // duoc tach rieng trong balancesByCurrency thay vi cong lan vao nhau.
-  const { totalBalance, baseCurrency, balancesByCurrency } = summarizeBalances(wallets);
+  const summary = await summarizeUserBalances(req.user.id, wallets);
 
-  return ok(res, { wallets, totalBalance, baseCurrency, balancesByCurrency });
+  return ok(res, { wallets, ...summary });
 });
 
 export const getWallet = asyncHandler(async (req, res) => {

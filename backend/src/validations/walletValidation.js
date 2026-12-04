@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { money, moneyNonNegative, boolish, dateOnly } from "./common.js";
 import { MAX_AMOUNT } from "../utils/money.js";
+import { currencyCode } from "./currencyValidation.js";
 
 const walletTypeEnum = z.enum([
   "cash",
@@ -15,7 +16,7 @@ export const createWalletSchema = z.object({
   name: z.string().min(1, "Vui lòng nhập tên ví").max(100),
   type: walletTypeEnum.default("cash"),
   initialBalance: moneyNonNegative("Số dư không được âm").default(0),
-  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, "Mã tiền tệ phải gồm 3 chữ cái (VND, USD...)").default("VND"),
+  currency: currencyCode().default("VND"),
   color: z.string().max(20).default("#3B82F6"),
   icon: z.string().max(50).default("wallet"),
   note: z.string().max(500).optional().nullable(),
@@ -26,7 +27,7 @@ export const createWalletSchema = z.object({
 export const updateWalletSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   type: walletTypeEnum.optional(),
-  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, "Mã tiền tệ phải gồm 3 chữ cái (VND, USD...)").optional(),
+  currency: currencyCode().optional(),
   color: z.string().max(20).optional(),
   icon: z.string().max(50).optional(),
   note: z.string().max(500).optional().nullable(),
@@ -41,6 +42,8 @@ export const transferWalletSchema = z
     toWalletId: z.coerce.number().int().positive(),
     amount: money("Số tiền phải > 0"),
     fee: moneyNonNegative().default(0),
+    // vi dich khac loai tien: so tien nhan duoc (theo tien vi dich); bo trong -> quy doi theo ty gia
+    toAmount: money("Số tiền nhận phải > 0").optional().nullable(),
     transferDate: dateOnly("Ngày phải dạng YYYY-MM-DD"),
     note: z.string().max(500).optional().nullable(),
   })

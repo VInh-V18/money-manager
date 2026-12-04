@@ -45,9 +45,9 @@ export const suggestBudgets = asyncHandler(async (req, res) => {
       categoryId: { [Op.ne]: null },
       transactionDate: { [Op.between]: [fromDate, toDate] },
     },
-    attributes: ["categoryId", [fn("SUM", col("amount")), "spent"], [fn("COUNT", col("id")), "count"]],
+    attributes: ["categoryId", [fn("SUM", col("baseAmount")), "spent"], [fn("COUNT", col("id")), "count"]],
     group: ["categoryId"],
-    order: [[fn("SUM", col("amount")), "DESC"]],
+    order: [[fn("SUM", col("baseAmount")), "DESC"]],
     limit: 8,
     raw: true,
   });

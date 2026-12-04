@@ -225,7 +225,7 @@ export const exportTransactionsToExcel = async (userId, fromDate, toDate) => {
       transactionDate: { [Op.between]: [fromDate, toDate] },
     },
     include: [
-      { model: Wallet, attributes: ["id", "name"] },
+      { model: Wallet, attributes: ["id", "name", "currency"] },
       { model: Category, attributes: ["id", "name", "type"] },
     ],
     order: [["transactionDate", "DESC"]],
@@ -244,6 +244,8 @@ export const exportTransactionsToExcel = async (userId, fromDate, toDate) => {
     { header: "Danh mục", key: "category", width: 20 },
     { header: "Ví", key: "wallet", width: 20 },
     { header: "Số tiền", key: "amount", width: 18 },
+    { header: "Tiền tệ", key: "currency", width: 8 },
+    { header: "Quy đổi", key: "baseAmount", width: 18 },
     { header: "Ghi chú", key: "note", width: 30 },
   ];
   ws.getRow(1).font = { bold: true };
@@ -262,11 +264,14 @@ export const exportTransactionsToExcel = async (userId, fromDate, toDate) => {
       category: tx.Category?.name || "",
       wallet: tx.Wallet?.name || "",
       amount: Number(tx.amount),
+      currency: tx.Wallet?.currency || "VND",
+      baseAmount: tx.baseAmount === null ? null : Number(tx.baseAmount),
       note: tx.note || "",
     });
   });
 
-  ws.getColumn("amount").numFmt = '#,##0" d"';
+  ws.getColumn("amount").numFmt = "#,##0.##";
+  ws.getColumn("baseAmount").numFmt = "#,##0.##";
 
   // ===== Sheet 2: Tong hop =====
   const sumSheet = wb.addWorksheet("Tổng hợp");
@@ -296,7 +301,7 @@ export const exportTransactionsToCsv = async (userId, fromDate, toDate) => {
       transactionDate: { [Op.between]: [fromDate, toDate] },
     },
     include: [
-      { model: Wallet, attributes: ["id", "name"] },
+      { model: Wallet, attributes: ["id", "name", "currency"] },
       { model: Category, attributes: ["id", "name", "type"] },
     ],
     order: [
@@ -310,6 +315,7 @@ export const exportTransactionsToCsv = async (userId, fromDate, toDate) => {
     "transactionTime",
     "type",
     "amount",
+    "currency",
     "wallet",
     "category",
     "description",
@@ -321,6 +327,7 @@ export const exportTransactionsToCsv = async (userId, fromDate, toDate) => {
     tx.transactionTime || "",
     tx.type,
     Number(tx.amount),
+    tx.Wallet?.currency || "VND",
     tx.Wallet?.name || "",
     tx.Category?.name || "",
     tx.description || "",

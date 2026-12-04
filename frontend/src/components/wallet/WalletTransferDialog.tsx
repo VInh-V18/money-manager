@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,8 +11,9 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getErrorMessage } from "@/lib/axios";
-import { formatCurrency, toISODate } from "@/lib/utils";
+import { currencyDecimals, formatCurrency, toISODate } from "@/lib/utils";
 import { walletService } from "@/services/walletService";
+import { currencyService, type CurrencyList } from "@/services/currencyService";
 import type { Wallet } from "@/types";
 
 const schema = z
@@ -21,6 +22,7 @@ const schema = z
     toWalletId: z.number().int().positive("Chọn ví nhận"),
     amount: z.number().positive("Số tiền phải lớn hơn 0"),
     fee: z.number().min(0, "Phí không được âm"),
+    toAmount: z.number().min(0).nullable().optional(),
     transferDate: z.string().min(1, "Chọn ngày chuyển"),
     note: z.string().max(500).optional(),
   })
@@ -49,6 +51,7 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
     register,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -57,13 +60,41 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
       toWalletId: 0,
       amount: 0,
       fee: 0,
+      toAmount: null,
       transferDate: toISODate(new Date()),
       note: "",
     },
   });
 
   const fromWalletId = watch("fromWalletId");
+  const toWalletId = watch("toWalletId");
+  const amount = watch("amount");
   const fromWallet = activeWallets.find((wallet) => wallet.id === fromWalletId);
+  const toWallet = activeWallets.find((wallet) => wallet.id === toWalletId);
+  const fromCurrency = fromWallet?.currency || "VND";
+  const toCurrency = toWallet?.currency || "VND";
+  const crossCurrency = Boolean(fromWallet && toWallet && fromCurrency !== toCurrency);
+  const [currencies, setCurrencies] = useState<CurrencyList | null>(null);
+  const [toAmountTouched, setToAmountTouched] = useState(false);
+  const rate = crossCurrency && currencies ? currencyService.rate(currencies, fromCurrency, toCurrency) : null;
+
+  useEffect(() => {
+    if (!open || !crossCurrency || currencies) return;
+    currencyService.list().then(setCurrencies).catch(() => setCurrencies(null));
+  }, [open, crossCurrency, currencies]);
+
+  // goi y so tien nhan theo ty gia cho toi khi nguoi dung tu sua
+  useEffect(() => {
+    if (!crossCurrency) {
+      setValue("toAmount", null);
+      setToAmountTouched(false);
+      return;
+    }
+    if (!toAmountTouched && rate && amount > 0) {
+      const factor = 10 ** currencyDecimals(toCurrency);
+      setValue("toAmount", Math.round(amount * rate * factor) / factor);
+    }
+  }, [crossCurrency, rate, amount, toCurrency, toAmountTouched, setValue]);
 
   useEffect(() => {
     if (!open) return;
@@ -72,14 +103,16 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
       toWalletId: activeWallets.find((wallet) => wallet.id !== activeWallets[0]?.id)?.id || 0,
       amount: 0,
       fee: 0,
+      toAmount: null,
       transferDate: toISODate(new Date()),
       note: "",
     });
+    setToAmountTouched(false);
   }, [activeWallets, open, reset]);
 
   const onSubmit = async (data: FormData) => {
     try {
-      await walletService.transfer(data);
+      await walletService.transfer({ ...data, toAmount: crossCurrency && data.toAmount ? data.toAmount : undefined });
       toast.success("Đã chuyển tiền giữa ví");
       onSaved();
       onClose();
@@ -145,7 +178,7 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
 
           {fromWallet && (
             <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-              Số dư ví nguồn: <span className="font-medium text-foreground">{formatCurrency(fromWallet.balance)}</span>
+              Số dư ví nguồn: <span className="font-medium text-foreground">{formatCurrency(fromWallet.balance, fromWallet.currency)}</span>
             </p>
           )}
 
@@ -155,7 +188,9 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
               <Controller
                 control={control}
                 name="amount"
-                render={({ field }) => <CurrencyInput value={field.value} onChange={field.onChange} placeholder="0" />}
+                render={({ field }) => (
+                  <CurrencyInput value={field.value} onChange={field.onChange} decimals={currencyDecimals(fromCurrency)} placeholder="0" />
+                )}
               />
               {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
             </div>
@@ -165,11 +200,41 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
               <Controller
                 control={control}
                 name="fee"
-                render={({ field }) => <CurrencyInput value={field.value} onChange={field.onChange} placeholder="0" />}
+                render={({ field }) => (
+                  <CurrencyInput value={field.value} onChange={field.onChange} decimals={currencyDecimals(fromCurrency)} placeholder="0" />
+                )}
               />
               {errors.fee && <p className="text-xs text-destructive">{errors.fee.message}</p>}
             </div>
           </div>
+
+          {crossCurrency && (
+            <div className="space-y-2 rounded-md border border-dashed p-3">
+              <Label>
+                Số tiền ví nhận được ({toCurrency})
+              </Label>
+              <Controller
+                control={control}
+                name="toAmount"
+                render={({ field }) => (
+                  <CurrencyInput
+                    value={field.value ?? ""}
+                    onChange={(value) => {
+                      setToAmountTouched(true);
+                      field.onChange(value);
+                    }}
+                    decimals={currencyDecimals(toCurrency)}
+                    placeholder="0"
+                  />
+                )}
+              />
+              <p className="text-xs text-muted-foreground">
+                {rate
+                  ? `Tỷ giá tham khảo: 1 ${fromCurrency} ≈ ${rate.toLocaleString("vi-VN", { maximumFractionDigits: 4 })} ${toCurrency}${currencies?.ratesAsOf ? ` (ngày ${currencies.ratesAsOf})` : ""}. Sửa theo số tiền thực nhận nếu khác.`
+                  : `Chưa có tỷ giá ${fromCurrency}→${toCurrency}: hãy nhập số tiền thực nhận.`}
+              </p>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label>Ngày chuyển</Label>

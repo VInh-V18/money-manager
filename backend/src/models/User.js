@@ -9,6 +9,8 @@ export default (sequelize) => {
       email: { type: DataTypes.STRING(255), allowNull: false, unique: "uniq_users_email" },
       hashedPassword: { type: DataTypes.STRING(255), allowNull: false },
       displayName: { type: DataTypes.STRING(255), allowNull: false },
+      // tien te quy doi cho tong so du / bao cao / ngan sach (vi ngoai te duoc quy doi ve day)
+      baseCurrency: { type: DataTypes.STRING(3), allowNull: false, defaultValue: "VND" },
       avatarUrl: { type: DataTypes.TEXT, allowNull: true },
       avatarId: { type: DataTypes.STRING(255), allowNull: true },
       bio: { type: DataTypes.STRING(500), allowNull: true },

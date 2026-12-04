@@ -145,7 +145,7 @@ export default function DashboardPage() {
         <StatCard
           icon={<Wallet className="size-5" />}
           label="Tổng số dư"
-          value={formatCurrency(overview.totalBalance)}
+          value={formatCurrency(overview.totalBalance, overview.baseCurrency)}
           color="primary"
         />
         <StatCard
@@ -314,7 +314,7 @@ export default function DashboardPage() {
                       ) : (
                         <ArrowDownRight className="size-4" />
                       )}
-                      {formatCurrency(tx.amount)}
+                      {formatCurrency(tx.amount, tx.Wallet?.currency)}
                     </span>
                   </div>
                 </li>

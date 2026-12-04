@@ -13,6 +13,7 @@ import {
   FixedExpense,
 } from "../../models/index.js";
 import { calculateBudgetsSummary } from "../../services/budgetService.js";
+import { summarizeUserBalances } from "../../services/currencyService.js";
 import { computeNextDueDate, formatDate } from "../../utils/date.js";
 import {
   dateArg,
@@ -31,7 +32,7 @@ const txTypeArg = z.enum(["income", "expense"]);
 // ---------------------------------------------------------------- overview
 const cashflow = async (userId, from, to) => {
   const rows = await Transaction.findAll({
-    attributes: ["type", [fn("SUM", col("amount")), "total"], [fn("COUNT", col("id")), "count"]],
+    attributes: ["type", [fn("SUM", col("baseAmount")), "total"], [fn("COUNT", col("id")), "count"]],
     where: { userId, transactionDate: { [Op.between]: [from, to] } },
     group: ["type"],
     raw: true,
@@ -165,7 +166,7 @@ const searchTransactions = {
         limit: a.limit,
       }),
       Transaction.findAll({
-        attributes: ["type", [fn("SUM", col("amount")), "total"], [fn("COUNT", col("id")), "count"]],
+        attributes: ["type", [fn("SUM", col("baseAmount")), "total"], [fn("COUNT", col("id")), "count"]],
         where,
         group: ["type"],
         raw: true,
@@ -216,7 +217,7 @@ export const groupTotals = async (userId, { from, to, type, groupBy }) => {
     attributes: [
       [g.key, "groupKey"],
       [g.expr, "label"],
-      [fn("SUM", col("Transaction.amount")), "total"],
+      [fn("SUM", col("Transaction.baseAmount")), "total"],
       [fn("COUNT", col("Transaction.id")), "count"],
     ],
     include: g.include ? [{ model: g.include, attributes: [] }] : [],
@@ -466,7 +467,7 @@ const forecastCashflow = {
     const [wallets, hist, fixed, debts, firstTx] = await Promise.all([
       Wallet.findAll({ where: { userId, isActive: true, excludeFromTotal: false }, raw: true }),
       Transaction.findAll({
-        attributes: ["type", [fn("SUM", col("amount")), "total"]],
+        attributes: ["type", [fn("SUM", col("baseAmount")), "total"]],
         where: { userId, transactionDate: { [Op.between]: [histFrom, today] }, fixedExpenseId: null },
         group: ["type"],
         raw: true,
@@ -490,7 +491,8 @@ const forecastCashflow = {
       ...expandFixedExpenses(fixed, shiftDate(today, 1), horizonTo).map((b) => ({ date: b.date, amount: b.amount, label: b.name })),
       ...debts.map((d) => ({ date: d.dueDate, amount: n(d.amount - d.paidAmount), label: `Trả nợ ${d.personName}` })),
     ];
-    const startBalance = n(wallets.reduce((s, w) => s + Number(w.balance), 0));
+    // so du dau ky quy doi ve tien te chinh (vi ngoai te)
+    const startBalance = n((await summarizeUserBalances(userId, wallets)).totalBalance);
 
     let balance = startBalance;
     let lowest = { date: today, balance };
@@ -553,8 +555,8 @@ const detectAnomalies = {
         order: [["transactionDate", "ASC"]],
       }),
       Transaction.findAll({
-        attributes: ["categoryId", "amount"],
-        where: { userId, type: "expense", transactionDate: { [Op.between]: [baseFrom, baseTo] } },
+        attributes: ["categoryId", "baseAmount"],
+        where: { userId, type: "expense", transactionDate: { [Op.between]: [baseFrom, baseTo] }, baseAmount: { [Op.ne]: null } },
         raw: true,
       }),
     ]);
@@ -564,7 +566,7 @@ const detectAnomalies = {
     for (const t of baseline) {
       const k = t.categoryId ?? 0;
       const s = stats.get(k) || { sum: 0, sq: 0, count: 0 };
-      const a = Number(t.amount);
+      const a = Number(t.baseAmount);
       s.sum += a;
       s.sq += a * a;
       s.count += 1;
@@ -577,7 +579,9 @@ const detectAnomalies = {
       const mean = s.sum / s.count;
       const std = Math.sqrt(Math.max(0, s.sq / s.count - mean * mean));
       const threshold = Math.max(mean + 2.5 * std, mean * 2.5);
-      if (Number(t.amount) > threshold) {
+      // so sanh theo tien te chinh (vi ngoai te da quy doi)
+      const value = t.baseAmount === null ? null : Number(t.baseAmount);
+      if (value !== null && value > threshold) {
         unusual.push({
           id: t.id,
           date: t.transactionDate,
@@ -585,7 +589,7 @@ const detectAnomalies = {
           description: t.description,
           category: t.Category?.name || "Chưa phân loại",
           categoryAverage: n(mean),
-          timesAverage: Math.round((Number(t.amount) / mean) * 10) / 10,
+          timesAverage: Math.round((value / mean) * 10) / 10,
         });
       }
     }
@@ -607,7 +611,7 @@ const detectAnomalies = {
     const duplicates = [];
     const seen = new Map();
     for (const t of recent) {
-      const key = `${n(t.amount)}|${normalizeDesc(t.description)}`;
+      const key = `${t.walletId}|${n(t.amount)}|${normalizeDesc(t.description)}`;
       const prevTx = seen.get(key);
       if (prevTx && daysBetween(prevTx.transactionDate, t.transactionDate) <= 2) {
         duplicates.push({
