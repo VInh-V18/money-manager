@@ -14,6 +14,7 @@ import {
 } from "../../models/index.js";
 import { calculateBudgetsSummary } from "../../services/budgetService.js";
 import { summarizeUserBalances } from "../../services/currencyService.js";
+import { detectRecurring } from "../../services/recurringService.js";
 import { computeNextDueDate, formatDate } from "../../utils/date.js";
 import {
   dateArg,
@@ -634,6 +635,40 @@ const detectAnomalies = {
   },
 };
 
+// ------------------------------------------------------- khoan lap lai
+const findRecurring = {
+  name: "find_recurring_payments",
+  label: "Tìm khoản lặp lại",
+  description:
+    "Phát hiện các khoản chi (hoặc thu) lặp lại đều đặn trong lịch sử (vd Netflix, tiền nhà, lương) mà CHƯA được thiết lập thành khoản chi cố định. Trả về tên, số tiền thường gặp, chu kỳ, lần kế tiếp dự kiến, độ tin cậy và 'key' để đề xuất tạo khoản chi cố định.",
+  parameters: { type: "object", properties: { type: { type: "string", enum: ["expense", "income"] } } },
+  schema: z.object({ type: z.enum(["expense", "income"]).default("expense") }),
+  handler: async ({ userId }, { type }) => {
+    const items = await detectRecurring(userId, { type });
+    return {
+      count: items.length,
+      ...capList(
+        items.map((s) => ({
+          key: s.key,
+          name: s.name,
+          amount: s.amount,
+          currency: s.currency,
+          frequency: s.frequencyLabel,
+          occurrences: s.occurrences,
+          lastDate: s.lastDate,
+          nextExpectedDate: s.nextExpectedDate,
+          monthlyEstimate: s.monthlyEstimate,
+          walletId: s.walletId,
+          walletName: s.walletName,
+          categoryName: s.categoryName,
+          confidence: s.confidence,
+        })),
+        15
+      ),
+    };
+  },
+};
+
 export const readTools = [
   getFinancialOverview,
   searchTransactions,
@@ -644,4 +679,5 @@ export const readTools = [
   getUpcomingBills,
   forecastCashflow,
   detectAnomalies,
+  findRecurring,
 ];

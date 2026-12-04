@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
+import { RecurringSuggestions } from "@/components/fixed/RecurringSuggestions";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { fixedExpenseService } from "@/services/moduleServices";
@@ -188,6 +189,8 @@ export default function FixedExpensePage() {
           </div>
         }
       />
+
+      <RecurringSuggestions onCreated={load} />
 
       {loading ? (
         <Card><CardContent className="p-8">Đang tải...</CardContent></Card>

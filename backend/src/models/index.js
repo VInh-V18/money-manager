@@ -28,6 +28,7 @@ import StoredFileModel from "./StoredFile.js";
 import JobRunModel from "./JobRun.js";
 import WalletReconciliationModel from "./WalletReconciliation.js";
 import ExchangeRateModel from "./ExchangeRate.js";
+import RecurringDismissalModel from "./RecurringDismissal.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -56,6 +57,7 @@ const StoredFile = StoredFileModel(sequelize);
 const JobRun = JobRunModel(sequelize);
 const WalletReconciliation = WalletReconciliationModel(sequelize);
 const ExchangeRate = ExchangeRateModel(sequelize);
+const RecurringDismissal = RecurringDismissalModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -130,6 +132,9 @@ Wallet.hasMany(WalletReconciliation, { foreignKey: "walletId", onDelete: "CASCAD
 WalletReconciliation.belongsTo(Wallet, { foreignKey: "walletId" });
 User.hasMany(WalletReconciliation, { foreignKey: "userId", onDelete: "CASCADE" });
 WalletReconciliation.belongsTo(User, { foreignKey: "userId" });
+
+User.hasMany(RecurringDismissal, { foreignKey: "userId", onDelete: "CASCADE" });
+RecurringDismissal.belongsTo(User, { foreignKey: "userId" });
 
 // Category - cay cha con (self reference)
 Category.hasMany(Category, { foreignKey: "parentId", as: "children" });
@@ -228,6 +233,7 @@ export {
   JobRun,
   WalletReconciliation,
   ExchangeRate,
+  RecurringDismissal,
 };
 
 export default {
@@ -258,4 +264,5 @@ export default {
   JobRun,
   WalletReconciliation,
   ExchangeRate,
+  RecurringDismissal,
 };

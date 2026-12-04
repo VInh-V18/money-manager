@@ -1,20 +1,6 @@
 import { memo, useCallback, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import {
-  AlertTriangle,
-  ArrowRightLeft,
-  Check,
-  CheckCircle2,
-  CircleSlash,
-  Clock,
-  Copy,
-  HandCoins,
-  Loader2,
-  Receipt,
-  Search,
-  Target,
-  XCircle,
-} from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Check, CheckCircle2, CircleSlash, Clock, Copy, HandCoins, Loader2, Receipt, Search, Target, XCircle, Repeat } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -35,6 +21,8 @@ const TOOL_LABELS: Record<string, string> = {
   propose_transfer: "Soạn lệnh chuyển ví",
   propose_goal_contribution: "Soạn khoản nạp mục tiêu",
   propose_debt_payment: "Soạn khoản trả nợ",
+  find_recurring_payments: "Tìm khoản lặp lại",
+  propose_fixed_expense: "Soạn khoản chi cố định",
 };
 
 export const MarkdownContent = memo(function MarkdownContent({
@@ -130,6 +118,7 @@ const KIND_ICON = {
   transfer: ArrowRightLeft,
   goal_contribution: Target,
   debt_payment: HandCoins,
+  create_fixed_expense: Repeat,
 } as const;
 
 export function ActionCard({

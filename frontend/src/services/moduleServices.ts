@@ -42,7 +42,33 @@ export const budgetService = {
 };
 
 // ===== FixedExpense =====
+export interface RecurringSuggestion {
+  key: string;
+  type: "expense" | "income";
+  name: string;
+  amount: number;
+  currency?: string;
+  frequency: string;
+  frequencyLabel: string;
+  occurrences: number;
+  lastDate: string;
+  nextExpectedDate: string;
+  monthlyEstimate: number;
+  walletId: number | null;
+  walletName?: string | null;
+  categoryId: number | null;
+  categoryName: string | null;
+  confidence: number;
+}
+
 export const fixedExpenseService = {
+  suggestions: (type: "expense" | "income" = "expense") =>
+    api
+      .get("/fixed-expenses/suggestions", { params: { type } })
+      .then((r) => asArray<RecurringSuggestion>(r.data?.data?.items)),
+  acceptSuggestion: (key: string, overrides: { walletId?: number; categoryId?: number | null; autoDeduct?: boolean } = {}) =>
+    api.post("/fixed-expenses/suggestions/accept", { key, ...overrides }).then((r) => r.data.data.fixedExpense as FixedExpense),
+  dismissSuggestion: (key: string) => api.post("/fixed-expenses/suggestions/dismiss", { key }).then((r) => r.data),
   list: () =>
     api.get("/fixed-expenses").then((r) => asArray<FixedExpense>(r.data?.data?.items)),
   get: (id: number) =>

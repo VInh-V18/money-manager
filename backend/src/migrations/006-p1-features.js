@@ -18,6 +18,14 @@ const ensureColumn = async (qi, table, column, spec) => {
 };
 
 export const up = async ({ context: qi }) => {
+  // AI co them loai de xuat "tao khoan chi co dinh"
+  const actions = await qi.describeTable("ai_pending_actions").catch(() => null);
+  if (actions?.kind && !String(actions.kind.type).includes("create_fixed_expense")) {
+    await qi.changeColumn("ai_pending_actions", "kind", {
+      type: DataTypes.ENUM("create_transaction", "transfer", "goal_contribution", "debt_payment", "create_fixed_expense"),
+      allowNull: false,
+    });
+  }
   await ensureColumn(qi, "wallets", "lastReconciledAt", { type: DataTypes.DATEONLY, allowNull: true });
   await ensureColumn(qi, "users", "baseCurrency", { type: DataTypes.STRING(3), allowNull: false, defaultValue: "VND" });
   await ensureColumn(qi, "wallet_transfers", "toAmount", { type: DataTypes.DECIMAL(18, 2), allowNull: true });

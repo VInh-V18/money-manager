@@ -16,6 +16,8 @@ import {
 } from "../validations/budgetValidation.js";
 import {
   createFixedExpenseSchema,
+  dismissSuggestionSchema,
+  acceptSuggestionSchema,
   updateFixedExpenseSchema,
 } from "../validations/fixedExpenseValidation.js";
 import {
@@ -48,6 +50,9 @@ export const fixedRouter = express.Router();
 fixedRouter.use(protectedRoute);
 fixedRouter.get("/", fixed.listFixedExpenses);
 fixedRouter.post("/generate-due", fixed.generateDue); // chay tay
+fixedRouter.get("/suggestions", fixed.listSuggestions);
+fixedRouter.post("/suggestions/dismiss", validate(dismissSuggestionSchema), fixed.dismissRecurringSuggestion);
+fixedRouter.post("/suggestions/accept", validate(acceptSuggestionSchema), fixed.acceptSuggestion);
 fixedRouter.post("/", validate(createFixedExpenseSchema), fixed.createFixedExpense);
 fixedRouter.get("/:id", fixed.getFixedExpense);
 fixedRouter.put("/:id", validate(updateFixedExpenseSchema), fixed.updateFixedExpense);

@@ -6,7 +6,7 @@ import { useAuthStore } from "@/stores/useAuthStore";
 export type AiMode = "advisor" | "forecast" | "risk" | "budget" | "transaction_parser";
 export type AiChatRole = "user" | "assistant";
 
-export type AiActionKind = "create_transaction" | "transfer" | "goal_contribution" | "debt_payment";
+export type AiActionKind = "create_transaction" | "transfer" | "goal_contribution" | "debt_payment" | "create_fixed_expense";
 export type AiActionStatus = "pending" | "executed" | "cancelled" | "failed" | "expired";
 
 export interface AiAction {
