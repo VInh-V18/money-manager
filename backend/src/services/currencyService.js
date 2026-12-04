@@ -1,4 +1,5 @@
 import { Op } from "sequelize";
+import { invalidateAllReports, invalidateUserReports } from "./reportCache.js";
 import env from "../config/env.js";
 import { ExchangeRate, Transaction, User, Wallet, sequelize } from "../models/index.js";
 import { formatDate, today } from "../utils/date.js";
@@ -213,7 +214,11 @@ export const backfillBaseAmounts = async ({ userId = null, batchSize = 500 } = {
       updated += 1;
     }
   }
-  if (updated) logger.info(`[FX] Đã quy đổi bù ${updated} giao dịch`);
+  if (updated) {
+    logger.info(`[FX] Đã quy đổi bù ${updated} giao dịch`);
+    // cap nhat khong qua hook -> bo cache bao cao (cua 1 nguoi hoac toan bo)
+    await (userId ? invalidateUserReports([userId]) : invalidateAllReports());
+  }
   return updated;
 };
 
@@ -223,6 +228,7 @@ export const changeBaseCurrency = async (userId, newBase) => {
   if (!SUPPORTED_CODES.has(base)) throw new Error(`Không hỗ trợ tiền tệ ${base}`);
   await User.update({ baseCurrency: base }, { where: { id: userId } });
   await Transaction.update({ baseAmount: null, fxRate: null }, { where: { userId }, paranoid: false, hooks: false });
+  await invalidateUserReports([userId]);
   // cung tien te -> khong can ty gia
   await sequelize.query(
     `UPDATE transactions t JOIN wallets w ON w.id = t.walletId

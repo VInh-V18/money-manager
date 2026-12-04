@@ -9,6 +9,7 @@ import {
   defaultTypePreferences,
 } from "../models/NotificationPreference.js";
 import { sendNotificationEmail } from "./mailService.js";
+import { sendPushToUser } from "./pushService.js";
 import { emitToUser } from "../utils/socket.js";
 import { runAfterCommit } from "../utils/dbTransaction.js";
 
@@ -26,6 +27,7 @@ export const normalizeNotificationPreferences = (value = {}) => {
       typeof value.inAppEnabled === "boolean" ? value.inAppEnabled : true,
     emailEnabled:
       typeof value.emailEnabled === "boolean" ? value.emailEnabled : false,
+    pushEnabled: typeof value.pushEnabled === "boolean" ? value.pushEnabled : true,
     remindLogEnabled:
       typeof value.remindLogEnabled === "boolean" ? value.remindLogEnabled : true,
     remindLogTime:
@@ -48,6 +50,7 @@ export const getOrCreateNotificationPreference = async (userId) => {
   const needsUpdate =
     preference.inAppEnabled !== normalized.inAppEnabled ||
     preference.emailEnabled !== normalized.emailEnabled ||
+    preference.pushEnabled !== normalized.pushEnabled ||
     preference.remindLogEnabled !== normalized.remindLogEnabled ||
     preference.remindLogTime !== normalized.remindLogTime ||
     preference.reportEmailFrequency !== normalized.reportEmailFrequency ||
@@ -109,6 +112,15 @@ export const createNotification = async (
       createdAt: notification.createdAt,
     };
     runAfterCommit(dbTx, () => emitToUser(userId, "notification:new", payload));
+  }
+
+  if (preference.pushEnabled !== false) {
+    // thong bao day toi dien thoai / trinh duyet (khong chan request neu loi)
+    runAfterCommit(dbTx, () =>
+      sendPushToUser(userId, { title, body: message, tag: type, url: "/notifications", severity }).catch((err) =>
+        console.warn("Không gửi được thông báo đẩy:", err.message)
+      )
+    );
   }
 
   if (shouldSendEmail) {

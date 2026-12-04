@@ -99,6 +99,12 @@ const env = {
   WEBAUTHN_RP_ID: t("WEBAUTHN_RP_ID"),
   WEBAUTHN_RP_NAME: t("WEBAUTHN_RP_NAME") || "Money Manager",
   WEBAUTHN_ORIGINS: t("WEBAUTHN_ORIGINS"),
+  /** Web Push (PWA): tao bang `npx web-push generate-vapid-keys` */
+  VAPID_PUBLIC_KEY: t("VAPID_PUBLIC_KEY"),
+  VAPID_PRIVATE_KEY: t("VAPID_PRIVATE_KEY"),
+  VAPID_SUBJECT: t("VAPID_SUBJECT") || "mailto:admin@money-manager.local",
+  /** FCM (app Android/iOS): JSON service account Firebase (noi dung, base64 hoac duong dan file) */
+  FCM_SERVICE_ACCOUNT: t("FCM_SERVICE_ACCOUNT"),
   /** /api/docs (Swagger UI) + /api/docs/openapi.json: mac dinh bat ngoai production */
   API_DOCS: t("API_DOCS") ? t("API_DOCS") === "true" : (process.env.NODE_ENV || "development") !== "production",
   APP_VERSION: t("APP_VERSION") || t("RENDER_GIT_COMMIT").slice(0, 12) || "dev",

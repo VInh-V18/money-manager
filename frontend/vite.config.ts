@@ -14,6 +14,8 @@ export default defineConfig({
       injectRegister: "auto",
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        // xu ly thong bao day (push / notificationclick)
+        importScripts: ["push-sw.js"],
         runtimeCaching: [
           {
             // Chi cache GET: mat mang van xem duoc du lieu gan nhat (vi, danh muc, giao dich).
@@ -44,6 +46,11 @@ export default defineConfig({
         orientation: "portrait-primary",
         lang: "vi",
         categories: ["finance", "productivity"],
+        // nhan giu icon app da cai (Android / Windows): vao thang man nhap
+        shortcuts: [
+          { name: "Thêm giao dịch", short_name: "Thêm", url: "/transactions?new=1", icons: [{ src: "/app-icon.svg", sizes: "any" }] },
+          { name: "Ghi nhanh bằng giọng nói", short_name: "Nói để ghi", url: "/?quickAdd=voice", icons: [{ src: "/app-icon.svg", sizes: "any" }] },
+        ],
         icons: [
           {
             src: "/app-icon.svg",

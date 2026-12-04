@@ -40,6 +40,11 @@ services:
       #                      email thông báo tự gửi lại khi SMTP lỗi; không có -> node-cron)
       # JOB_QUEUE          = auto | cron
       #
+      # --- Thông báo đẩy (tuỳ chọn) ---
+      # VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT   (Web Push cho trình duyệt, PWA)
+      # FCM_SERVICE_ACCOUNT = <JSON service account Firebase>   (app Android)
+      # CLIENT_URLS nên có thêm https://localhost nếu dùng app Android (Capacitor)
+      #
       # --- Passkey (WebAuthn) ---
       # WEBAUTHN_RP_ID     = your-app.vercel.app   (tên miền frontend, không có https://)
       # WEBAUTHN_ORIGINS   = https://your-app.vercel.app   (mặc định = CLIENT_URLS)

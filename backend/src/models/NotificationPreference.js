@@ -29,6 +29,8 @@ export default (sequelize) => {
       id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
       userId: { type: DataTypes.INTEGER, allowNull: false, unique: true },
       inAppEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
+      // thong bao day toi trinh duyet / app dien thoai da dang ky
+      pushEnabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       emailEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
       remindLogEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
       remindLogTime: { type: DataTypes.STRING(5), allowNull: false, defaultValue: "20:00" },

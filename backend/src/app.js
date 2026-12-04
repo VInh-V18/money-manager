@@ -25,7 +25,10 @@ import feedbackRoute from "./routes/feedbackRoute.js";
 import adminRoute from "./routes/adminRoute.js";
 import currencyRoute from "./routes/currencyRoute.js";
 import importRoute from "./routes/importRoute.js";
+import pushRoute from "./routes/pushRoute.js";
 import { buildOpenApiDocument } from "./docs/openapiGenerator.js";
+import * as models from "./models/index.js";
+import { registerReportCacheHooks } from "./services/reportCache.js";
 import { mountSwaggerUi } from "./docs/swaggerUi.js";
 import {
   budgetRouter,
@@ -55,6 +58,9 @@ const writeLimiter = rateLimit({
   skip: (req) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS",
 });
 
+// cache bao cao tu bo khi du lieu doi (hook model) - dang ky 1 lan khi nap app
+registerReportCacheHooks(models);
+
 /** [duong dan sau /api, router, tag tai lieu] - dung chung cho mount va sinh OpenAPI */
 export const API_ROUTES = [
   ["/auth", authRoute, "Auth"],
@@ -74,6 +80,7 @@ export const API_ROUTES = [
   ["/admin", adminRoute, "Admin"],
   ["/currencies", currencyRoute, "Currencies"],
   ["/imports", importRoute, "Imports"],
+  ["/push", pushRoute, "Push"],
   ["/health", healthRoute, "System"],
 ];
 

@@ -136,6 +136,11 @@ export const ROUTE_SUMMARIES = {
   "GET /reports/export/backup-json": "Sao lưu toàn bộ dữ liệu (JSON)",
   "POST /reports/import/backup-json": "Khôi phục từ bản sao lưu JSON",
   "POST /reports/import/transactions-csv": "Nhập giao dịch từ CSV",
+  // Push
+  "GET /push/config": "Khoá VAPID công khai + push nào đã bật trên máy chủ",
+  "POST /push/subscriptions": "Đăng ký thiết bị nhận thông báo đẩy (Web Push / FCM)",
+  "DELETE /push/subscriptions": "Huỷ đăng ký thông báo đẩy của thiết bị",
+  "POST /push/test": "Gửi thông báo đẩy thử tới mọi thiết bị của tôi",
   // Imports, currencies, files, feedback
   "POST /imports/statement/preview": "Đọc sao kê ngân hàng/ví điện tử, phân loại, đánh dấu trùng",
   "POST /imports/statement/commit": "Nhập các dòng sao kê đã chọn",

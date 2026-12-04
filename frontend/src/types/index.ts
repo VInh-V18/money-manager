@@ -371,6 +371,7 @@ export interface NotificationPreference {
   lastRemindLogDate: string | null;
   typePreferences: Record<NotificationType, boolean>;
   reportEmailFrequency: ReportEmailFrequency;
+  pushEnabled?: boolean;
   lastWeeklyReportAt?: string | null;
   lastMonthlyReportAt?: string | null;
   createdAt: string;

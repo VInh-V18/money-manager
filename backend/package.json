@@ -47,6 +47,7 @@
     "socket.io": "^4.8.3",
     "swagger-ui-dist": "^5.36.0",
     "umzug": "^3.8.3",
+    "web-push": "^3.6.7",
     "winston": "^3.19.0",
     "zod": "^4.6.7"
   },
@@ -59,6 +60,7 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^22.20.7",
     "@types/nodemailer": "^8.0.2",
+    "@types/web-push": "^3.6.4",
     "@vitest/coverage-v8": "^5.1.2",
     "nodemon": "^3.1.14",
     "socket.io-client": "^4.8.4",

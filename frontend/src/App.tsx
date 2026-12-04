@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { NativeBridge } from "./components/NativeBridge";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
 
@@ -39,6 +40,7 @@ function App() {
     <>
       <Toaster richColors position="top-right" />
       <BrowserRouter>
+        <NativeBridge />
         <ErrorBoundary>
           <Suspense fallback={<PageLoader />}>
             <Routes>

@@ -33,6 +33,7 @@ import WalletMemberModel from "./WalletMember.js";
 import AiMemoryModel from "./AiMemory.js";
 import PasskeyModel from "./Passkey.js";
 import PasskeyChallengeModel from "./PasskeyChallenge.js";
+import PushSubscriptionModel from "./PushSubscription.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -66,6 +67,7 @@ const WalletMember = WalletMemberModel(sequelize);
 const AiMemory = AiMemoryModel(sequelize);
 const Passkey = PasskeyModel(sequelize);
 const PasskeyChallenge = PasskeyChallengeModel(sequelize);
+const PushSubscription = PushSubscriptionModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -124,6 +126,8 @@ NotificationPreference.belongsTo(User, { foreignKey: "userId" });
 User.hasMany(TwoFactorBackupCode, { foreignKey: "userId", onDelete: "CASCADE" });
 TwoFactorBackupCode.belongsTo(User, { foreignKey: "userId" });
 User.hasMany(Passkey, { foreignKey: "userId", onDelete: "CASCADE" });
+User.hasMany(PushSubscription, { foreignKey: "userId", onDelete: "CASCADE" });
+PushSubscription.belongsTo(User, { foreignKey: "userId" });
 Passkey.belongsTo(User, { foreignKey: "userId" });
 
 User.hasMany(AiChatSession, { foreignKey: "userId", onDelete: "CASCADE" });
@@ -193,15 +197,20 @@ WalletTransfer.belongsTo(Wallet, { foreignKey: "toWalletId", as: "toWallet" });
 FixedExpense.hasMany(Transaction, { foreignKey: "fixedExpenseId" });
 Transaction.belongsTo(FixedExpense, { foreignKey: "fixedExpenseId" });
 
+/**
+ * Tao index neu chua co. Truoc day dung "CREATE INDEX IF NOT EXISTS" - chi MariaDB hieu,
+ * MySQL 8 (Aiven, CI) bao loi cu phap va loi bi nuot -> index khong bao gio duoc tao.
+ */
 const ensureIndex = async (tableName, indexName, columns, { unique = false } = {}) => {
   try {
-    const uniqueStr = unique ? "UNIQUE " : "";
-    const colStr = columns.join(", ");
-    await sequelize.query(
-      `CREATE ${uniqueStr}INDEX IF NOT EXISTS \`${indexName}\` ON \`${tableName}\` (${colStr})`
+    const [rows] = await sequelize.query(
+      "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1",
+      { replacements: [tableName, indexName] }
     );
-  } catch {
-    // Index already exists or table not yet created — safe to ignore
+    if (rows.length) return;
+    await sequelize.query(`CREATE ${unique ? "UNIQUE " : ""}INDEX \`${indexName}\` ON \`${tableName}\` (${columns.join(", ")})`);
+  } catch (err) {
+    logger.warn(`[DB] Không tạo được index ${indexName} trên ${tableName}: ${err.message}`);
   }
 };
 
@@ -259,6 +268,7 @@ export {
   AiMemory,
   Passkey,
   PasskeyChallenge,
+  PushSubscription,
 };
 
 export default {
@@ -294,4 +304,5 @@ export default {
   AiMemory,
   Passkey,
   PasskeyChallenge,
+  PushSubscription,
 };

@@ -15,6 +15,10 @@
     "gen:api": "openapi-typescript ../docs/openapi.json -o src/types/api.gen.ts"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/push-notifications": "^7.0.7",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-avatar": "^1.1.10",
     "@radix-ui/react-dialog": "^1.1.15",
@@ -48,6 +52,7 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@eslint/js": "^9.36.0",
     "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^8.0.0",
@@ -81,6 +86,7 @@
     },
     "glob": {
       "minimatch": "^11.0.8"
-    }
+    },
+    "tar": "^8.1.2"
   }
 }

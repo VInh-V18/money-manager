@@ -14,6 +14,7 @@ import { BaseCurrencyCard } from "@/components/settings/BaseCurrencyCard";
 import { AiMemoryCard } from "@/components/settings/AiMemoryCard";
 import { ReportEmailSettings } from "@/components/settings/ReportEmailSettings";
 import { SecurityCard } from "@/components/settings/SecurityCard";
+import { PushSettings } from "@/components/settings/PushSettings";
 import { authService } from "@/services/authService";
 import { notificationService } from "@/services/moduleServices";
 import { getErrorMessage } from "@/lib/axios";
@@ -204,6 +205,7 @@ export default function SettingsPage() {
         remindLogTime: next.remindLogTime,
         typePreferences: next.typePreferences,
         reportEmailFrequency: next.reportEmailFrequency,
+        pushEnabled: next.pushEnabled,
       });
       setNotificationPrefs(saved);
       toast.success("Đã cập nhật cài đặt thông báo");
@@ -411,6 +413,12 @@ export default function SettingsPage() {
                   />
                 </div>
               </div>
+
+              <PushSettings
+                accountEnabled={notificationPrefs.pushEnabled !== false}
+                disabled={notificationSaving}
+                onAccountChange={(pushEnabled) => updateNotificationPrefs({ pushEnabled })}
+              />
 
               <ReportEmailSettings
                 value={notificationPrefs.reportEmailFrequency || "off"}

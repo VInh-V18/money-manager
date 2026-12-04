@@ -1,6 +1,6 @@
-import { useEffect, useState, useCallback } from "react";
+import { useRef, useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "react-router";
-import { Plus, Pencil, Trash2, Filter, X, Search, ListOrdered, ChevronLeft, ChevronRight, ArrowUpRight, ArrowDownRight, Bookmark, Save, RotateCcw, Receipt, FileSpreadsheet } from "lucide-react";
+import { Plus, Pencil, Trash2, Filter, X, Search, ListOrdered, ArrowUpRight, ArrowDownRight, Bookmark, Save, RotateCcw, Receipt, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import { openAsset } from "@/lib/assets";
 import { onTransactionsChanged } from "@/lib/realtime";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatementImportDialog } from "@/components/import/StatementImportDialog";
-import type { Transaction, Wallet, Category, Pagination } from "@/types";
+import type { Transaction, Wallet, Category } from "@/types";
 
 type SavedTxFilter = {
   id: string;
@@ -45,7 +45,12 @@ const writeSavedFilters = (items: SavedTxFilter[]) => {
 export default function TransactionPage() {
   const [params, setParams] = useSearchParams();
   const [items, setItems] = useState<Transaction[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 20, total: 0, totalPages: 0 });
+  // phan trang keyset: tai them khi cuon, tong chi lay o trang dau
+  const [total, setTotal] = useState(0);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const itemsCountRef = useRef(0);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,16 +81,52 @@ export default function TransactionPage() {
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const data = await transactionService.list(filter);
+      const { page: _page, ...query } = filter;
+      // tai lai ngam (du lieu doi tu thiet bi khac): giu so dong dang hien, toi da 100
+      const limit = silent ? Math.min(100, Math.max(query.limit || 20, itemsCountRef.current)) : query.limit || 20;
+      const data = await transactionService.listCursor({ ...query, limit });
       setItems(data.items);
-      setPagination(data.pagination);
-      setSelectedIds(new Set());
+      itemsCountRef.current = data.items.length;
+      setTotal(data.total ?? data.items.length);
+      setNextCursor(data.nextCursor);
+      setSelectedIds((prev) => (silent ? new Set([...prev].filter((id) => data.items.some((t) => t.id === id))) : new Set()));
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
       if (!silent) setLoading(false);
     }
   }, [filter]);
+
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const { page: _page, ...query } = filter;
+      const data = await transactionService.listCursor(query, nextCursor);
+      setItems((prev) => {
+        const seen = new Set(prev.map((t) => t.id));
+        const merged = [...prev, ...data.items.filter((t) => !seen.has(t.id))];
+        itemsCountRef.current = merged.length;
+        return merged;
+      });
+      setNextCursor(data.nextCursor);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [filter, nextCursor, loadingMore]);
+
+  // cuon toi cuoi danh sach -> tu tai them (nut "Tải thêm" van con cho ban phim / trinh doc man hinh)
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !nextCursor || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) void loadMore();
+    }, { rootMargin: "400px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [nextCursor, loadMore]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -249,7 +290,7 @@ export default function TransactionPage() {
     <div>
       <PageHeader
         title="Giao dịch"
-        description={`Tổng ${pagination.total} giao dịch`}
+        description={`Tổng ${total} giao dịch`}
         action={
           <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
             {selectedIds.size > 0 && (
@@ -607,30 +648,17 @@ export default function TransactionPage() {
         </Card>
       )}
 
-      {/* Pagination */}
-      {pagination.totalPages > 1 && (
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Tai them (phan trang cursor) */}
+      {items.length > 0 && (
+        <div ref={loadMoreRef} className="mt-4 flex flex-col items-center gap-2">
           <p className="text-sm text-muted-foreground">
-            Trang {pagination.page} / {pagination.totalPages}
+            Đang hiện {items.length} / {total} giao dịch
           </p>
-          <div className="grid grid-cols-2 gap-2 sm:flex">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pagination.page <= 1}
-              onClick={() => updateFilter({ page: pagination.page - 1 })}
-            >
-              <ChevronLeft className="size-4" /> Trước
+          {nextCursor && (
+            <Button variant="outline" size="sm" onClick={() => void loadMore()} loading={loadingMore}>
+              Tải thêm
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pagination.page >= pagination.totalPages}
-              onClick={() => updateFilter({ page: pagination.page + 1 })}
-            >
-              Sau <ChevronRight className="size-4" />
-            </Button>
-          </div>
+          )}
         </div>
       )}
 

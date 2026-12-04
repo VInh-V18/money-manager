@@ -79,6 +79,53 @@ const buildTransactionChecksum = (userId, data) => {
   return crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 };
 
+// ===== Phan trang keyset (cursor) =====
+const encodeCursor = (payload) => Buffer.from(JSON.stringify(payload)).toString("base64url");
+const decodeCursor = (raw) => {
+  try {
+    const c = JSON.parse(Buffer.from(String(raw), "base64url").toString("utf8"));
+    if (!c || !Number.isInteger(c.id) || c.v === undefined || c.v === null) return null;
+    return c;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Trang ke tiep sau ban ghi cuoi cua trang truoc: (cot sap xep, id) < (v, id) voi chieu giam.
+ * Khong dung OFFSET (cham dan khi cuon sau) va chi dem tong o trang dau.
+ */
+const listByCursor = async ({ where, include, sortBy, sortDir, limit, cursor }) => {
+  const dir = sortDir === "asc" ? "ASC" : "DESC";
+  const op = sortDir === "asc" ? Op.gt : Op.lt;
+  let keyset = null;
+  if (cursor) {
+    const c = decodeCursor(cursor);
+    if (!c || c.s !== sortBy || c.d !== sortDir) throw badRequest("Cursor không hợp lệ hoặc cách sắp xếp đã đổi");
+    const value = sortBy === "createdAt" ? new Date(c.v) : c.v;
+    keyset = { [Op.or]: [{ [sortBy]: { [op]: value } }, { [sortBy]: value, id: { [op]: c.id } }] };
+  }
+  const rows = await Transaction.findAll({
+    where: keyset ? { [Op.and]: [where, keyset] } : where,
+    order: [
+      [sortBy, dir],
+      ["id", dir],
+    ],
+    limit: limit + 1,
+    include,
+  });
+  const hasMore = rows.length > limit;
+  const items = rows.slice(0, limit);
+  const last = items[items.length - 1];
+  const lastValue = last ? last.get(sortBy) : null;
+  const nextCursor =
+    hasMore && last
+      ? encodeCursor({ s: sortBy, d: sortDir, v: lastValue instanceof Date ? lastValue.toISOString() : lastValue, id: last.id })
+      : null;
+  const total = cursor ? undefined : await Transaction.count({ where });
+  return { items, pagination: { mode: "cursor", limit, hasMore, nextCursor, ...(total !== undefined ? { total } : {}) } };
+};
+
 // ===== Liet ke voi filter + pagination =====
 export const listTransactions = asyncHandler(async (req, res) => {
   const {
@@ -96,6 +143,8 @@ export const listTransactions = asyncHandler(async (req, res) => {
     hasReceipt,
     sortBy,
     sortDir,
+    paginate,
+    cursor,
   } = req.query;
 
   const where = { userId: req.user.id };
@@ -136,6 +185,15 @@ export const listTransactions = asyncHandler(async (req, res) => {
     ];
   }
 
+  const include = [
+    { model: Wallet, attributes: ["id", "name", "icon", "color", "type", "currency"] },
+    { model: Category, attributes: ["id", "name", "icon", "color", "type"] },
+  ];
+
+  if (paginate === "cursor" || cursor) {
+    return ok(res, await listByCursor({ where, include, sortBy, sortDir, limit, cursor }));
+  }
+
   const { rows, count } = await Transaction.findAndCountAll({
     where,
     order: [
@@ -144,10 +202,7 @@ export const listTransactions = asyncHandler(async (req, res) => {
     ],
     limit,
     offset: (page - 1) * limit,
-    include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color", "type", "currency"] },
-      { model: Category, attributes: ["id", "name", "icon", "color", "type"] },
-    ],
+    include,
   });
 
   return ok(res, {

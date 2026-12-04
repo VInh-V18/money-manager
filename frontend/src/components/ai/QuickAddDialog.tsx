@@ -208,6 +208,9 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
               </Button>
             </form>
           )}
+          {!action && mode === "text" && !speechSupported && (
+            <p className="text-xs text-muted-foreground">Mẹo: bấm nút micro trên bàn phím điện thoại để nói thay vì gõ.</p>
+          )}
 
           {!action && mode === "receipt" && (
             <div className="space-y-2">

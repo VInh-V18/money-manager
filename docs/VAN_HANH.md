@@ -98,3 +98,50 @@ scripts/db-verify.sh
 Script từ chối ghi đè DB có tên không chứa `restore`, `test`, `staging` hoặc `drill`. Khi cần khôi phục thẳng vào production, đặt `RESTORE_ALLOW_ANY_DB=yes` và nên dừng backend trước.
 
 Có thể sao lưu ra thư mục cục bộ thay vì S3: bỏ trống `BACKUP_S3_BUCKET` và đặt `BACKUP_DIR=./backups`.
+
+## 4. Nền tảng và bảo mật
+
+### Job nền: BullMQ hoặc node-cron
+- Đặt `REDIS_URL` (và để `JOB_QUEUE=auto`) thì lịch job được lưu trong Redis và chạy qua BullMQ. Ưu điểm:
+  - Nhiều instance vẫn chỉ chạy một lần cho mỗi lịch.
+  - Lịch giữ nguyên qua các lần deploy.
+  - Email thông báo được đưa vào hàng đợi và tự gửi lại tối đa 5 lần khi SMTP lỗi.
+- Không có Redis, hoặc Redis không phản hồi lúc khởi động sau 15 giây, thì tự dùng node-cron.
+- Trang Quản trị → Hệ thống hiển thị số job đang chờ và số job lỗi.
+
+### Tài liệu API
+- Swagger UI ở `/api/docs`, spec JSON ở `/api/docs/openapi.json`. Mặc định tắt ở production; đặt `API_DOCS=true` để bật.
+- Spec được sinh từ route Express và zod schema thật. File `docs/openapi.json` được commit kèm.
+- Khi sửa route hoặc schema:
+  - Backend: chạy `npm run openapi`.
+  - Frontend: chạy `npm run gen:api` để cập nhật kiểu TypeScript. Nếu frontend gửi sai cấu trúc, `tsc` sẽ báo lỗi.
+- CI báo lỗi nếu spec hoặc kiểu TypeScript đã cũ.
+
+### Kiểm tra kiểu backend
+`npm run typecheck`: các file mở đầu bằng `// @ts-check` được `tsc` kiểm tra theo JSDoc. Hiện gồm:
+- tiền, ngày, lỗi
+- request context
+- bộ nhớ AI
+- hàng đợi
+- OpenAPI
+- passkey
+- phiên đăng nhập
+- push
+- cache báo cáo
+
+Thêm `// @ts-check` cho file mới khi viết.
+
+### Bảo mật
+- **Passkey:** tạo trong Cài đặt → Bảo mật đăng nhập. Cấu hình bằng `WEBAUTHN_RP_ID` (tên miền frontend) và `WEBAUTHN_ORIGINS` (mặc định lấy `CLIENT_URLS`). Passkey bắt buộc xác minh người dùng nên không hỏi thêm mã 2FA.
+- **Đăng xuất thiết bị:** có hiệu lực ngay, vì access token mang id phiên (`sid`). Socket của thiết bị đó bị ngắt và app về màn đăng nhập. Đổi hoặc đặt lại mật khẩu cũng đăng xuất mọi thiết bị theo cách này.
+- **Giới hạn theo người dùng:** `USER_RATE_LIMIT_READ`/`USER_RATE_LIMIT_WRITE` (mặc định 600 đọc / 120 ghi mỗi phút), cộng thêm giới hạn theo IP.
+- **CSP và header của frontend:** định nghĩa ở `frontend/securityHeaders.ts`. `vercel.json` và `nginx.conf` phải khớp với file này (test kiểm tra). E2E chạy dưới CSP production và báo lỗi khi có vi phạm.
+- **MySQL qua TLS có xác minh chứng chỉ:** đặt `DB_SSL_CA` bằng CA của Aiven (nội dung PEM, base64 hoặc đường dẫn file).
+
+### Hiệu năng
+- **Migration 009** tạo mọi index khai báo trong model còn thiếu trên DB thật. Trước đây `CREATE INDEX IF NOT EXISTS` không chạy trên MySQL 8. Index `idx_tx_report_cover` giúp truy vấn báo cáo chỉ đọc index.
+- **Cache báo cáo** (dashboard, báo cáo theo khoảng, thống kê, so sánh, dự báo): khoá cache gồm phiên bản dữ liệu của người dùng. Phiên bản tăng sau khi giao dịch, ví, ngân sách… thay đổi và đã commit, nên báo cáo không bao giờ trả số liệu cũ. Có Redis thì cache dùng chung giữa các instance (TTL 5 phút); không có thì cache trong từng instance (TTL 60 giây).
+- **Danh sách giao dịch** dùng phân trang cursor (`paginate=cursor`): không dùng OFFSET, chỉ đếm tổng ở trang đầu, tự tải thêm khi cuộn.
+
+### Thông báo đẩy và app điện thoại
+Xem [MOBILE.md](./MOBILE.md).

@@ -37,6 +37,14 @@ export interface ListTxQuery {
   sortDir?: "asc" | "desc";
 }
 
+/** Trang theo cursor: tong chi co o trang dau */
+export interface CursorPage {
+  items: Transaction[];
+  total?: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
 export const transactionService = {
   list: (query: ListTxQuery = {}) =>
     api
@@ -48,6 +56,20 @@ export const transactionService = {
           ...data,
           items: asTransactions(data?.items),
           pagination: data?.pagination || emptyPage.pagination,
+        };
+      }),
+
+  /** Phan trang keyset: cuon/tai them khong cham dan voi lich su dai */
+  listCursor: (query: Omit<ListTxQuery, "page"> = {}, cursor?: string | null): Promise<CursorPage> =>
+    api
+      .get("/transactions", { params: { ...query, paginate: "cursor", ...(cursor ? { cursor } : {}) } })
+      .then((r) => {
+        const data = r.data?.data;
+        return {
+          items: asTransactions(data?.items),
+          total: data?.pagination?.total,
+          nextCursor: data?.pagination?.nextCursor ?? null,
+          hasMore: Boolean(data?.pagination?.hasMore),
         };
       }),
 
