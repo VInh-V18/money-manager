@@ -2,7 +2,32 @@ import api from "@/lib/axios";
 import { notifyWalletsChanged } from "@/lib/realtime";
 import type { Wallet, Category, PaginatedResult, Transaction, WalletBalanceHistory } from "@/types";
 
+export interface WalletReconciliation {
+  id: number;
+  walletId: number;
+  previousBalance: string | number;
+  actualBalance: string | number;
+  difference: string | number;
+  mode: "matched" | "adjust" | "transaction";
+  transactionId: number | null;
+  note: string | null;
+  reconciledAt: string;
+  createdAt: string;
+}
+
 export const walletService = {
+  reconcile: (
+    id: number,
+    data: { actualBalance: number; mode: "adjust" | "transaction"; categoryId?: number | null; note?: string | null; date?: string }
+  ) =>
+    api.post(`/wallets/${id}/reconcile`, data).then((r) => {
+      notifyWalletsChanged({ action: "update", ids: [id] });
+      return { ...(r.data.data as { reconciliation: WalletReconciliation }), message: r.data.message as string };
+    }),
+
+  reconciliations: (id: number) =>
+    api.get(`/wallets/${id}/reconciliations`).then((r) => r.data.data.items as WalletReconciliation[]),
+
   list: () =>
     api.get("/wallets").then((r) => r.data.data as {
         wallets: Wallet[];

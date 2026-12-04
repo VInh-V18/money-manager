@@ -4,11 +4,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CurrencyInput } from "./CurrencyInput";
 
-function Harness({ onValue }: { onValue: (n: number) => void }) {
+function Harness({ onValue, decimals = 0, allowNegative = false }: { onValue: (n: number) => void; decimals?: number; allowNegative?: boolean }) {
   const [value, setValue] = useState<number>(0);
   return (
     <CurrencyInput
       aria-label="amount"
+      decimals={decimals}
+      allowNegative={allowNegative}
       value={value || ""}
       onChange={(n) => {
         setValue(n);
@@ -46,5 +48,37 @@ describe("CurrencyInput", () => {
     await userEvent.type(input, "5");
     await userEvent.clear(input);
     expect(onValue).toHaveBeenLastCalledWith(0);
+  });
+});
+
+describe("CurrencyInput ngoại tệ / số âm", () => {
+  it("cho phép phần thập phân bằng dấu phẩy hoặc dấu chấm vừa gõ, không nhầm dấu nhóm nghìn", async () => {
+    const onValue = vi.fn();
+    render(<Harness onValue={onValue} decimals={2} />);
+    const input = screen.getByLabelText("amount");
+    await userEvent.type(input, "12345");
+    expect(input).toHaveValue("12.345");
+    expect(onValue).toHaveBeenLastCalledWith(12345);
+    await userEvent.type(input, "6.75");
+    expect(input).toHaveValue("123.456,75");
+    expect(onValue).toHaveBeenLastCalledWith(123456.75);
+    await userEvent.type(input, "9"); // toi da 2 chu so le
+    expect(onValue).toHaveBeenLastCalledWith(123456.75);
+  });
+
+  it("số âm chỉ khi được bật", async () => {
+    const onValue = vi.fn();
+    render(<Harness onValue={onValue} allowNegative />);
+    const input = screen.getByLabelText("amount");
+    await userEvent.type(input, "-25000");
+    expect(input).toHaveValue("-25.000");
+    expect(onValue).toHaveBeenLastCalledWith(-25000);
+  });
+
+  it("VND bỏ qua dấu trừ khi không cho số âm", async () => {
+    const onValue = vi.fn();
+    render(<Harness onValue={onValue} />);
+    await userEvent.type(screen.getByLabelText("amount"), "-500");
+    expect(onValue).toHaveBeenLastCalledWith(500);
   });
 });

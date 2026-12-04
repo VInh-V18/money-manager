@@ -26,6 +26,7 @@ import AiChatMessageModel from "./AiChatMessage.js";
 import AiPendingActionModel from "./AiPendingAction.js";
 import StoredFileModel from "./StoredFile.js";
 import JobRunModel from "./JobRun.js";
+import WalletReconciliationModel from "./WalletReconciliation.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -52,6 +53,7 @@ const AiChatMessage = AiChatMessageModel(sequelize);
 const AiPendingAction = AiPendingActionModel(sequelize);
 const StoredFile = StoredFileModel(sequelize);
 const JobRun = JobRunModel(sequelize);
+const WalletReconciliation = WalletReconciliationModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -121,6 +123,11 @@ AiPendingAction.belongsTo(User, { foreignKey: "userId" });
 
 User.hasMany(StoredFile, { foreignKey: "userId", onDelete: "CASCADE" });
 StoredFile.belongsTo(User, { foreignKey: "userId" });
+
+Wallet.hasMany(WalletReconciliation, { foreignKey: "walletId", onDelete: "CASCADE" });
+WalletReconciliation.belongsTo(Wallet, { foreignKey: "walletId" });
+User.hasMany(WalletReconciliation, { foreignKey: "userId", onDelete: "CASCADE" });
+WalletReconciliation.belongsTo(User, { foreignKey: "userId" });
 
 // Category - cay cha con (self reference)
 Category.hasMany(Category, { foreignKey: "parentId", as: "children" });
@@ -217,6 +224,7 @@ export {
   AiPendingAction,
   StoredFile,
   JobRun,
+  WalletReconciliation,
 };
 
 export default {
@@ -245,4 +253,5 @@ export default {
   AiPendingAction,
   StoredFile,
   JobRun,
+  WalletReconciliation,
 };

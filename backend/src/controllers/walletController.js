@@ -15,6 +15,8 @@ import { summarizeBalances } from "../services/walletService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { transferBetweenWallets } from "../services/transactionService.js";
 import { writeActivityLog } from "../services/activityLogService.js";
+import { reconcileWallet, listReconciliations } from "../services/reconcileService.js";
+import { emitDataChanged } from "../utils/socket.js";
 
 export const listWallets = asyncHandler(async (req, res) => {
   const wallets = await Wallet.findAll({
@@ -201,4 +203,25 @@ export const getWalletBalanceHistory = asyncHandler(async (req, res) => {
     items: rows,
     pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) },
   });
+});
+
+// ===== Doi soat so du =====
+export const reconcile = asyncHandler(async (req, res) => {
+  const result = await withTransaction((dbTx) => reconcileWallet(req.user.id, req.params.id, req.body, dbTx));
+  const { reconciliation, transaction, wallet } = result;
+  const message =
+    reconciliation.mode === "matched"
+      ? "Số dư đã khớp, đã ghi nhận lần đối soát"
+      : reconciliation.mode === "adjust"
+        ? "Đã điều chỉnh số dư theo thực tế"
+        : "Đã ghi chênh lệch thành giao dịch";
+  emitDataChanged(req.user.id, { entity: "wallet", action: "reconcile", ids: [wallet.id] });
+  return ok(res, { reconciliation, transaction, wallet }, message);
+});
+
+export const listWalletReconciliations = asyncHandler(async (req, res) => {
+  const wallet = await Wallet.findOne({ where: { id: req.params.id, userId: req.user.id } });
+  if (!wallet) throw notFoundError("Không tìm thấy ví");
+  const items = await listReconciliations(req.user.id, wallet.id);
+  return ok(res, { items });
 });

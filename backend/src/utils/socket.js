@@ -52,3 +52,15 @@ export const emitToUser = (userId, event, data) => {
   if (!io) return;
   io.to(`user:${userId}`).emit(event, data);
 };
+
+/**
+ * Bao cho cac thiet bi/thanh vien dang mo app rang du lieu da doi -> frontend tai lai
+ * dung phan can thiet (vd vi chia se: chu vi + thanh vien deu thay ngay).
+ * @param {number|number[]} userIds
+ * @param {{ entity: "wallet"|"transaction"|"budget"|"member", action: string, ids?: number[], walletIds?: number[] }} payload
+ */
+export const emitDataChanged = (userIds, payload) => {
+  if (!io) return;
+  const unique = [...new Set([].concat(userIds).filter(Boolean).map(Number))];
+  for (const userId of unique) io.to(`user:${userId}`).emit("data:changed", payload);
+};

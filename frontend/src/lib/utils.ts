@@ -91,3 +91,7 @@ export function toISODate(d: Date): string {
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
+
+/** So chu so thap phan nen dung cho 1 loai tien (VND, JPY, KRW... khong co xu) */
+export const currencyDecimals = (currency?: string | null) =>
+  !currency || ["VND", "JPY", "KRW", "IDR"].includes(currency.toUpperCase()) ? 0 : 2;

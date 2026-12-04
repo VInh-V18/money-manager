@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRightLeft, History, Plus, Pencil, Trash2, Wallet as WalletIcon } from "lucide-react";
+import { ArrowRightLeft, History, Plus, Pencil, Scale, Trash2, Wallet as WalletIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,11 @@ import { IconBubble } from "@/components/common/IconBubble";
 import { WalletFormDialog } from "@/components/wallet/WalletFormDialog";
 import { WalletBalanceHistoryDialog } from "@/components/wallet/WalletBalanceHistoryDialog";
 import { WalletTransferDialog } from "@/components/wallet/WalletTransferDialog";
+import { WalletReconcileDialog } from "@/components/wallet/WalletReconcileDialog";
 import { walletService } from "@/services/walletService";
 import { getErrorMessage } from "@/lib/axios";
 import { onTransactionsChanged, onWalletsChanged } from "@/lib/realtime";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import type { Wallet } from "@/types";
 
 const TYPE_LABELS: Record<string, string> = {
@@ -35,6 +36,7 @@ export default function WalletPage() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [editing, setEditing] = useState<Wallet | null>(null);
   const [historyWallet, setHistoryWallet] = useState<Wallet | null>(null);
+  const [reconcileWallet, setReconcileWallet] = useState<Wallet | null>(null);
   const [deleting, setDeleting] = useState<Wallet | null>(null);
   const [delLoading, setDelLoading] = useState(false);
 
@@ -129,6 +131,17 @@ export default function WalletPage() {
                 <div className="flex items-start justify-between mb-3">
                   <IconBubble icon={w.icon} color={w.color} size="lg" />
                   <div className="flex gap-1">
+                    {w.isActive && (
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() => setReconcileWallet(w)}
+                        title="Đối soát số dư với thực tế"
+                        aria-label={`Đối soát ${w.name}`}
+                      >
+                        <Scale className="size-4" />
+                      </Button>
+                    )}
                     <Button
                       size="icon-sm"
                       variant="ghost"
@@ -162,6 +175,9 @@ export default function WalletPage() {
                 {!w.isActive && (
                   <Badge variant="outline" className="mt-2 text-xs">Không hoạt động</Badge>
                 )}
+                {w.lastReconciledAt && (
+                  <p className="mt-2 text-xs text-muted-foreground">Đối soát lần cuối: {formatDate(w.lastReconciledAt)}</p>
+                )}
                 {w.lowBalanceThreshold && Number(w.lowBalanceThreshold) > 0 && (
                   <p className="mt-2 text-xs text-muted-foreground">
                     Cảnh báo thấp dưới {formatCurrency(w.lowBalanceThreshold)}
@@ -184,6 +200,13 @@ export default function WalletPage() {
         open={transferOpen}
         onClose={() => setTransferOpen(false)}
         wallets={wallets}
+        onSaved={() => load({ silent: true })}
+      />
+
+      <WalletReconcileDialog
+        open={!!reconcileWallet}
+        onClose={() => setReconcileWallet(null)}
+        wallet={reconcileWallet}
         onSaved={() => load({ silent: true })}
       />
 

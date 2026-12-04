@@ -106,6 +106,7 @@ export interface Wallet {
   lowBalanceThreshold: string | number | null;
   lowBalanceLastNotifiedAt: string | null;
   excludeFromTotal: boolean;
+  lastReconciledAt?: string | null;
   createdAt: string;
 }
 

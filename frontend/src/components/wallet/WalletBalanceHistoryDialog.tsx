@@ -21,6 +21,7 @@ const REASON_LABELS: Record<string, string> = {
   transaction_delete: "Xóa giao dịch",
   wallet_transfer_out: "Chuyển tiền đi",
   wallet_transfer_in: "Nhận tiền chuyển",
+  reconcile: "Đối soát số dư",
 };
 
 interface Props {

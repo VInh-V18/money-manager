@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { money, moneyNonNegative, boolish, dateOnly } from "./common.js";
+import { MAX_AMOUNT } from "../utils/money.js";
 
 const walletTypeEnum = z.enum([
   "cash",
@@ -47,3 +48,16 @@ export const transferWalletSchema = z
     message: "Ví nguồn và ví đích phải khác nhau",
     path: ["toWalletId"],
   });
+
+/** Doi soat: so du thuc te co the am (the tin dung, vi no) */
+export const reconcileWalletSchema = z.object({
+  actualBalance: z.coerce
+    .number()
+    .min(-MAX_AMOUNT, "Số dư quá lớn")
+    .max(MAX_AMOUNT, "Số dư quá lớn")
+    .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, "Tối đa 2 chữ số thập phân"),
+  mode: z.enum(["adjust", "transaction"]).default("adjust"),
+  categoryId: z.coerce.number().int().positive().nullable().optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+  date: dateOnly().optional(),
+});

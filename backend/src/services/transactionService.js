@@ -22,7 +22,7 @@ import {
   WalletTransfer,
 } from "../models/index.js";
 import { badRequest, notFoundError, forbiddenError } from "../utils/errors.js";
-import { toCents, fromCents } from "../utils/money.js";
+import { toCents, fromCents, formatMoney } from "../utils/money.js";
 import { formatDate, today } from "../utils/date.js";
 import { runAfterCommit } from "../utils/dbTransaction.js";
 import { createNotification } from "./notificationService.js";
@@ -87,7 +87,7 @@ const assertSufficient = (wallet, neededCents) => {
 /**
  * Cong/tru so du tren 1 vi DA KHOA + ghi lich su so du + canh bao so du thap.
  */
-const changeWalletBalance = async ({
+export const changeWalletBalance = async ({
   wallet,
   deltaCents,
   userId,
@@ -130,7 +130,7 @@ const changeWalletBalance = async ({
         type: "low_balance",
         severity: "warning",
         title: "Số dư ví thấp",
-        message: `Ví "${wallet.name}" còn ${fromCents(afterCents)}, thấp hơn ngưỡng ${Number(threshold)}.`,
+        message: `Ví "${wallet.name}" còn ${formatMoney(fromCents(afterCents), wallet.currency)}, thấp hơn ngưỡng ${formatMoney(threshold, wallet.currency)}.`,
         relatedEntity: { entityType: "wallet", entityId: wallet.id },
       },
       dbTx
