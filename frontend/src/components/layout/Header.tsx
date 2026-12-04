@@ -15,6 +15,7 @@ import { useAssetUrl } from "@/lib/assets";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { useNotificationStore } from "@/stores/useNotificationStore";
+import { OfflineIndicator } from "./OfflineIndicator";
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -65,6 +66,8 @@ export function Header({ onToggleSidebar }: HeaderProps) {
       </Button>
 
       <div className="flex-1" />
+
+      <OfflineIndicator />
 
       <Button
         variant="ghost"

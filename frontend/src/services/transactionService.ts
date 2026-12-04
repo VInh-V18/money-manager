@@ -1,5 +1,7 @@
 import api from "@/lib/axios";
 import { notifyTransactionsChanged } from "@/lib/realtime";
+import { isNetworkError, offlineQueue } from "@/lib/offlineQueue";
+import { useAuthStore } from "@/stores/useAuthStore";
 import type { Transaction, PaginatedResult } from "@/types";
 
 const emptyPage: PaginatedResult<Transaction> = {
@@ -88,15 +90,31 @@ export const transactionService = {
     metadata?: Record<string, unknown> | null;
     allowNegative?: boolean;
     idempotencyKey?: string;
-  }) =>
-    api.post("/transactions", {
-      ...data,
-      idempotencyKey: data.idempotencyKey || makeIdempotencyKey(),
-    }).then((r) => {
-      const transaction = r.data.data.transaction as Transaction;
-      notifyTransactionsChanged({ action: "create", ids: [transaction.id] });
-      return transaction;
-    }),
+  }): Promise<Transaction & { offline: boolean }> => {
+      const idempotencyKey = data.idempotencyKey || makeIdempotencyKey();
+      const body = { ...data, idempotencyKey };
+      return api
+        .post("/transactions", body)
+        .then((r) => {
+          const transaction = r.data.data.transaction as Transaction;
+          notifyTransactionsChanged({ action: "create", ids: [transaction.id] });
+          return { ...transaction, offline: false };
+        })
+        .catch(async (err) => {
+          // mat mang: luu vao hang doi (cung idempotency key) -> tu gui khi co mang
+          if (!isNetworkError(err) || data.receiptUrl) throw err;
+          await offlineQueue.add({
+            id: idempotencyKey,
+            userId: useAuthStore.getState().user?.id,
+            method: "post",
+            url: "/transactions",
+            body,
+            label: data.description || (data.type === "income" ? "Khoản thu" : "Khoản chi"),
+            amount: data.amount,
+          });
+          return { ...(body as unknown as Transaction), id: 0, offline: true };
+        });
+    },
 
   uploadReceipt: (file: File) => {
     const fd = new FormData();

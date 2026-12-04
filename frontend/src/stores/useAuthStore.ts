@@ -3,7 +3,33 @@ import { toast } from "sonner";
 import { authService } from "@/services/authService";
 import { getErrorCode, getErrorData, getErrorMessage } from "@/lib/axios";
 import { connectSocket, disconnectSocket, getSocket } from "@/lib/socket";
+import { isNetworkError } from "@/lib/offlineQueue";
 import type { User } from "@/types";
+
+/**
+ * Ho so toi thieu (khong email/token) de mo lai app khi dang mat mang: nguoi dung
+ * van nhap duoc giao dich (vao hang doi offline) roi tu dong bo khi co mang.
+ */
+const CACHED_USER_KEY = "mm:lastUser";
+const cacheUser = (user: User | null) => {
+  try {
+    if (!user) localStorage.removeItem(CACHED_USER_KEY);
+    else {
+      const { id, username, displayName, role, avatarUrl, baseCurrency } = user;
+      localStorage.setItem(CACHED_USER_KEY, JSON.stringify({ id, username, displayName, role, avatarUrl, baseCurrency }));
+    }
+  } catch {
+    /* ignore */
+  }
+};
+const readCachedUser = (): User | null => {
+  try {
+    const raw = localStorage.getItem(CACHED_USER_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+};
 
 export type SignUpOutcome = { ok: false } | { ok: true; verificationRequired: boolean; email: string };
 export type SignInOutcome =
@@ -24,6 +50,8 @@ interface AuthState {
   user: User | null;
   loading: boolean;
   initialized: boolean;
+  /** dang mo app khi mat mang (chua lam moi phien duoc) */
+  offline: boolean;
 
   setAccessToken: (token: string | null) => void;
   setUser: (user: User | null) => void;
@@ -35,6 +63,8 @@ interface AuthState {
   signOut: () => Promise<void>;
   fetchMe: () => Promise<void>;
   initAuth: () => Promise<void>;
+  /** co mang tro lai: lam moi phien neu dang o che do offline */
+  resumeSession: () => Promise<void>;
 }
 
 /**
@@ -46,6 +76,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   user: null,
   loading: false,
   initialized: false,
+  offline: false,
 
   setAccessToken: (accessToken) => {
     set({ accessToken });
@@ -81,7 +112,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       set({ loading: true });
       const result = await authService.signIn(identifier, password);
       if (result.requires2FA) return { status: "2fa", twoFactorToken: result.twoFactorToken };
-      set({ user: result.user, accessToken: result.accessToken });
+      set({ user: result.user, accessToken: result.accessToken, offline: false });
+      cacheUser(result.user);
       connectSocket(result.accessToken);
       toast.success(`Chào ${result.user.displayName}`);
       return { status: "success" };
@@ -102,7 +134,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     try {
       set({ loading: true });
       const { user, accessToken } = await authService.verify2FA(twoFactorToken, code, useBackup);
-      set({ user, accessToken });
+      set({ user, accessToken, offline: false });
+      cacheUser(user);
       connectSocket(accessToken);
       toast.success(`Chào ${user.displayName}`);
       return true;
@@ -122,14 +155,22 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
     disconnectSocket();
     get().clearState();
+    cacheUser(null);
+    // du lieu API da cache cho che do offline khong duoc o lai sau khi dang xuat
+    if (typeof caches !== "undefined") void caches.delete("api-cache").catch(() => undefined);
     toast.success("Đã đăng xuất");
   },
 
   fetchMe: async () => {
     try {
       const user = await authService.fetchMe();
-      set({ user });
-    } catch {
+      set({ user, offline: false });
+      cacheUser(user);
+    } catch (err) {
+      if (isNetworkError(err) && get().user) {
+        set({ offline: true });
+        return;
+      }
       set({ user: null, accessToken: null });
     }
   },
@@ -145,13 +186,28 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         const { accessToken: newToken } = await authService.refresh();
         set({ accessToken: newToken });
         await get().fetchMe();
-      } catch {
-        // Không còn session hợp lệ nào — bỏ qua
+      } catch (err) {
+        // Mat mang (khong phai het phien): mo app o che do offline voi ho so da luu
+        const cached = readCachedUser();
+        if (isNetworkError(err) && cached) set({ user: cached, offline: true });
       }
     }
     const { accessToken: token } = get();
     if (token) connectSocket(token);
     set({ initialized: true });
+  },
+
+  resumeSession: async () => {
+    if (!get().offline) return;
+    try {
+      const { accessToken: newToken } = await authService.refresh();
+      set({ accessToken: newToken, offline: false });
+      await get().fetchMe();
+      connectSocket(newToken);
+    } catch (err) {
+      // phien da het han that su -> ve trang dang nhap
+      if (!isNetworkError(err)) set({ user: null, accessToken: null, offline: false });
+    }
   },
 }));
 

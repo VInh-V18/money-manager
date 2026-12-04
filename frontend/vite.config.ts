@@ -15,12 +15,16 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         runtimeCaching: [
           {
-            urlPattern: /^https?:\/\/.*\/api\//,
+            // Chi cache GET: mat mang van xem duoc du lieu gan nhat (vi, danh muc, giao dich).
+            // Cache bi xoa khi dang xuat (useAuthStore.signOut).
+            urlPattern: ({ url, request }) =>
+              request.method === "GET" && /\/api\//.test(url.pathname) && !/\/api\/(auth|files|health)\//.test(url.pathname),
             handler: "NetworkFirst",
             options: {
               cacheName: "api-cache",
-              networkTimeoutSeconds: 10,
-              expiration: { maxEntries: 50, maxAgeSeconds: 300 },
+              networkTimeoutSeconds: 8,
+              expiration: { maxEntries: 120, maxAgeSeconds: 3 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
             },
           },
         ],

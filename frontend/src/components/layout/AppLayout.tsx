@@ -1,3 +1,4 @@
+import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { Sidebar } from "./Sidebar";
@@ -8,6 +9,7 @@ import { FloatingAiChatbot } from "@/components/ai/FloatingAiChatbot";
 export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { pathname } = useLocation();
+  useOfflineSync();
 
   return (
     <div className="min-h-screen bg-background">

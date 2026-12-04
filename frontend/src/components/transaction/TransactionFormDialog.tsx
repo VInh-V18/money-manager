@@ -49,7 +49,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
   const [classifying, setClassifying] = useState(false);
   const [scanning, setScanning] = useState(false);
 
-  const { register, handleSubmit, reset, control, watch, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const { register, handleSubmit, reset, control, watch, setValue, getValues, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       type: "expense",
@@ -112,7 +112,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     } else {
       reset({
         type: "expense",
-        walletId: wallets[0]?.id || 0,
+        walletId: 0,
         categoryId: null,
         amount: 0,
         description: "",
@@ -125,7 +125,15 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
       setReceiptPreview(undefined);
     }
     setReceiptFile(null);
-  }, [transaction, reset, open, wallets]);
+    // khong phu thuoc danh sach vi: vi tai xong sau khi nguoi dung da go so tien
+    // thi khong duoc reset form (mat du lieu dang nhap)
+  }, [transaction, reset, open]);
+
+  // chon san vi dau tien khi danh sach vi tai xong (chi khi chua chon)
+  useEffect(() => {
+    if (!open || transaction || !wallets.length) return;
+    if (!getValues("walletId")) setValue("walletId", wallets[0].id);
+  }, [open, transaction, wallets, getValues, setValue]);
 
   const onSubmit = async (data: FormData) => {
     try {
@@ -151,8 +159,9 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
         await transactionService.update(transaction!.id, payload);
         toast.success("Đã cập nhật giao dịch");
       } else {
-        await transactionService.create(payload);
-        toast.success("Đã thêm giao dịch");
+        const created = await transactionService.create(payload);
+        if (created.offline) toast.info("Đang mất mạng: đã lưu giao dịch, sẽ tự đồng bộ khi có mạng");
+        else toast.success("Đã thêm giao dịch");
       }
       onSaved();
       onClose();
