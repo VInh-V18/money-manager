@@ -2,128 +2,152 @@
  * Service xu ly logic cot loi cua giao dich:
  *   - Tao GD -> cong/tru vi tuong ung
  *   - Sua GD -> hoan tac so du cu, ap dung so du moi
- *   - Xoa GD -> hoan tac so du
+ *   - Xoa / khoi phuc GD -> hoan tac / ap dung lai so du
+ *   - Chuyen tien giua 2 vi
  *
- * TAT CA cac ham deu nhan tham so transaction (DB transaction Sequelize)
- * de dam bao tinh atomic. Neu loi giua chung -> rollback toan bo.
+ * Nguyen tac dong bo (concurrency):
+ *   1. Moi ham nhan dbTx (Sequelize transaction) -> atomic, loi la rollback.
+ *   2. Vi LUON duoc khoa (SELECT ... FOR UPDATE) theo thu tu id TANG DAN qua
+ *      lockWallets(). Thu tu khoa co dinh => 2 request nguoc chieu (A->B va
+ *      B->A) khong the cho nhau vong tron => khong deadlock.
+ *   3. Kiem tra so du chi duoc lam SAU khi da khoa vi => khong co race
+ *      "check-then-act" (2 request cung qua kiem tra roi cung tru tien).
+ *   4. Moi phep cong tru tien quy ve cent (utils/money.js).
  */
 import { Op } from "sequelize";
-import { Transaction, Wallet, WalletBalanceHistory } from "../models/index.js";
 import {
-  badRequest,
-  notFoundError,
-  forbiddenError,
-} from "../utils/errors.js";
+  Transaction,
+  Wallet,
+  WalletBalanceHistory,
+  WalletTransfer,
+} from "../models/index.js";
+import { badRequest, notFoundError, forbiddenError } from "../utils/errors.js";
+import { toCents, fromCents } from "../utils/money.js";
+import { formatDate, today } from "../utils/date.js";
+import { runAfterCommit } from "../utils/dbTransaction.js";
 import { createNotification } from "./notificationService.js";
 import { cache } from "../libs/redis.js";
 
-const invalidateAiContext = (userId) => cache.del(`ai:ctx:${userId}`);
+const invalidateAiContext = (userId, dbTx) =>
+  runAfterCommit(dbTx, () => cache.del(`ai:ctx:${userId}`));
 
-const todayDateOnly = () => new Date().toISOString().slice(0, 10);
 const daysAgoDateOnly = (days) => {
-  const date = new Date();
+  const date = today();
   date.setDate(date.getDate() - days);
-  return date.toISOString().slice(0, 10);
+  return formatDate(date);
 };
 
 /**
- * Ap dung tac dong cua giao dich len so du vi.
- *   income  -> cong vao vi
- *   expense -> tru khoi vi
- *
- * @param tx instance Transaction da co type, amount, walletId
- * @param sign +1 = ap dung; -1 = hoan tac
- * @param dbTx Sequelize transaction
+ * Khoa nhieu vi theo thu tu id tang dan (tuan tu, KHONG Promise.all).
+ * Tra ve Map<id, Wallet>. Nem 404/403 neu vi khong ton tai / khong thuoc user.
  */
-const writeWalletBalanceHistory = async ({
+export const lockWallets = async (walletIds, dbTx, { userId } = {}) => {
+  const ids = [...new Set(walletIds.map(Number))].sort((a, b) => a - b);
+  const map = new Map();
+  for (const id of ids) {
+    const wallet = await Wallet.findByPk(id, {
+      transaction: dbTx,
+      lock: dbTx.LOCK.UPDATE,
+    });
+    if (!wallet) throw notFoundError("Ví không tồn tại");
+    if (userId !== undefined && wallet.userId !== userId) {
+      throw forbiddenError("Ví không thuộc về bạn");
+    }
+    map.set(id, wallet);
+  }
+  return map;
+};
+
+/**
+ * Khoa lai chinh dong giao dich trong dbTx va tra ve ban moi nhat.
+ * Dung cho sua/xoa/khoi phuc de 2 request dong thoi khong hoan tac 2 lan.
+ */
+export const lockTransactionRow = async (id, dbTx, { paranoid = true } = {}) =>
+  Transaction.findByPk(id, {
+    transaction: dbTx,
+    lock: dbTx.LOCK.UPDATE,
+    paranoid,
+  });
+
+const signedDeltaCents = (tx, sign) => {
+  const cents = toCents(tx.amount);
+  return tx.type === "income" ? sign * cents : -sign * cents;
+};
+
+const assertSufficient = (wallet, neededCents) => {
+  if (toCents(wallet.balance) < neededCents) {
+    throw badRequest(
+      `Số dư không đủ. Ví "${wallet.name}" hiện có ${Number(wallet.balance)}, cần ${fromCents(neededCents)}`
+    );
+  }
+};
+
+/**
+ * Cong/tru so du tren 1 vi DA KHOA + ghi lich su so du + canh bao so du thap.
+ */
+const changeWalletBalance = async ({
+  wallet,
+  deltaCents,
   userId,
-  walletId,
-  beforeBalance,
-  amountChanged,
-  afterBalance,
   reason,
   referenceType,
   referenceId,
   dbTx,
 }) => {
+  const beforeCents = toCents(wallet.balance);
+  const afterCents = beforeCents + deltaCents;
+  await wallet.update({ balance: fromCents(afterCents) }, { transaction: dbTx });
   await WalletBalanceHistory.create(
     {
       userId,
-      walletId,
-      beforeBalance,
-      amountChanged,
-      afterBalance,
+      walletId: wallet.id,
+      beforeBalance: fromCents(beforeCents),
+      amountChanged: fromCents(deltaCents),
+      afterBalance: fromCents(afterCents),
       reason,
       referenceType,
       referenceId,
     },
     { transaction: dbTx }
   );
+
+  // canh bao so du thap - toi da 1 lan/ngay/vi, chi khi tien giam
+  const threshold = wallet.lowBalanceThreshold;
+  const todayStr = formatDate(today());
+  if (
+    deltaCents < 0 &&
+    threshold !== null &&
+    threshold !== undefined &&
+    toCents(threshold) > 0 &&
+    afterCents <= toCents(threshold) &&
+    wallet.lowBalanceLastNotifiedAt !== todayStr
+  ) {
+    await createNotification(
+      userId,
+      {
+        type: "low_balance",
+        severity: "warning",
+        title: "Số dư ví thấp",
+        message: `Ví "${wallet.name}" còn ${fromCents(afterCents)}, thấp hơn ngưỡng ${Number(threshold)}.`,
+        relatedEntity: { entityType: "wallet", entityId: wallet.id },
+      },
+      dbTx
+    );
+    await wallet.update({ lowBalanceLastNotifiedAt: todayStr }, { transaction: dbTx });
+  }
+  return fromCents(afterCents);
 };
 
-const applyToWallet = async (tx, sign, dbTx, reason = "transaction") => {
-  const wallet = await Wallet.findByPk(tx.walletId, {
-    transaction: dbTx,
-    lock: dbTx.LOCK.UPDATE, // pessimistic lock -> tranh race condition
-  });
-  if (!wallet) throw notFoundError("Ví không tồn tại");
-
-  const amount = Number(tx.amount);
-  const delta =
-    tx.type === "income" ? sign * amount : sign * -amount;
-
-  const oldBalance = Number(wallet.balance);
-  const newBalance = oldBalance + delta;
-  await wallet.update({ balance: newBalance }, { transaction: dbTx });
-  await writeWalletBalanceHistory({
+const applyTxToWallet = (tx, wallet, sign, reason, dbTx) =>
+  changeWalletBalance({
+    wallet,
+    deltaCents: signedDeltaCents(tx, sign),
     userId: tx.userId,
-    walletId: wallet.id,
-    beforeBalance: oldBalance,
-    amountChanged: delta,
-    afterBalance: newBalance,
     reason,
     referenceType: "transaction",
     referenceId: tx.id,
     dbTx,
   });
-  const threshold = wallet.lowBalanceThreshold;
-  const today = todayDateOnly();
-  if (
-    threshold !== null &&
-    threshold !== undefined &&
-    Number(threshold) > 0 &&
-    newBalance <= Number(threshold) &&
-    wallet.lowBalanceLastNotifiedAt !== today
-  ) {
-    await createNotification(
-      tx.userId,
-      {
-        type: "low_balance",
-        severity: "warning",
-        title: "Số dư ví thấp",
-        message: `Ví "${wallet.name}" còn ${newBalance}, thấp hơn ngưỡng ${threshold}.`,
-        relatedEntity: { entityType: "wallet", entityId: wallet.id },
-      },
-      dbTx
-    );
-    await wallet.update({ lowBalanceLastNotifiedAt: today }, { transaction: dbTx });
-  }
-  return newBalance;
-};
-
-/**
- * Kiem tra so du co du khong khi expense
- */
-const checkBalance = async (walletId, amount, type, allowNegative, dbTx) => {
-  if (type !== "expense" || allowNegative) return;
-  const wallet = await Wallet.findByPk(walletId, { transaction: dbTx });
-  if (!wallet) throw notFoundError("Ví không tồn tại");
-  if (Number(wallet.balance) < Number(amount)) {
-    throw badRequest(
-      `Số dư không đủ. Ví "${wallet.name}" hiện có ${wallet.balance}, cần ${amount}`
-    );
-  }
-};
 
 const detectAbnormalExpense = async (tx, dbTx) => {
   if (tx.type !== "expense") return;
@@ -168,184 +192,166 @@ export const createTransactionWithBalance = async (
   dbTx,
   { allowNegative = false } = {}
 ) => {
-  // 1. validate vi thuoc user
-  const wallet = await Wallet.findByPk(data.walletId, { transaction: dbTx });
-  if (!wallet) throw notFoundError("Ví không tồn tại");
-  if (wallet.userId !== userId) throw forbiddenError("Ví không thuộc về bạn");
+  const wallets = await lockWallets([data.walletId], dbTx, { userId });
+  const wallet = wallets.get(Number(data.walletId));
 
-  // 2. check so du
-  await checkBalance(
-    data.walletId,
-    data.amount,
-    data.type,
-    allowNegative,
-    dbTx
-  );
+  if (data.type === "expense" && !allowNegative) {
+    assertSufficient(wallet, toCents(data.amount));
+  }
 
-  // 3. tao GD
-  const tx = await Transaction.create(
-    { ...data, userId },
-    { transaction: dbTx }
-  );
-
-  // 4. cap nhat so du
-  await applyToWallet(tx, +1, dbTx, "transaction_create");
+  const tx = await Transaction.create({ ...data, userId }, { transaction: dbTx });
+  await applyTxToWallet(tx, wallet, +1, "transaction_create", dbTx);
   await detectAbnormalExpense(tx, dbTx);
-  invalidateAiContext(userId);
-
+  invalidateAiContext(userId, dbTx);
   return tx;
 };
 
 /**
  * Sua giao dich + cap nhat so du (atomic)
- *   - Hoan tac tac dong cua GD cu (theo wallet/type/amount cu)
- *   - Ap dung tac dong cua GD moi
- *   - Cho phep doi vi (chuyen tu vi A sang vi B)
+ *   - Khoa dong GD + ca vi cu va vi moi (theo thu tu id)
+ *   - Hoan tac tac dong cu, kiem tra so du, ap dung tac dong moi
+ *
+ * @param txId id giao dich (se duoc khoa va doc lai trong dbTx)
  */
 export const updateTransactionWithBalance = async (
-  oldTx,
+  userId,
+  txId,
   newData,
   dbTx,
   { allowNegative = false } = {}
 ) => {
-  // 1. hoan tac GD cu
-  await applyToWallet(oldTx, -1, dbTx, "transaction_update_rollback");
+  const tx = await lockTransactionRow(txId, dbTx);
+  if (!tx) throw notFoundError("Không tìm thấy giao dịch");
+  if (tx.userId !== userId) throw forbiddenError();
 
-  // 2. neu doi vi -> validate vi moi
-  const targetWalletId = newData.walletId ?? oldTx.walletId;
-  if (targetWalletId !== oldTx.walletId) {
-    const newWallet = await Wallet.findByPk(targetWalletId, { transaction: dbTx });
-    if (!newWallet) throw notFoundError("Ví mới không tồn tại");
-    if (newWallet.userId !== oldTx.userId) {
-      throw forbiddenError("Ví mới không thuộc về bạn");
-    }
+  const oldValue = tx.toJSON();
+  const targetWalletId = Number(newData.walletId ?? tx.walletId);
+  const wallets = await lockWallets([tx.walletId, targetWalletId], dbTx, { userId });
+  const oldWallet = wallets.get(Number(tx.walletId));
+  const newWallet = wallets.get(targetWalletId);
+
+  // 1. hoan tac GD cu
+  await applyTxToWallet(tx, oldWallet, -1, "transaction_update_rollback", dbTx);
+
+  // 2. kiem tra so du voi gia tri moi (sau khi da hoan tac)
+  const newType = newData.type ?? tx.type;
+  const newAmount = newData.amount ?? tx.amount;
+  if (newType === "expense" && !allowNegative) {
+    assertSufficient(newWallet, toCents(newAmount));
   }
 
-  // 3. check so du voi gia tri MOI (sau khi da hoan tac)
-  const newType = newData.type ?? oldTx.type;
-  const newAmount = newData.amount ?? oldTx.amount;
-  await checkBalance(targetWalletId, newAmount, newType, allowNegative, dbTx);
+  // 3. cap nhat GD + ap dung tac dong moi
+  await tx.update(newData, { transaction: dbTx });
+  await applyTxToWallet(tx, newWallet, +1, "transaction_update_apply", dbTx);
+  invalidateAiContext(userId, dbTx);
 
-  // 4. cap nhat fields
-  await oldTx.update(newData, { transaction: dbTx });
-
-  // 5. ap dung GD moi
-  await applyToWallet(oldTx, +1, dbTx, "transaction_update_apply");
-  invalidateAiContext(oldTx.userId);
-
-  return oldTx;
+  return { transaction: tx, oldValue };
 };
 
 /**
- * Xoa giao dich + hoan tac so du
+ * Xoa giao dich + hoan tac so du. Khoa dong GD truoc => 2 request xoa dong thoi
+ * chi hoan tac 1 lan (request sau thay GD da bi xoa -> 404).
  */
-export const deleteTransactionWithBalance = async (tx, dbTx) => {
-  const userId = tx.userId;
-  await applyToWallet(tx, -1, dbTx, "transaction_delete");
+export const deleteTransactionWithBalance = async (userId, txId, dbTx) => {
+  const tx = await lockTransactionRow(txId, dbTx);
+  if (!tx) throw notFoundError("Không tìm thấy giao dịch");
+  if (tx.userId !== userId) throw forbiddenError();
+
+  const oldValue = tx.toJSON();
+  const wallets = await lockWallets([tx.walletId], dbTx);
+  await applyTxToWallet(tx, wallets.get(Number(tx.walletId)), -1, "transaction_delete", dbTx);
   await tx.destroy({ transaction: dbTx });
-  invalidateAiContext(userId);
+  invalidateAiContext(userId, dbTx);
+  return { transaction: tx, oldValue };
 };
 
-export const restoreTransactionWithBalance = async (tx, dbTx, { allowNegative = true } = {}) => {
-  await checkBalance(tx.walletId, tx.amount, tx.type, allowNegative, dbTx);
+export const restoreTransactionWithBalance = async (
+  userId,
+  txId,
+  dbTx,
+  { allowNegative = true } = {}
+) => {
+  const tx = await lockTransactionRow(txId, dbTx, { paranoid: false });
+  if (!tx) throw notFoundError("Không tìm thấy giao dịch");
+  if (tx.userId !== userId) throw forbiddenError();
+  if (!tx.deletedAt) throw badRequest("Giao dịch chưa bị xóa");
+
+  const oldValue = tx.toJSON();
+  const wallets = await lockWallets([tx.walletId], dbTx);
+  const wallet = wallets.get(Number(tx.walletId));
+  if (tx.type === "expense" && !allowNegative) {
+    assertSufficient(wallet, toCents(tx.amount));
+  }
   await tx.restore({ transaction: dbTx });
-  await applyToWallet(tx, +1, dbTx, "transaction_restore");
-  return tx;
+  await applyTxToWallet(tx, wallet, +1, "transaction_restore", dbTx);
+  invalidateAiContext(userId, dbTx);
+  return { transaction: tx, oldValue };
 };
 
 /**
  * Chuyen tien giua 2 vi:
- *   - Tru fromWallet (amount + fee)
- *   - Cong toWallet (amount)
- *   - Tao record WalletTransfer
- *   - Tao 2 GD an de hien thi trong lich su (subType = transfer_fee)
+ *   - Tru fromWallet (amount + fee), cong toWallet (amount)
+ *   - Tao record WalletTransfer + 2 dong lich su so du
  *
- * Da cu y KHONG tao GD income/expense thuong vi se gay sai bao cao.
- * Chi tao GD an de phuc vu hien thi lich su trong tab Wallet.
+ * Co y KHONG tao GD income/expense vi se lam sai bao cao thu chi.
  */
 export const transferBetweenWallets = async (userId, data, dbTx) => {
   const { fromWalletId, toWalletId, amount, fee = 0, transferDate, note } = data;
 
-  if (fromWalletId === toWalletId) {
+  if (Number(fromWalletId) === Number(toWalletId)) {
     throw badRequest("Ví nguồn và ví đích phải khác nhau");
   }
 
-  const [fromWallet, toWallet] = await Promise.all([
-    Wallet.findByPk(fromWalletId, {
-      transaction: dbTx,
-      lock: dbTx.LOCK.UPDATE,
-    }),
-    Wallet.findByPk(toWalletId, {
-      transaction: dbTx,
-      lock: dbTx.LOCK.UPDATE,
-    }),
-  ]);
+  const wallets = await lockWallets([fromWalletId, toWalletId], dbTx, { userId });
+  const fromWallet = wallets.get(Number(fromWalletId));
+  const toWallet = wallets.get(Number(toWalletId));
 
-  if (!fromWallet || !toWallet) throw notFoundError("Ví không tồn tại");
-  if (fromWallet.userId !== userId || toWallet.userId !== userId) {
-    throw forbiddenError("Ví không thuộc về bạn");
+  if (!fromWallet.isActive || !toWallet.isActive) {
+    throw badRequest("Không thể chuyển tiền với ví đã ngừng hoạt động");
   }
-
-  const totalDeduct = Number(amount) + Number(fee);
-  if (Number(fromWallet.balance) < totalDeduct) {
+  if ((fromWallet.currency || "VND") !== (toWallet.currency || "VND")) {
     throw badRequest(
-      `Số dư không đủ. Ví nguồn "${fromWallet.name}" cần ${totalDeduct}`
+      `Hai ví khác loại tiền (${fromWallet.currency} → ${toWallet.currency}), chưa hỗ trợ quy đổi`
     );
   }
 
-  // cap nhat so du
-  const fromBefore = Number(fromWallet.balance);
-  const toBefore = Number(toWallet.balance);
-  const fromAfter = fromBefore - totalDeduct;
-  const toAfter = toBefore + Number(amount);
-  await fromWallet.update(
-    { balance: fromAfter },
-    { transaction: dbTx }
-  );
-  await toWallet.update(
-    { balance: toAfter },
-    { transaction: dbTx }
-  );
+  const amountCents = toCents(amount);
+  const feeCents = toCents(fee);
+  const totalDeductCents = amountCents + feeCents;
+  if (toCents(fromWallet.balance) < totalDeductCents) {
+    throw badRequest(
+      `Số dư không đủ. Ví nguồn "${fromWallet.name}" cần ${fromCents(totalDeductCents)}`
+    );
+  }
 
-  // tao record WalletTransfer
-  const { WalletTransfer } = await import("../models/index.js");
   const transfer = await WalletTransfer.create(
     {
       userId,
-      fromWalletId,
-      toWalletId,
-      amount,
-      fee,
+      fromWalletId: fromWallet.id,
+      toWalletId: toWallet.id,
+      amount: fromCents(amountCents),
+      fee: fromCents(feeCents),
       transferDate,
       note,
     },
     { transaction: dbTx }
   );
 
-  await Promise.all([
-    writeWalletBalanceHistory({
-      userId,
-      walletId: fromWallet.id,
-      beforeBalance: fromBefore,
-      amountChanged: -totalDeduct,
-      afterBalance: fromAfter,
-      reason: "wallet_transfer_out",
-      referenceType: "wallet_transfer",
-      referenceId: transfer.id,
-      dbTx,
-    }),
-    writeWalletBalanceHistory({
-      userId,
-      walletId: toWallet.id,
-      beforeBalance: toBefore,
-      amountChanged: Number(amount),
-      afterBalance: toAfter,
-      reason: "wallet_transfer_in",
-      referenceType: "wallet_transfer",
-      referenceId: transfer.id,
-      dbTx,
-    }),
-  ]);
+  // Cap nhat tuan tu (cung 1 connection) theo thu tu id da khoa
+  const common = { userId, referenceType: "wallet_transfer", referenceId: transfer.id, dbTx };
+  await changeWalletBalance({
+    ...common,
+    wallet: fromWallet,
+    deltaCents: -totalDeductCents,
+    reason: "wallet_transfer_out",
+  });
+  await changeWalletBalance({
+    ...common,
+    wallet: toWallet,
+    deltaCents: amountCents,
+    reason: "wallet_transfer_in",
+  });
 
+  invalidateAiContext(userId, dbTx);
   return transfer;
 };

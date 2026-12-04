@@ -2,7 +2,8 @@ import { Op, fn, col } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
 import { notFoundError, forbiddenError } from "../utils/errors.js";
-import { Wallet, sequelize, Transaction, WalletBalanceHistory } from "../models/index.js";
+import { Wallet, Transaction, WalletBalanceHistory } from "../models/index.js";
+import { withTransaction } from "../utils/dbTransaction.js";
 import { transferBetweenWallets } from "../services/transactionService.js";
 import { writeActivityLog } from "../services/activityLogService.js";
 
@@ -98,7 +99,7 @@ export const deleteWallet = asyncHandler(async (req, res) => {
 });
 
 export const transferMoney = asyncHandler(async (req, res) => {
-  const transfer = await sequelize.transaction(async (dbTx) => {
+  const transfer = await withTransaction(async (dbTx) => {
     const createdTransfer = await transferBetweenWallets(req.user.id, req.body, dbTx);
     await writeActivityLog({
       userId: req.user.id,

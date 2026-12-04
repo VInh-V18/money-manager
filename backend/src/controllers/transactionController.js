@@ -4,12 +4,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
 import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
 import { escapeLike } from "../utils/sanitize.js";
-import {
-  Transaction,
-  Wallet,
-  Category,
-  sequelize,
-} from "../models/index.js";
+import { Transaction, Wallet, Category } from "../models/index.js";
 import {
   createTransactionWithBalance,
   updateTransactionWithBalance,
@@ -17,6 +12,8 @@ import {
   restoreTransactionWithBalance,
 } from "../services/transactionService.js";
 import { writeActivityLog } from "../services/activityLogService.js";
+import { withTransaction } from "../utils/dbTransaction.js";
+import { mulMoney } from "../utils/money.js";
 
 const transactionInclude = [
   { model: Wallet },
@@ -219,6 +216,26 @@ export const listDeletedTransactions = asyncHandler(async (req, res) => {
   });
 });
 
+// ===== Helper: validate danh muc thuoc user + dung loai =====
+const assertCategoryMatches = async (userId, categoryId, type) => {
+  if (!categoryId) return;
+  const cat = await Category.findByPk(categoryId);
+  if (!cat || cat.userId !== userId) {
+    throw badRequest("Danh mục không hợp lệ");
+  }
+  if (cat.type !== type) {
+    throw badRequest(
+      `Danh mục "${cat.name}" là ${cat.type === "income" ? "thu" : "chi"}, không khớp với loại giao dịch`
+    );
+  }
+};
+
+const findByIdempotencyKey = (userId, idempotencyKey) =>
+  Transaction.findOne({
+    where: { userId, idempotencyKey },
+    include: transactionInclude,
+  });
+
 // ===== Tao giao dich (logic chinh) =====
 export const createTransaction = asyncHandler(async (req, res) => {
   const { allowNegative, idempotencyKey: bodyIdempotencyKey, ...data } = req.body;
@@ -226,114 +243,95 @@ export const createTransaction = asyncHandler(async (req, res) => {
   assertValidIdempotencyKey(idempotencyKey);
 
   if (idempotencyKey) {
-    const existing = await Transaction.findOne({
-      where: { userId: req.user.id, idempotencyKey },
-      include: transactionInclude,
-    });
+    const existing = await findByIdempotencyKey(req.user.id, idempotencyKey);
     if (existing) {
-      return ok(
-        res,
-        { transaction: existing, idempotent: true },
-        "Giao dịch đã tồn tại"
-      );
+      return ok(res, { transaction: existing, idempotent: true }, "Giao dịch đã tồn tại");
     }
   }
 
   data.idempotencyKey = idempotencyKey;
   data.checksum = buildTransactionChecksum(req.user.id, data);
+  await assertCategoryMatches(req.user.id, data.categoryId, data.type);
 
-  // validate categoryId neu co
-  if (data.categoryId) {
-    const cat = await Category.findByPk(data.categoryId);
-    if (!cat || cat.userId !== req.user.id) {
-      throw badRequest("Danh mục không hợp lệ");
+  let tx;
+  try {
+    tx = await withTransaction(async (dbTx) => {
+      const createdTx = await createTransactionWithBalance(req.user.id, data, dbTx, {
+        allowNegative,
+      });
+      await writeActivityLog({
+        userId: req.user.id,
+        action: "create",
+        entityType: "transaction",
+        entityId: createdTx.id,
+        payload: { newValue: createdTx.toJSON() },
+        ipAddress: req.ip,
+        transaction: dbTx,
+      });
+      return createdTx;
+    });
+  } catch (err) {
+    // 2 request cung idempotency key chay dong thoi: request thua bi unique index
+    // chan lai -> tra ve giao dich da tao thay vi bao loi
+    if (idempotencyKey && err.name === "SequelizeUniqueConstraintError") {
+      const existing = await findByIdempotencyKey(req.user.id, idempotencyKey);
+      if (existing) {
+        return ok(res, { transaction: existing, idempotent: true }, "Giao dịch đã tồn tại");
+      }
     }
-    if (cat.type !== data.type) {
-      throw badRequest(
-        `Danh mục "${cat.name}" là ${cat.type === "income" ? "thu" : "chi"}, không khớp với loại giao dịch`
-      );
-    }
+    throw err;
   }
 
-  const tx = await sequelize.transaction(async (dbTx) => {
-    const createdTx = await createTransactionWithBalance(req.user.id, data, dbTx, {
-      allowNegative,
-    });
-    await writeActivityLog({
-      userId: req.user.id,
-      action: "create",
-      entityType: "transaction",
-      entityId: createdTx.id,
-      payload: { newValue: createdTx.toJSON() },
-      ipAddress: req.ip,
-      transaction: dbTx,
-    });
-    return createdTx;
-  });
-
-  // load lai voi association de tra ve frontend
-  const full = await Transaction.findByPk(tx.id, {
-    include: transactionInclude,
-  });
+  const full = await Transaction.findByPk(tx.id, { include: transactionInclude });
   return created(res, { transaction: full }, "Tạo giao dịch thành công");
 });
 
 // ===== Sua giao dich =====
 export const updateTransaction = asyncHandler(async (req, res) => {
-  const tx = await Transaction.findByPk(req.params.id);
-  if (!tx) throw notFoundError("Không tìm thấy giao dịch");
-  if (tx.userId !== req.user.id) throw forbiddenError();
+  const current = await Transaction.findByPk(req.params.id);
+  if (!current) throw notFoundError("Không tìm thấy giao dịch");
+  if (current.userId !== req.user.id) throw forbiddenError();
 
   const { allowNegative, ...data } = req.body;
+  const newType = data.type ?? current.type;
+  // doi loai thu/chi ma khong doi danh muc -> danh muc cu phai van khop
+  const categoryToCheck =
+    data.categoryId !== undefined ? data.categoryId : data.type ? current.categoryId : null;
+  await assertCategoryMatches(req.user.id, categoryToCheck, newType);
 
-  // validate categoryId neu co
-  if (data.categoryId) {
-    const cat = await Category.findByPk(data.categoryId);
-    if (!cat || cat.userId !== req.user.id) {
-      throw badRequest("Danh mục không hợp lệ");
-    }
-    const newType = data.type ?? tx.type;
-    if (cat.type !== newType) {
-      throw badRequest(
-        `Danh mục "${cat.name}" không khớp với loại giao dịch`
-      );
-    }
-  }
-
-  await sequelize.transaction(async (dbTx) => {
-    const oldValue = tx.toJSON();
-    await updateTransactionWithBalance(tx, data, dbTx, { allowNegative });
+  await withTransaction(async (dbTx) => {
+    const { transaction, oldValue } = await updateTransactionWithBalance(
+      req.user.id,
+      current.id,
+      data,
+      dbTx,
+      { allowNegative }
+    );
     await writeActivityLog({
       userId: req.user.id,
       action: "update",
       entityType: "transaction",
-      entityId: tx.id,
-      payload: { oldValue, newValue: tx.toJSON() },
+      entityId: transaction.id,
+      payload: { oldValue, newValue: transaction.toJSON() },
       ipAddress: req.ip,
       transaction: dbTx,
     });
   });
 
-  const full = await Transaction.findByPk(tx.id, {
-    include: [{ model: Wallet }, { model: Category }],
-  });
+  const full = await Transaction.findByPk(current.id, { include: transactionInclude });
   return ok(res, { transaction: full }, "Cập nhật giao dịch thành công");
 });
 
 // ===== Xoa giao dich =====
 export const deleteTransaction = asyncHandler(async (req, res) => {
-  const tx = await Transaction.findByPk(req.params.id);
-  if (!tx) throw notFoundError("Không tìm thấy giao dịch");
-  if (tx.userId !== req.user.id) throw forbiddenError();
-
-  await sequelize.transaction(async (dbTx) => {
-    const oldValue = tx.toJSON();
-    await deleteTransactionWithBalance(tx, dbTx);
+  const id = Number(req.params.id);
+  await withTransaction(async (dbTx) => {
+    const { oldValue } = await deleteTransactionWithBalance(req.user.id, id, dbTx);
     await writeActivityLog({
       userId: req.user.id,
       action: "delete",
       entityType: "transaction",
-      entityId: tx.id,
+      entityId: id,
       payload: { oldValue },
       ipAddress: req.ip,
       transaction: dbTx,
@@ -344,28 +342,22 @@ export const deleteTransaction = asyncHandler(async (req, res) => {
 
 // ===== Xoa nhieu giao dich =====
 export const deleteTransactionsBulk = asyncHandler(async (req, res) => {
-  const ids = [...new Set(req.body.ids.map(Number))];
-  const transactions = await Transaction.findAll({
-    where: {
-      id: { [Op.in]: ids },
-      userId: req.user.id,
-    },
-    order: [["id", "ASC"]],
+  const ids = [...new Set(req.body.ids.map(Number))].sort((a, b) => a - b);
+  const count = await Transaction.count({
+    where: { id: { [Op.in]: ids }, userId: req.user.id },
   });
-
-  if (transactions.length !== ids.length) {
+  if (count !== ids.length) {
     throw badRequest("Một số giao dịch không tồn tại hoặc không thuộc về bạn");
   }
 
-  await sequelize.transaction(async (dbTx) => {
-    for (const tx of transactions) {
-      const oldValue = tx.toJSON();
-      await deleteTransactionWithBalance(tx, dbTx);
+  await withTransaction(async (dbTx) => {
+    for (const id of ids) {
+      const { oldValue } = await deleteTransactionWithBalance(req.user.id, id, dbTx);
       await writeActivityLog({
         userId: req.user.id,
         action: "delete",
         entityType: "transaction",
-        entityId: tx.id,
+        entityId: id,
         payload: { oldValue, bulk: true },
         ipAddress: req.ip,
         transaction: dbTx,
@@ -375,44 +367,38 @@ export const deleteTransactionsBulk = asyncHandler(async (req, res) => {
 
   return ok(
     res,
-    { deletedCount: transactions.length },
-    `Đã xóa ${transactions.length} giao dịch và hoàn tác số dư`
+    { deletedCount: ids.length },
+    `Đã xóa ${ids.length} giao dịch và hoàn tác số dư`
   );
 });
 
 export const restoreTransaction = asyncHandler(async (req, res) => {
-  const tx = await Transaction.findByPk(req.params.id, { paranoid: false });
-  if (!tx) throw notFoundError("Không tìm thấy giao dịch");
-  if (tx.userId !== req.user.id) throw forbiddenError();
-  if (!tx.deletedAt) throw badRequest("Giao dịch chưa bị xóa");
-
-  await sequelize.transaction(async (dbTx) => {
-    const oldValue = tx.toJSON();
-    await restoreTransactionWithBalance(tx, dbTx);
+  const id = Number(req.params.id);
+  await withTransaction(async (dbTx) => {
+    const { transaction, oldValue } = await restoreTransactionWithBalance(req.user.id, id, dbTx);
     await writeActivityLog({
       userId: req.user.id,
       action: "restore",
       entityType: "transaction",
-      entityId: tx.id,
-      payload: { oldValue, newValue: tx.toJSON() },
+      entityId: id,
+      payload: { oldValue, newValue: transaction.toJSON() },
       ipAddress: req.ip,
       transaction: dbTx,
     });
   });
 
-  const full = await Transaction.findByPk(tx.id, {
-    include: transactionInclude,
-  });
+  const full = await Transaction.findByPk(id, { include: transactionInclude });
   return ok(res, { transaction: full }, "Đã khôi phục giao dịch");
 });
 
 // ===== Helper: thu nhap theo ngay =====
 export const createDailyWage = asyncHandler(async (req, res) => {
   const { walletId, categoryId, dailyRate, numberOfDays, startDate, description } = req.body;
-  const totalAmount = Number(dailyRate) * Number(numberOfDays);
+  await assertCategoryMatches(req.user.id, categoryId, "income");
+  const totalAmount = mulMoney(dailyRate, numberOfDays);
 
-  const tx = await sequelize.transaction(async (dbTx) => {
-    return createTransactionWithBalance(
+  const tx = await withTransaction((dbTx) =>
+    createTransactionWithBalance(
       req.user.id,
       {
         walletId,
@@ -425,8 +411,8 @@ export const createDailyWage = asyncHandler(async (req, res) => {
         metadata: { dailyRate, numberOfDays, startDate },
       },
       dbTx
-    );
-  });
+    )
+  );
 
   return created(res, { transaction: tx }, "Đã ghi nhận thu nhập theo ngày");
 });
@@ -434,10 +420,11 @@ export const createDailyWage = asyncHandler(async (req, res) => {
 // ===== Helper: thu nhap theo gio =====
 export const createHourlyWage = asyncHandler(async (req, res) => {
   const { walletId, categoryId, hourlyRate, numberOfHours, workDate, shift, description } = req.body;
-  const totalAmount = Number(hourlyRate) * Number(numberOfHours);
+  await assertCategoryMatches(req.user.id, categoryId, "income");
+  const totalAmount = mulMoney(hourlyRate, numberOfHours);
 
-  const tx = await sequelize.transaction(async (dbTx) => {
-    return createTransactionWithBalance(
+  const tx = await withTransaction((dbTx) =>
+    createTransactionWithBalance(
       req.user.id,
       {
         walletId,
@@ -450,8 +437,8 @@ export const createHourlyWage = asyncHandler(async (req, res) => {
         metadata: { hourlyRate, numberOfHours, shift },
       },
       dbTx
-    );
-  });
+    )
+  );
 
   return created(res, { transaction: tx }, "Đã ghi nhận thu nhập theo giờ");
 });

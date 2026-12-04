@@ -16,6 +16,7 @@ import { AppError } from "../utils/errors.js";
 import { formatDate, addDays, today, startOfMonth, endOfMonth } from "../utils/date.js";
 import { calculateBudgetsSummary } from "./budgetService.js";
 import { createTransactionWithBalance } from "./transactionService.js";
+import { withTransaction } from "../utils/dbTransaction.js";
 
 const toNumber = (value) => Number(value || 0);
 const money = (value) => Math.round(toNumber(value));
@@ -551,7 +552,7 @@ export const createTransactionFromNaturalText = async (userId, text) => {
     (geminiParsed?.categoryId && allCategories.find((c) => c.id === Number(geminiParsed.categoryId))) ||
     (await classifyTransactionText(userId, text, type)).category;
 
-  const tx = await sequelize.transaction((dbTx) =>
+  const tx = await withTransaction((dbTx) =>
     createTransactionWithBalance(
       userId,
       {

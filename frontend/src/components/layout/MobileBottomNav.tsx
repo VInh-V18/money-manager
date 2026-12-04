@@ -1,5 +1,5 @@
 import { NavLink } from "react-router";
-import { Bot, BarChart3, Home, ListOrdered, Settings, Wallet } from "lucide-react";
+import { Bot, BarChart3, Home, ListOrdered, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [

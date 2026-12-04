@@ -34,5 +34,13 @@ export default (sequelize) => {
     }
   );
 
+  // Khong bao gio serialize bi mat ra JSON (res.json, log, backup...)
+  const SENSITIVE_FIELDS = ["hashedPassword", "twoFactorSecret"];
+  User.prototype.toJSON = function toJSON() {
+    const values = { ...this.get() };
+    for (const field of SENSITIVE_FIELDS) delete values[field];
+    return values;
+  };
+
   return User;
 };

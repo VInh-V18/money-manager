@@ -9,6 +9,7 @@ import {
 } from "../models/NotificationPreference.js";
 import { sendNotificationEmail } from "./mailService.js";
 import { emitToUser } from "../utils/socket.js";
+import { runAfterCommit } from "../utils/dbTransaction.js";
 
 export const normalizeNotificationPreferences = (value = {}) => {
   const defaults = defaultTypePreferences();
@@ -72,6 +73,11 @@ export const updateNotificationPreference = async (userId, data) => {
 
 /**
  * Tao notification - dung khap noi (cron, controller, ...)
+ *
+ * Neu goi ben trong DB transaction (dbTx): ban ghi duoc tao trong transaction,
+ * con socket + email chi phat SAU KHI COMMIT. Nho vay:
+ *   - rollback thi user khong nhan thong bao "ma"
+ *   - khong giu khoa vi trong luc cho SMTP
  */
 export const createNotification = async (
   userId,
@@ -91,33 +97,27 @@ export const createNotification = async (
       { userId, type, title, message, severity, relatedEntity },
       { transaction: dbTx }
     );
-    emitToUser(userId, "notification:new", {
+    const payload = {
       id: notification.id,
       type,
       title,
       message,
       severity,
       createdAt: notification.createdAt,
-    });
+    };
+    runAfterCommit(dbTx, () => emitToUser(userId, "notification:new", payload));
   }
 
   if (shouldSendEmail) {
-    const user = await User.findByPk(userId, {
-      attributes: ["email"],
-      transaction: dbTx,
-    });
-    if (user?.email) {
+    runAfterCommit(dbTx, async () => {
+      const user = await User.findByPk(userId, { attributes: ["email"] });
+      if (!user?.email) return;
       try {
-        await sendNotificationEmail({
-          to: user.email,
-          title,
-          message,
-          severity,
-        });
+        await sendNotificationEmail({ to: user.email, title, message, severity });
       } catch (err) {
         console.warn("Không gửi được email thông báo:", err.message);
       }
-    }
+    });
   }
 
   return notification;

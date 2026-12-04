@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { money, moneyNonNegative, boolish } from "./common.js";
 
 const walletTypeEnum = z.enum([
   "cash",
@@ -12,13 +13,13 @@ const walletTypeEnum = z.enum([
 export const createWalletSchema = z.object({
   name: z.string().min(1, "Vui lòng nhập tên ví").max(100),
   type: walletTypeEnum.default("cash"),
-  initialBalance: z.coerce.number().min(0, "Số dư không được âm").default(0),
+  initialBalance: moneyNonNegative("Số dư không được âm").default(0),
   currency: z.string().max(10).default("VND"),
   color: z.string().max(20).default("#3B82F6"),
   icon: z.string().max(50).default("wallet"),
   note: z.string().max(500).optional().nullable(),
-  lowBalanceThreshold: z.coerce.number().min(0).optional().nullable(),
-  excludeFromTotal: z.coerce.boolean().default(false),
+  lowBalanceThreshold: moneyNonNegative().optional().nullable(),
+  excludeFromTotal: boolish().default(false),
 });
 
 export const updateWalletSchema = z.object({
@@ -28,17 +29,17 @@ export const updateWalletSchema = z.object({
   color: z.string().max(20).optional(),
   icon: z.string().max(50).optional(),
   note: z.string().max(500).optional().nullable(),
-  lowBalanceThreshold: z.coerce.number().min(0).optional().nullable(),
-  isActive: z.coerce.boolean().optional(),
-  excludeFromTotal: z.coerce.boolean().optional(),
+  lowBalanceThreshold: moneyNonNegative().optional().nullable(),
+  isActive: boolish().optional(),
+  excludeFromTotal: boolish().optional(),
 });
 
 export const transferWalletSchema = z
   .object({
     fromWalletId: z.coerce.number().int().positive(),
     toWalletId: z.coerce.number().int().positive(),
-    amount: z.coerce.number().positive("Số tiền phải > 0"),
-    fee: z.coerce.number().min(0).default(0),
+    amount: money("Số tiền phải > 0"),
+    fee: moneyNonNegative().default(0),
     transferDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày phải dạng YYYY-MM-DD"),

@@ -10,7 +10,7 @@ export const validate = (schema, source = "body") => (req, res, next) => {
     return res.status(400).json({
       success: false,
       message: "Dữ liệu không hợp lệ",
-      errors: result.error.errors.map((e) => ({
+      errors: result.error.issues.map((e) => ({
         field: e.path.join("."),
         message: e.message,
       })),

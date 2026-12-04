@@ -96,12 +96,15 @@ export const createApp = () => {
   app.use(express.json({ limit: "2mb" }));
   app.use(express.urlencoded({ extended: true, limit: "2mb" }));
   app.use(cookieParser());
-  app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev", { stream: morganStream }));
+  if (env.NODE_ENV !== "test") {
+    app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev", { stream: morganStream }));
+  }
 
-  // Apply global limiter to all API routes
-  app.use("/api", globalLimiter);
-  // Apply write limiter to all mutating API requests
-  app.use("/api", writeLimiter);
+  // Rate limit (tat trong test de chay duoc kich ban request dong thoi)
+  if (env.NODE_ENV !== "test") {
+    app.use("/api", globalLimiter);
+    app.use("/api", writeLimiter);
+  }
 
   app.use("/uploads", express.static(path.resolve(env.UPLOAD_DIR)));
 

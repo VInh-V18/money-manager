@@ -2,7 +2,9 @@ import { Op } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
 import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
-import { Debt, sequelize } from "../models/index.js";
+import { Debt } from "../models/index.js";
+import { withTransaction } from "../utils/dbTransaction.js";
+import { addMoney, compareMoney } from "../utils/money.js";
 import { createTransactionWithBalance } from "../services/transactionService.js";
 import { formatDate, today } from "../utils/date.js";
 
@@ -87,40 +89,35 @@ export const deleteDebt = asyncHandler(async (req, res) => {
 
 /**
  * Tra no:
- *   - Cong them paidAmount
- *   - Neu da tra du -> status = paid
+ *   - Khoa dong Debt trong transaction (2 lan tra dong thoi khong vuot tong no)
+ *   - Cong them paidAmount, du thi status = paid
  *   - Neu co walletId -> tao GD expense (minh no nguoi khac) hoac income (nguoi khac no minh)
  */
 export const payDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
-  if (d.status === "paid") throw badRequest("Khoản nợ đã trả hết");
-
   const { amount, walletId, payDate, note } = req.body;
-  const newPaid = Number(d.paidAmount) + Number(amount);
-  if (newPaid > Number(d.amount)) {
-    throw badRequest(
-      `Số tiền trả (${newPaid}) vượt tổng nợ (${d.amount})`
-    );
-  }
 
-  await sequelize.transaction(async (dbTx) => {
+  const debt = await withTransaction(async (dbTx) => {
+    const d = await Debt.findByPk(req.params.id, { transaction: dbTx, lock: dbTx.LOCK.UPDATE });
+    if (!d) throw notFoundError();
+    if (d.userId !== req.user.id) throw forbiddenError();
+    if (d.status === "paid") throw badRequest("Khoản nợ đã trả hết");
+
+    const newPaid = addMoney(d.paidAmount, amount);
+    if (compareMoney(newPaid, d.amount) > 0) {
+      throw badRequest(`Số tiền trả (${newPaid}) vượt tổng nợ (${Number(d.amount)})`);
+    }
+
     await d.update(
       {
         paidAmount: newPaid,
-        status: newPaid >= Number(d.amount) ? "paid" : "active",
+        status: compareMoney(newPaid, d.amount) >= 0 ? "paid" : "active",
       },
       { transaction: dbTx }
     );
 
-    // tao GD tuong ung neu chon vi
     if (walletId) {
       const txType = d.type === "owed_by_me" ? "expense" : "income";
-      const desc =
-        d.type === "owed_by_me"
-          ? `Tra no ${d.personName}`
-          : `${d.personName} tra no`;
+      const desc = d.type === "owed_by_me" ? `Trả nợ ${d.personName}` : `${d.personName} trả nợ`;
       await createTransactionWithBalance(
         req.user.id,
         {
@@ -131,12 +128,13 @@ export const payDebt = asyncHandler(async (req, res) => {
           description: desc,
           note,
           transactionDate: payDate,
+          metadata: { source: "debt_payment", debtId: d.id },
         },
         dbTx
       );
     }
+    return d;
   });
 
-  await d.reload();
-  return ok(res, { debt: enrichDebt(d) }, "Đã ghi nhận thanh toán");
+  return ok(res, { debt: enrichDebt(debt) }, "Đã ghi nhận thanh toán");
 });

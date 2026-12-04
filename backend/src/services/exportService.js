@@ -20,6 +20,7 @@ import {
 import { badRequest } from "../utils/errors.js";
 import { getReportByRange } from "./reportService.js";
 import { createTransactionWithBalance } from "./transactionService.js";
+import { withTransaction } from "../utils/dbTransaction.js";
 
 const formatVND = (n) =>
   new Intl.NumberFormat("vi-VN").format(Math.round(Number(n) || 0)) + " d";
@@ -248,7 +249,7 @@ export const importTransactionsFromCsv = async (userId, text) => {
     }
 
     try {
-      await sequelize.transaction((dbTx) =>
+      await withTransaction((dbTx) =>
         createTransactionWithBalance(
           userId,
           {

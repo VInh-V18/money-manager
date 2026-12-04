@@ -1,19 +1,20 @@
 import { z } from "zod";
+import { boolish } from "./common.js";
 import { NOTIFICATION_TYPES } from "../models/NotificationPreference.js";
 
 const notificationTypePreferenceSchema = z
   .object(
     NOTIFICATION_TYPES.reduce((shape, type) => {
-      shape[type] = z.coerce.boolean().optional();
+      shape[type] = boolish().optional();
       return shape;
     }, {})
   )
   .partial();
 
 export const updateNotificationPreferenceSchema = z.object({
-  inAppEnabled: z.coerce.boolean().optional(),
-  emailEnabled: z.coerce.boolean().optional(),
-  remindLogEnabled: z.coerce.boolean().optional(),
+  inAppEnabled: boolish().optional(),
+  emailEnabled: boolish().optional(),
+  remindLogEnabled: boolish().optional(),
   remindLogTime: z
     .string()
     .regex(/^\d{2}:\d{2}$/, "Gio nhac phai dang HH:MM")

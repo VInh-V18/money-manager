@@ -3,7 +3,7 @@ import { ok, created } from "../utils/response.js";
 import { notFoundError, forbiddenError } from "../utils/errors.js";
 import { FixedExpense, Category, Wallet } from "../models/index.js";
 import { generateDueFixedExpenses } from "../services/fixedExpenseService.js";
-import { computeNextDueDate, formatDate } from "../utils/date.js";
+import { formatDate } from "../utils/date.js";
 
 export const listFixedExpenses = asyncHandler(async (req, res) => {
   const items = await FixedExpense.findAll({

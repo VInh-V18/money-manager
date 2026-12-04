@@ -1,0 +1,39 @@
+import { z } from "zod";
+import { MAX_AMOUNT } from "../utils/money.js";
+
+const hasAtMostTwoDecimals = (n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+
+/** So tien > 0, toi da MAX_AMOUNT, toi da 2 chu so thap phan */
+export const money = (message = "Số tiền phải > 0") =>
+  z.coerce
+    .number()
+    .positive(message)
+    .max(MAX_AMOUNT, "Số tiền quá lớn")
+    .refine(hasAtMostTwoDecimals, "Số tiền tối đa 2 chữ số thập phân");
+
+/** So tien >= 0 */
+export const moneyNonNegative = (message = "Số tiền không được âm") =>
+  z.coerce
+    .number()
+    .min(0, message)
+    .max(MAX_AMOUNT, "Số tiền quá lớn")
+    .refine(hasAtMostTwoDecimals, "Số tiền tối đa 2 chữ số thập phân");
+
+const TRUE_STRINGS = new Set(["true", "1", "on", "yes"]);
+const FALSE_STRINGS = new Set(["false", "0", "off", "no", ""]);
+
+/**
+ * Boolean chap nhan ca chuoi (query string / form-data).
+ * z.coerce.boolean() bien "false" thanh true (Boolean("false") === true) -> sai.
+ */
+export const boolish = () =>
+  z.preprocess((value) => {
+    if (typeof value === "string") {
+      const v = value.trim().toLowerCase();
+      if (TRUE_STRINGS.has(v)) return true;
+      if (FALSE_STRINGS.has(v)) return false;
+    }
+    if (value === 1) return true;
+    if (value === 0) return false;
+    return value;
+  }, z.boolean());

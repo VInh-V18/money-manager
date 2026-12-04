@@ -16,9 +16,19 @@ export const protectedRoute = async (req, res, next) => {
     const payload = verifyAccessToken(token);
 
     const user = await User.findByPk(payload.id, {
-      attributes: { exclude: ["hashedPassword"] },
+      attributes: { exclude: ["hashedPassword", "twoFactorSecret"] },
     });
     if (!user) return next(unauthorizedError("User không tồn tại"));
+
+    // Token phat hanh truoc lan doi/dat lai mat khau gan nhat -> vo hieu
+    // (cho phep lech 1s vi iat chi co do phan giai giay)
+    if (
+      user.passwordChangedAt &&
+      typeof payload.iat === "number" &&
+      payload.iat * 1000 < new Date(user.passwordChangedAt).getTime() - 1000
+    ) {
+      return next(unauthorizedError("Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại"));
+    }
 
     req.user = user;
     next();

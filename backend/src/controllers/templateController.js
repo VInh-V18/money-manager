@@ -5,9 +5,9 @@ import {
   ExpenseTemplate,
   Wallet,
   Category,
-  sequelize,
 } from "../models/index.js";
 import { createTransactionWithBalance } from "../services/transactionService.js";
+import { withTransaction } from "../utils/dbTransaction.js";
 import { formatDate, today } from "../utils/date.js";
 
 export const listTemplates = asyncHandler(async (req, res) => {
@@ -72,7 +72,7 @@ export const useTemplate = asyncHandler(async (req, res) => {
   if (!amount || Number(amount) <= 0)
     throw badRequest("Số tiền không hợp lệ");
 
-  const tx = await sequelize.transaction(async (dbTx) => {
+  const tx = await withTransaction(async (dbTx) => {
     const newTx = await createTransactionWithBalance(
       req.user.id,
       {
@@ -88,7 +88,7 @@ export const useTemplate = asyncHandler(async (req, res) => {
       dbTx
     );
     // tang dem su dung
-    await t.update({ usageCount: t.usageCount + 1 }, { transaction: dbTx });
+    await t.increment("usageCount", { by: 1, transaction: dbTx });
     return newTx;
   });
 

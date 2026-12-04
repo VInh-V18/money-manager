@@ -1,9 +1,8 @@
 import { Op } from "sequelize";
-import {
-  FixedExpense,
-  Wallet,
-  sequelize,
-} from "../models/index.js";
+import { FixedExpense, Wallet } from "../models/index.js";
+import { withTransaction } from "../utils/dbTransaction.js";
+import { toCents } from "../utils/money.js";
+import { logger } from "../utils/logger.js";
 import {
   formatDate,
   today,
@@ -27,6 +26,9 @@ import { createNotification } from "./notificationService.js";
  *
  * Han la chuoi YYYY-MM-DD (DATEONLY) -> so sanh chuoi an toan
  */
+const dayOfMonth = (dateOnly) =>
+  typeof dateOnly === "string" ? Number(dateOnly.slice(8, 10)) : new Date(dateOnly).getDate();
+
 export const generateDueFixedExpenses = async (userId = null) => {
   const todayStr = formatDate(today());
   const where = {
@@ -39,96 +41,104 @@ export const generateDueFixedExpenses = async (userId = null) => {
   let generated = 0;
   let warned = 0;
 
-  for (const fe of items) {
+  for (const item of items) {
     try {
-      // neu da qua endDate -> deactivate
-      if (fe.endDate && fe.endDate < todayStr) {
-        await fe.update({ isActive: false });
-        continue;
-      }
+      const outcome = await withTransaction(async (dbTx) => {
+        // Khoa dong FE + doc lai: neu 2 tien trinh cung quet (nhieu instance,
+        // hoac user bam "tao ngay" luc cron chay) thi tien trinh sau thay
+        // nextDueDate da duoc day sang ky moi -> bo qua, khong tru tien 2 lan.
+        const fe = await FixedExpense.findByPk(item.id, {
+          transaction: dbTx,
+          lock: dbTx.LOCK.UPDATE,
+        });
+        if (!fe || !fe.isActive || fe.nextDueDate > todayStr) return "skipped";
 
-      if (fe.autoDeduct) {
-        // check so du
-        const wallet = await Wallet.findByPk(fe.walletId);
-        if (!wallet || Number(wallet.balance) < Number(fe.amount)) {
-          await createNotification(fe.userId, {
-            type: "low_balance",
-            severity: "danger",
-            title: "Ví không đủ tiền cho khoản chi cố định",
-            message: `Khoản "${fe.name}" (${fe.amount}) đến hạn nhưng ví "${
-              wallet?.name || "?"
-            }" không đủ tiền`,
-            relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
-          });
-          warned++;
-          // van day nextDueDate de tranh lap canh bao moi ngay
-          const next = computeNextDueDate(
-            fe.nextDueDate,
-            fe.frequency,
-            fe.customIntervalDays
-          );
-          await fe.update({ nextDueDate: formatDate(next) });
-          continue;
+        if (fe.endDate && fe.endDate < todayStr) {
+          await fe.update({ isActive: false }, { transaction: dbTx });
+          return "skipped";
         }
 
-        // tao GD trong DB transaction
-        await sequelize.transaction(async (dbTx) => {
-          await createTransactionWithBalance(
-            fe.userId,
-            {
-              walletId: fe.walletId,
-              categoryId: fe.categoryId,
-              type: "expense",
-              subType: "fixed",
-              amount: fe.amount,
-              description: fe.name,
-              note: `Từ khoản chi cố định #${fe.id}`,
-              transactionDate: fe.nextDueDate,
-              fixedExpenseId: fe.id,
-            },
-            dbTx
-          );
-
-          // cap nhat nextDueDate
-          const next = computeNextDueDate(
+        const dueDate = fe.nextDueDate;
+        const nextDueDate = formatDate(
+          computeNextDueDate(
             fe.nextDueDate,
             fe.frequency,
-            fe.customIntervalDays
-          );
-          await fe.update(
-            {
-              lastGeneratedDate: fe.nextDueDate,
-              nextDueDate: formatDate(next),
-            },
-            { transaction: dbTx }
-          );
+            fe.customIntervalDays,
+            dayOfMonth(fe.startDate)
+          )
+        );
 
+        if (!fe.autoDeduct) {
+          await fe.update({ nextDueDate }, { transaction: dbTx });
           await createNotification(
             fe.userId,
             {
-              type: "fixed_expense_generated",
-              severity: "info",
-              title: "Đã tạo giao dịch từ chi cố định",
-              message: `"${fe.name}" đã tự động trừ ${fe.amount} từ ví`,
+              type: "fixed_expense_due",
+              severity: "warning",
+              title: "Khoản chi cố định đến hạn",
+              message: `"${fe.name}" (${Number(fe.amount)}) chờ bạn xác nhận`,
               relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
             },
             dbTx
           );
-        });
-        generated++;
-      } else {
-        // chi nhac, khong tu tao
-        await createNotification(fe.userId, {
-          type: "fixed_expense_due",
-          severity: "warning",
-          title: "Khoản chi cố định đến hạn",
-          message: `"${fe.name}" (${fe.amount}) chờ bạn xác nhận`,
-          relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
-        });
-        warned++;
-      }
+          return "warned";
+        }
+
+        const wallet = await Wallet.findByPk(fe.walletId, { transaction: dbTx });
+        if (!wallet || toCents(wallet.balance) < toCents(fe.amount)) {
+          // van day nextDueDate de tranh lap canh bao moi ngay
+          await fe.update({ nextDueDate }, { transaction: dbTx });
+          await createNotification(
+            fe.userId,
+            {
+              type: "low_balance",
+              severity: "danger",
+              title: "Ví không đủ tiền cho khoản chi cố định",
+              message: `Khoản "${fe.name}" (${Number(fe.amount)}) đến hạn nhưng ví "${
+                wallet?.name || "?"
+              }" không đủ tiền`,
+              relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
+            },
+            dbTx
+          );
+          return "warned";
+        }
+
+        // createTransactionWithBalance khoa vi va kiem tra so du lan nua
+        await createTransactionWithBalance(
+          fe.userId,
+          {
+            walletId: fe.walletId,
+            categoryId: fe.categoryId,
+            type: "expense",
+            subType: "fixed",
+            amount: fe.amount,
+            description: fe.name,
+            note: `Từ khoản chi cố định #${fe.id}`,
+            transactionDate: dueDate,
+            fixedExpenseId: fe.id,
+          },
+          dbTx
+        );
+        await fe.update({ lastGeneratedDate: dueDate, nextDueDate }, { transaction: dbTx });
+        await createNotification(
+          fe.userId,
+          {
+            type: "fixed_expense_generated",
+            severity: "info",
+            title: "Đã tạo giao dịch từ chi cố định",
+            message: `"${fe.name}" đã tự động trừ ${Number(fe.amount)} từ ví`,
+            relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
+          },
+          dbTx
+        );
+        return "generated";
+      });
+
+      if (outcome === "generated") generated++;
+      else if (outcome === "warned") warned++;
     } catch (err) {
-      console.error(`[FixedExpense ${fe.id}] generate fail:`, err.message);
+      logger.error(`[FixedExpense ${item.id}] generate fail: ${err.message}`);
     }
   }
 

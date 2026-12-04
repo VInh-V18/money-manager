@@ -76,9 +76,36 @@ npm run build
 
 ```bash
 cd backend
-npm run seed
-npm run dev
+npm run check          # kiểm tra cú pháp toàn bộ src
+npm test               # unit + integration test (cần MySQL/MariaDB)
+npm run test:coverage  # kèm báo cáo coverage
 ```
+
+### Chạy test backend
+
+Integration test chạy trên một database **riêng** (tên phải chứa `test`, mặc định
+`money_manager_test`) và xoá/tạo lại toàn bộ bảng mỗi lần chạy:
+
+```sql
+CREATE DATABASE money_manager_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+```bash
+cd backend
+DB_USER=root DB_PASSWORD=yourpass npm test
+```
+
+Bộ test bao phủ các kịch bản đồng thời quan trọng: chuyển tiền ngược chiều A⇄B
+(không deadlock), chi/rút/trả nợ đồng thời (không vượt số dư), xoá/khôi phục giao dịch
+đồng thời (chỉ hoàn tác một lần), idempotency key, cron chi cố định chạy chồng.
+CI (GitHub Actions) tự chạy toàn bộ test trên MySQL 8.4.
+
+## Nguyên tắc xử lý tiền
+
+- Mọi phép cộng trừ tiền dùng `src/utils/money.js` (quy về cent), không dùng `Number` trực tiếp.
+- Mọi thao tác làm thay đổi số dư phải chạy trong `withTransaction()` (`src/utils/dbTransaction.js`)
+  và khoá ví qua `lockWallets()` — luôn theo thứ tự id tăng dần để tránh deadlock.
+- Socket/email phát sinh trong transaction chỉ được gửi sau khi commit.
 
 ## Trước khi đẩy lên GitHub
 

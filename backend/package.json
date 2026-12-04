@@ -5,7 +5,11 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "nodemon src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "check": "find src -name '*.js' -print0 | xargs -0 -n1 node --check"
   },
   "type": "module",
   "keywords": [],
@@ -28,7 +32,7 @@
     "multer": "^1.4.5-lts.1",
     "mysql2": "^3.11.0",
     "node-cron": "^3.0.3",
-    "nodemailer": "^8.0.7",
+    "nodemailer": "^10.6.3",
     "otpauth": "^9.5.1",
     "passport-github2": "^0.1.12",
     "pdfkit": "^0.15.1",
@@ -37,9 +41,15 @@
     "socket.io": "^4.8.3",
     "umzug": "^3.8.3",
     "winston": "^3.19.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "nodemon": "^3.1.10"
+    "@vitest/coverage-v8": "^3.2.7",
+    "nodemon": "^3.1.10",
+    "supertest": "^7.3.2",
+    "vitest": "^3.2.7"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
