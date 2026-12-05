@@ -29,6 +29,7 @@ import pushRoute from "./routes/pushRoute.js";
 import categoryRuleRoute from "./routes/categoryRuleRoute.js";
 import { bankConnectionRouter, bankWebhookRouter } from "./routes/bankRoute.js";
 import { bankAccountRouter, billSplitRouter } from "./routes/vietQrRoute.js";
+import { telegramRouter, telegramWebhookRouter } from "./routes/telegramRoute.js";
 import { buildOpenApiDocument } from "./docs/openapiGenerator.js";
 import * as models from "./models/index.js";
 import { registerReportCacheHooks } from "./services/reportCache.js";
@@ -96,6 +97,9 @@ export const API_ROUTES = [
   ["/bank-webhooks", bankWebhookRouter, "Bank sync"],
   ["/bank-accounts", bankAccountRouter, "VietQR"],
   ["/bill-splits", billSplitRouter, "Bill split"],
+  // webhook truoc: /telegram dung protectedRoute cho moi duong con
+  ["/telegram/webhook", telegramWebhookRouter, "Telegram"],
+  ["/telegram", telegramRouter, "Telegram"],
   ["/health", healthRoute, "System"],
 ];
 

@@ -38,3 +38,14 @@ export const initNativeBridge = async (navigate: (path: string) => void) => {
     void backListener.remove();
   };
 };
+
+/**
+ * Mo lien ket ngoai (t.me, trang ngan hang...) o tab / ung dung khac.
+ * Trong app Capacitor, window.open voi URL ngoai duoc chuyen sang trinh duyet / app Telegram cua may.
+ */
+export const openExternal = (url: string) => {
+  if (!/^https:\/\//i.test(url)) return false;
+  // noopener -> window.open tra ve null du da mo; khong dung gia tri tra ve de kiem tra
+  window.open(url, "_blank", "noopener,noreferrer");
+  return true;
+};

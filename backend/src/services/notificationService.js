@@ -10,6 +10,7 @@ import {
 } from "../models/NotificationPreference.js";
 import { sendNotificationEmail } from "./mailService.js";
 import { sendPushToUser } from "./pushService.js";
+import { notifyTelegram } from "./telegram/telegramNotify.js";
 import { emitToUser } from "../utils/socket.js";
 import { runAfterCommit } from "../utils/dbTransaction.js";
 
@@ -122,6 +123,11 @@ export const createNotification = async (
       )
     );
   }
+
+  // ban sao qua Telegram (neu da lien ket va bat thong bao)
+  runAfterCommit(dbTx, () =>
+    notifyTelegram(userId, { title, message, severity }).catch((err) => console.warn("Không gửi được thông báo Telegram:", err.message))
+  );
 
   if (shouldSendEmail) {
     runAfterCommit(dbTx, async () => {

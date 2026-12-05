@@ -39,6 +39,7 @@ import BankConnectionModel from "./BankConnection.js";
 import BankEventModel from "./BankEvent.js";
 import BankAccountModel from "./BankAccount.js";
 import BillSplitModel from "./BillSplit.js";
+import TelegramAccountModel from "./TelegramAccount.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -78,6 +79,7 @@ const BankConnection = BankConnectionModel(sequelize);
 const BankEvent = BankEventModel(sequelize);
 const BankAccount = BankAccountModel(sequelize);
 const BillSplit = BillSplitModel(sequelize);
+const TelegramAccount = TelegramAccountModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -152,6 +154,8 @@ User.hasMany(BillSplit, { foreignKey: "userId", onDelete: "CASCADE" });
 BillSplit.belongsTo(User, { foreignKey: "userId" });
 BillSplit.hasMany(Debt, { foreignKey: "billSplitId", as: "participants", constraints: false });
 Debt.belongsTo(BillSplit, { foreignKey: "billSplitId", constraints: false });
+User.hasOne(TelegramAccount, { foreignKey: "userId", onDelete: "CASCADE" });
+TelegramAccount.belongsTo(User, { foreignKey: "userId" });
 PushSubscription.belongsTo(User, { foreignKey: "userId" });
 Passkey.belongsTo(User, { foreignKey: "userId" });
 
@@ -299,6 +303,7 @@ export {
   BankEvent,
   BankAccount,
   BillSplit,
+  TelegramAccount,
 };
 
 export default {
@@ -340,4 +345,5 @@ export default {
   BankEvent,
   BankAccount,
   BillSplit,
+  TelegramAccount,
 };
