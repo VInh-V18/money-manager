@@ -11,7 +11,8 @@ import { accessLog } from "./middlewares/accessLog.js";
 import healthRoute from "./routes/healthRoute.js";
 import reportUnsubscribeRoute from "./routes/reportUnsubscribeRoute.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorMiddleware.js";
-import { MINUTE, createRateLimiter, isReadRequest } from "./middlewares/rateLimiters.js";
+import rateLimit from "express-rate-limit";
+import { MINUTE, isReadRequest, rateLimitOptions } from "./middlewares/rateLimiters.js";
 
 // routes
 import authRoute from "./routes/authRoute.js";
@@ -52,17 +53,20 @@ import {
 const isPartnerWebhook = (req) => req.path.startsWith("/bank-webhooks/") || req.path.startsWith("/telegram/webhook");
 
 // Gioi han theo IP cho toan API (bo sung cho gioi han theo nguoi dung o authMiddleware)
-const globalLimiter = createRateLimiter({ name: "ip", windowMs: MINUTE, limit: 300, skip: isPartnerWebhook, enabledInTest: true });
+// goi rateLimit truc tiep de CodeQL thay moi route /api deu co gioi han tan suat
+const globalLimiter = rateLimit(rateLimitOptions({ name: "ip", windowMs: MINUTE, limit: 300, skip: isPartnerWebhook, enabledInTest: true }));
 
 // Chat hon cho thao tac ghi (POST/PUT/PATCH/DELETE)
-const writeLimiter = createRateLimiter({
-  name: "ip-write",
-  windowMs: MINUTE,
-  limit: 120,
-  message: "Quá nhiều yêu cầu ghi, vui lòng thử lại sau",
-  skip: (req) => isReadRequest(req) || req.method === "OPTIONS" || isPartnerWebhook(req),
-  enabledInTest: true,
-});
+const writeLimiter = rateLimit(
+  rateLimitOptions({
+    name: "ip-write",
+    windowMs: MINUTE,
+    limit: 120,
+    message: "Quá nhiều yêu cầu ghi, vui lòng thử lại sau",
+    skip: (req) => isReadRequest(req) || req.method === "OPTIONS" || isPartnerWebhook(req),
+    enabledInTest: true,
+  })
+);
 
 // cache bao cao tu bo khi du lieu doi (hook model) - dang ky 1 lan khi nap app
 registerReportCacheHooks(models);

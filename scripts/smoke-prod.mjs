@@ -92,8 +92,15 @@ const main = async () => {
 
   console.log("\n== Frontend");
   const home = await request(`${APP_URL}/`);
-  const location = home.headers.get("location") || "";
-  if ([301, 302, 307, 308, 401].includes(home.status) && /vercel\.com\/sso|vercel\.com\/login/.test(location)) {
+  const location = (() => {
+    try {
+      return new URL(home.headers.get("location") || "", APP_URL);
+    } catch {
+      return null;
+    }
+  })();
+  const vercelLogin = location?.hostname === "vercel.com" && /^\/(sso-api|login)\b/.test(location.pathname);
+  if ([301, 302, 307, 308, 401].includes(home.status) && vercelLogin) {
     // URL rieng cua tung deploy bi Vercel Deployment Protection chan: khong kiem tra duoc, khong tinh la loi
     warnings.push(`bỏ qua frontend: ${APP_URL} cần đăng nhập Vercel - đặt biến PROD_APP_URL = tên miền production công khai`);
     console.log(`  ⚠ ${warnings.at(-1)}`);

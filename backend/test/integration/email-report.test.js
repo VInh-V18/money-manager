@@ -148,7 +148,7 @@ describe("Số liệu và nhận xét", () => {
     await Transaction.create({ userId: user.id, walletId: wallet.id, type: "expense", amount: 900_000, categoryId: evil.id, transactionDate: p.to, description: '"><img src=x onerror=alert(1)>' });
     const d = await buildReportData(user.id, "weekly");
     const email = renderReportEmail(d, { ...ruleNarrative(d), insights: ["<b>AI</b> nói"], source: "ai" }, { unsubscribeUrl: "https://api.example.com/u?token=a&b" });
-    expect(email.html).not.toMatch(/<script>|<img src=x|<b>AI<\/b>|javascript:/);
+    expect(email.html).not.toMatch(/<script|<img src=x|<b>AI<\/b>|javascript:/i);
     expect(email.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(email.html).toContain("https://api.example.com/u?token=a&amp;b");
     expect(email.html).toContain("Phần nhận xét do AI viết");

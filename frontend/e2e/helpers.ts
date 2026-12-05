@@ -4,7 +4,7 @@ import * as OTPAuth from "otpauth";
 export const API_URL = `http://localhost:${process.env.E2E_API_PORT || 5055}/api`;
 export const PASSWORD = "E2e@Pass123";
 
-export const uniqueId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+export const uniqueId = () => `${Date.now().toString(36)}${crypto.randomUUID().slice(0, 4)}`;
 
 export interface TestAccount {
   username: string;

@@ -1,6 +1,7 @@
 import { AppError } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { captureException } from "../observability/sentry.js";
+import { singleLine } from "../utils/text.js";
 
 export const notFoundHandler = (req, res) => {
   res.status(404).json({
@@ -61,7 +62,7 @@ export const errorHandler = (err, req, res, _next) => {
 
   // Unexpected errors — log full details server-side, never expose internals to client.
   // requestId tra ve client de nguoi dung bao loi -> tim dung dong log / su kien Sentry.
-  logger.error(`[ERROR] ${req.method} ${req.originalUrl.split("?")[0]} — ${err.message}`, {
+  logger.error(`[ERROR] ${req.method} ${singleLine(req.originalUrl.split("?")[0])} — ${singleLine(err.message)}`, {
     stack: err.stack,
     userId: req.user?.id,
   });

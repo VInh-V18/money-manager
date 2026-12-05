@@ -41,14 +41,20 @@ const isTestEnv = () => process.env.NODE_ENV === "test";
  * @property {boolean} [enabledInTest] van dem khi NODE_ENV=test
  */
 
+/**
+ * Tuy chon chung cho express-rate-limit. Dung truc tiep `rateLimit(rateLimitOptions(...))` khi can
+ * cong cu quet bao mat (CodeQL) nhan ra day la gioi han tan suat (vd limiter toan API trong app.js).
+ * @param {RateLimiterOptions} options
+ */
+export const rateLimitOptions = ({ name, windowMs, limit, message = DEFAULT_MESSAGE, key, skip, enabledInTest = false }) => ({
+  windowMs,
+  limit,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: key ? (/** @type {any} */ req) => `${name}:${key(req)}` : undefined,
+  skip: (/** @type {any} */ req) => (!enabledInTest && isTestEnv()) || Boolean(skip?.(req)),
+  message: { success: false, message },
+});
+
 /** @param {RateLimiterOptions} options */
-export const createRateLimiter = ({ name, windowMs, limit, message = DEFAULT_MESSAGE, key, skip, enabledInTest = false }) =>
-  rateLimit({
-    windowMs,
-    limit,
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: key ? (req) => `${name}:${key(req)}` : undefined,
-    skip: (req) => (!enabledInTest && isTestEnv()) || Boolean(skip?.(req)),
-    message: { success: false, message },
-  });
+export const createRateLimiter = (options) => rateLimit(rateLimitOptions(options));

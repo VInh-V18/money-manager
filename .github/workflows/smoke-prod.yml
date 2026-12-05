@@ -20,6 +20,11 @@ on:
         description: "Commit backend phải chạy (bỏ trống = commit main hiện tại)"
         required: false
 
+
+# GITHUB_TOKEN chi doc code
+permissions:
+  contents: read
+
 jobs:
   smoke:
     if: >-

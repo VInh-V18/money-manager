@@ -33,6 +33,9 @@ export const dropTimeWords = (key) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** Gom ve 1 dong truoc khi ghi log (chan chen dong log gia bang \\r \\n trong du lieu nguoi dung) @param {unknown} text */
+export const singleLine = (text) => String(text ?? "").replace(/[\r\n\u2028\u2029]+/g, " ⏎ ");
+
 /** HTML an toan (email, Telegram parse_mode=HTML, trang tinh) @param {unknown} text */
 export const escapeHtml = (text) =>
   String(text ?? "")

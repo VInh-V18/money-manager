@@ -23,6 +23,7 @@ import { draftFromReceipt, draftFromText } from "../../ai/drafts.js";
 import { cancelAction, confirmAction } from "../../ai/actions.js";
 import { summarizeUserBalances } from "../currencyService.js";
 import { receiveQr } from "../vietQrService.js";
+import { singleLine } from "../../utils/text.js";
 
 const LINK_TTL_MS = 10 * 60 * 1000;
 const AI_PER_MINUTE = 12;
@@ -214,8 +215,9 @@ const monthText = async (userId) => {
 };
 
 /** "/qr 50000 tien an" | "/qr 50k cafe" -> { so tien, noi dung } @param {string} args */
-const parseQrArgs = (args) => {
-  const m = args.trim().match(/^(\d[\d.,]*)\s*(k|nghin|ngan|tr|trieu|m)?\b\s*(.*)$/i);
+export const parseQrArgs = (args) => {
+  // don vi chi khop khi co; sau so / don vi la khoang trang hoac het chuoi -> khong backtrack da thuc
+  const m = args.trim().match(/^(\d[\d.,]*)(?:\s*(k|nghin|ngan|tr|trieu|m)\b)?(?:\s+(.*))?$/i);
   if (!m) return { amount: null, message: args.trim() || null };
   const base = Number(m[1].replace(/[.,](?=\d{3}\b)/g, "").replace(",", "."));
   const unit = (m[2] || "").toLowerCase();
@@ -360,7 +362,7 @@ export const handleUpdate = async (update) => {
     return await handleText(account, msg, text);
   } catch (err) {
     const message = String(/** @type {any} */ (err)?.message || err);
-    logger.warn(`[telegram] Lỗi xử lý update ${update.update_id}: ${message}`);
+    logger.warn(`[telegram] Lỗi xử lý update ${update.update_id}: ${singleLine(message)}`);
     if (chatId) await sendMessage(chatId, `⚠️ ${escapeHtml(message.slice(0, 300))}`).catch(() => {});
   }
 };
