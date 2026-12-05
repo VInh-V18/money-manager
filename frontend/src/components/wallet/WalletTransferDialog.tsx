@@ -10,11 +10,12 @@ import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/axios";
 import { currencyDecimals, formatCurrency, toISODate } from "@/lib/utils";
 import { walletService } from "@/services/walletService";
 import { currencyService, type CurrencyList } from "@/services/currencyService";
 import type { Wallet } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const schema = z
   .object({
@@ -117,7 +118,7 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
       onSaved();
       onClose();
     } catch (error) {
-      toast.error(getErrorMessage(error, "Chuyển tiền không thành công"));
+      toastError(error, "Chuyển tiền không thành công");
     }
   };
 
@@ -183,29 +184,29 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Số tiền chuyển</Label>
-              <Controller
-                control={control}
-                name="amount"
-                render={({ field }) => (
-                  <CurrencyInput value={field.value} onChange={field.onChange} decimals={currencyDecimals(fromCurrency)} placeholder="0" />
-                )}
-              />
-              {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
-            </div>
+            <FormField label="Số tiền chuyển" error={errors.amount?.message}>
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="amount"
+                  render={({ field }) => (
+                    <CurrencyInput {...p} value={field.value} onChange={field.onChange} decimals={currencyDecimals(fromCurrency)} placeholder="0" />
+                  )}
+                />
+              )}
+            </FormField>
 
-            <div className="space-y-2">
-              <Label>Phí chuyển</Label>
-              <Controller
-                control={control}
-                name="fee"
-                render={({ field }) => (
-                  <CurrencyInput value={field.value} onChange={field.onChange} decimals={currencyDecimals(fromCurrency)} placeholder="0" />
-                )}
-              />
-              {errors.fee && <p className="text-xs text-destructive">{errors.fee.message}</p>}
-            </div>
+            <FormField label="Phí chuyển" error={errors.fee?.message}>
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="fee"
+                  render={({ field }) => (
+                    <CurrencyInput {...p} value={field.value} onChange={field.onChange} decimals={currencyDecimals(fromCurrency)} placeholder="0" />
+                  )}
+                />
+              )}
+            </FormField>
           </div>
 
           {crossCurrency && (
@@ -236,16 +237,13 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
             </div>
           )}
 
-          <div className="space-y-2">
-            <Label>Ngày chuyển</Label>
+          <FormField label="Ngày chuyển" error={errors.transferDate?.message}>
             <Input type="date" {...register("transferDate")} />
-            {errors.transferDate && <p className="text-xs text-destructive">{errors.transferDate.message}</p>}
-          </div>
+          </FormField>
 
-          <div className="space-y-2">
-            <Label>Ghi chú</Label>
+          <FormField label="Ghi chú">
             <Textarea rows={2} placeholder="Tùy chọn" {...register("note")} />
-          </div>
+          </FormField>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>

@@ -46,8 +46,8 @@ const pickFilters = (query) => ({ walletId: query.walletId ?? null, categoryId: 
  * va chan khoang ngay khong lo lam treo vong lap theo ngay.
  */
 export const resolveRange = (req) => {
-  let from = req.query.fromDate;
-  let to = req.query.toDate;
+  const from = req.query.fromDate;
+  const to = req.query.toDate;
   if (!from && !to) {
     return { from: formatDate(startOfMonth()), to: formatDate(endOfMonth()) };
   }

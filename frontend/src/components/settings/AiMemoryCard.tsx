@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { aiService, type AiMemory, type AiMemoryCategory } from "@/services/aiService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatDate } from "@/lib/utils";
+import { toastError } from "@/lib/notify";
 
 const MAX_MEMORIES = 50;
 const CATEGORY_LABELS: Record<AiMemoryCategory, string> = {
@@ -44,7 +44,7 @@ export function AiMemoryCard() {
       setContent("");
       toast.success("Đã thêm vào bộ nhớ AI");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSaving(false);
     }
@@ -57,7 +57,7 @@ export function AiMemoryCard() {
       await aiService.deleteMemory(id);
     } catch (err) {
       setItems(before);
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -69,7 +69,7 @@ export function AiMemoryCard() {
       setConfirmClear(false);
       toast.success("Đã xóa toàn bộ bộ nhớ AI");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setClearing(false);
     }

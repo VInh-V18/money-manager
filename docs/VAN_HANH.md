@@ -157,4 +157,16 @@ Xem [MOBILE.md](./MOBILE.md).
 | Passkey trong app Android | `ANDROID_CERT_SHA256` (cả backend lẫn Vercel) | Xem docs/MOBILE.md |
 
 ### Nâng cấp schema
-Server chạy `sync()` (tạo bảng mới) rồi mới chạy migration (thêm cột cho bảng cũ). Vì vậy **không khai báo index trong model cho cột do migration thêm** — tạo index đó trong `ensureIndexes()` (chạy sau migration). Test `schema-upgrade.test.js` đưa DB về schema bản trước rồi khởi động lại để bắt lỗi này.
+Lúc khởi động server: `sync()` chỉ tạo bảng mới (bảng cũ được tạm ẩn index của model) → chạy migration (thêm cột / sửa dữ liệu bảng cũ) → thêm index còn thiếu. Server chỉ mở cổng (và `/api/health` của Render chỉ xanh) sau khi các bước này xong; nếu lỗi, Render giữ bản đang chạy.
+- `test/integration/schema-upgrade.test.js`: đưa DB test về schema bản trước rồi khởi động lại.
+- Job CI `upgrade` (`backend/scripts/upgrade-check.mjs`): chạy bản `main` (production) trên MySQL 8.0 trống, tạo dữ liệu qua API của nó, rồi chạy bản mới trên cùng DB và đối chiếu số dư, số giao dịch, migration, đăng nhập, 28 API. Chạy ở máy: `scripts/check.sh --upgrade`.
+- CI đặt `sql_mode` ANSI + strict như mặc định của Aiven (`"` là tên cột, `||` là nối chuỗi).
+
+## 5. Quy trình deploy
+
+1. CI xanh trên nhánh sẽ merge (gồm job `upgrade`).
+2. Sao lưu DB: Aiven Console → dịch vụ MySQL → **Backups** (hoặc `scripts/db-backup.sh`, xem mục 3).
+3. Kiểm tra trước: Render (dịch vụ API) và Aiven (MySQL) đang chạy; `GET <API>/api/health/ready` trả 200.
+4. Merge vào `main` → Vercel build frontend, Render build backend (`npm ci --omit=dev`), server chạy migration khi khởi động.
+5. Workflow **Production smoke test** tự chạy khi Vercel báo deploy production xong (chạy tay được ở tab Actions): chờ backend chạy đúng commit, kiểm tra DB / migration / API / CORS / frontend / CSP. Cần biến `PROD_APP_URL` = tên miền frontend công khai.
+6. Quay lại bản cũ: Render → **Rollback** về deploy trước (dùng bản build cũ, không build lại); Vercel → **Instant Rollback**. Migration chỉ thêm cột (cột NOT NULL đều có giá trị mặc định) nên bản cũ vẫn chạy được trên DB đã nâng cấp.

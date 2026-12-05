@@ -16,10 +16,10 @@ import { WalletMembersDialog } from "@/components/wallet/WalletMembersDialog";
 import { SharedWalletDialog } from "@/components/wallet/SharedWalletDialog";
 import type { WalletInvitation } from "@/services/walletService";
 import { walletService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { onTransactionsChanged, onWalletsChanged } from "@/lib/realtime";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { SharedWallet, Wallet } from "@/types";
+import { toastError } from "@/lib/notify";
 
 const TYPE_LABELS: Record<string, string> = {
   cash: "Tiền mặt",
@@ -63,7 +63,7 @@ export default function WalletPage() {
       // ngoai te: tong da quy doi, hien them so goc de doi chieu
       setOtherCurrencies(Object.entries(balancesByCurrency).filter(([cur]) => cur !== baseCurrency));
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       if (!silent) setLoading(false);
     }
@@ -88,7 +88,7 @@ export default function WalletPage() {
       setDeleting(null);
       void load({ silent: true });
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
@@ -129,7 +129,7 @@ export default function WalletPage() {
                       toast.success(`Đã tham gia ví "${inv.wallet.name}"`);
                       void load({ silent: true });
                     } catch (err) {
-                      toast.error(getErrorMessage(err));
+                      toastError(err);
                     }
                   }}
                 >
@@ -143,7 +143,7 @@ export default function WalletPage() {
                       await walletService.respondInvitation(inv.id, false);
                       setInvitations((list) => list.filter((x) => x.id !== inv.id));
                     } catch (err) {
-                      toast.error(getErrorMessage(err));
+                      toastError(err);
                     }
                   }}
                 >
@@ -298,7 +298,7 @@ export default function WalletPage() {
                           toast.success("Đã rời ví");
                           void load({ silent: true });
                         } catch (err) {
-                          toast.error(getErrorMessage(err));
+                          toastError(err);
                         }
                       }}
                     >

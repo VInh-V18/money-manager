@@ -7,10 +7,10 @@ import { Input, Label } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { authService } from "@/services/authService";
 import { createPasskey, passkeyErrorMessage, passkeySupported } from "@/lib/passkey";
-import { getErrorMessage } from "@/lib/axios";
 import { formatDateTime } from "@/lib/utils";
 import { useAuthStore } from "@/stores/useAuthStore";
 import type { PasskeyInfo } from "@/types";
+import { toastError } from "@/lib/notify";
 
 /** Passkey + xac thuc 2 buoc (TOTP) + ma du phong */
 export function SecurityCard() {
@@ -57,7 +57,7 @@ export function SecurityCard() {
       toast.success("Đã xoá passkey");
       setRemoving(null);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -68,7 +68,7 @@ export function SecurityCard() {
       setSetup({ secret: data.secret, qrCodeDataUrl: data.qrCodeDataUrl });
       setCode("");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -83,7 +83,7 @@ export function SecurityCard() {
       if (user) setUser({ ...user, twoFactorEnabled: true });
       toast.success("Đã bật xác thực 2 bước");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Mã chưa đúng, hãy thử mã mới trong ứng dụng"));
+      toastError(err, "Mã chưa đúng, hãy thử mã mới trong ứng dụng");
     } finally {
       setBusy(false);
     }
@@ -105,7 +105,7 @@ export function SecurityCard() {
       setMode(null);
       setPassword("");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }

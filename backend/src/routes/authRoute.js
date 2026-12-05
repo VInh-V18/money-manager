@@ -1,7 +1,7 @@
 import express from "express";
-import rateLimit from "express-rate-limit";
 import * as ctrl from "../controllers/authController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
+import { MINUTE, createRateLimiter } from "../middlewares/rateLimiters.js";
 import { validate } from "../middlewares/validateMiddleware.js";
 import { uploadImage } from "../middlewares/uploadMiddleware.js";
 import {
@@ -24,13 +24,11 @@ import {
 const router = express.Router();
 
 // rate limit cho cac route nhay cam
-const authLimiter = rateLimit({
-  skip: () => process.env.NODE_ENV === "test",
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Qua nhieu lan thu, hay cho 15 phut" },
+const authLimiter = createRateLimiter({
+  name: "auth",
+  windowMs: 15 * MINUTE,
+  limit: 30,
+  message: "Quá nhiều lần thử, hãy chờ 15 phút",
 });
 
 // ===== Public =====

@@ -1,6 +1,7 @@
 import { Op } from "sequelize";
 import { Wallet, Category, FinancialGoal, Debt, AiMemory } from "../models/index.js";
 import { todayStr } from "./tools/helpers.js";
+import { PROMPT_MEMORIES } from "./memory.js";
 
 const MODE_HINTS = {
   advisor: "Cố vấn tổng thể: đánh giá sức khỏe tài chính, ưu tiên hành động, giải thích đánh đổi.",
@@ -19,7 +20,7 @@ export const loadPromptSnapshot = async (userId) => {
     Category.findAll({ where: { userId }, attributes: ["id", "name", "type"], order: [["type", "ASC"], ["name", "ASC"]], limit: 120, raw: true }),
     FinancialGoal.findAll({ where: { userId, status: ["active", "overdue"] }, attributes: ["id", "name"], raw: true }),
     Debt.findAll({ where: { userId, status: { [Op.ne]: "paid" } }, attributes: ["id", "personName", "type", "amount", "paidAmount"], raw: true }),
-    AiMemory.findAll({ where: { userId }, attributes: ["id", "content", "category"], order: [["updatedAt", "DESC"]], limit: 25, raw: true }),
+    AiMemory.findAll({ where: { userId }, attributes: ["id", "content", "category"], order: [["updatedAt", "DESC"]], limit: PROMPT_MEMORIES, raw: true }),
   ]);
   return { wallets, categories, goals, debts, memories };
 };

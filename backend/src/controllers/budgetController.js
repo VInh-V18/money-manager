@@ -1,9 +1,10 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { assertOwnedCategory } from "../services/ownershipService.js";
+import { assertOwnedCategory, findOwnedOrThrow } from "../services/ownershipService.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import { badRequest } from "../utils/errors.js";
 import { Budget, Category, Transaction } from "../models/index.js";
 import { Op, col, fn } from "sequelize";
+import { formatDate, today } from "../utils/date.js";
 import {
   calculateBudgetSpent,
   calculateBudgetsSummary,
@@ -32,11 +33,10 @@ export const getBudgetSummary = asyncHandler(async (req, res) => {
 });
 
 export const suggestBudgets = asyncHandler(async (req, res) => {
-  const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const to = new Date(now.getFullYear(), now.getMonth(), 0);
-  const fromDate = from.toISOString().slice(0, 10);
-  const toDate = to.toISOString().slice(0, 10);
+  // thang truoc theo gio ung dung (toISOString la UTC -> lui 1 ngay o mui gio +7)
+  const now = today();
+  const fromDate = formatDate(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const toDate = formatDate(new Date(now.getFullYear(), now.getMonth(), 0));
 
   const rows = await Transaction.findAll({
     where: {
@@ -76,11 +76,7 @@ export const suggestBudgets = asyncHandler(async (req, res) => {
 });
 
 export const getBudget = asyncHandler(async (req, res) => {
-  const b = await Budget.findByPk(req.params.id, {
-    include: [{ model: Category }],
-  });
-  if (!b) throw notFoundError("Không tìm thấy ngân sách");
-  if (b.userId !== req.user.id) throw forbiddenError();
+  const b = await findOwnedOrThrow(Budget, req.params.id, req.user.id, { notFound: "Không tìm thấy ngân sách", include: [{ model: Category }] });
   const calc = await calculateBudgetSpent(b);
   return ok(res, { budget: { ...b.toJSON(), ...calc } });
 });
@@ -98,9 +94,7 @@ export const createBudget = asyncHandler(async (req, res) => {
 });
 
 export const updateBudget = asyncHandler(async (req, res) => {
-  const b = await Budget.findByPk(req.params.id);
-  if (!b) throw notFoundError("Không tìm thấy ngân sách");
-  if (b.userId !== req.user.id) throw forbiddenError();
+  const b = await findOwnedOrThrow(Budget, req.params.id, req.user.id, { notFound: "Không tìm thấy ngân sách" });
   await assertOwnedCategory(req.user.id, req.body.categoryId, { type: "expense" });
   assertBudgetDates(req.body.startDate ?? b.startDate, req.body.endDate !== undefined ? req.body.endDate : b.endDate, req.body.period ?? b.period);
   await b.update(req.body);
@@ -108,9 +102,7 @@ export const updateBudget = asyncHandler(async (req, res) => {
 });
 
 export const deleteBudget = asyncHandler(async (req, res) => {
-  const b = await Budget.findByPk(req.params.id);
-  if (!b) throw notFoundError("Không tìm thấy ngân sách");
-  if (b.userId !== req.user.id) throw forbiddenError();
+  const b = await findOwnedOrThrow(Budget, req.params.id, req.user.id, { notFound: "Không tìm thấy ngân sách" });
   await b.destroy();
   return ok(res, null, "Đã xóa ngân sách");
 });

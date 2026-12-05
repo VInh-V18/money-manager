@@ -7,6 +7,7 @@ import { resetTelegramStateForTesting } from "../../src/services/telegram/telegr
 import { createNotification } from "../../src/services/notificationService.js";
 import { setLlmProviderForTesting } from "../../src/ai/llm/index.js";
 import { createScriptedLlm } from "../helpers/fakeLlm.js";
+import { sleep } from "../../src/utils/async.js";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
@@ -199,7 +200,7 @@ describe("Telegram — kênh thông báo", () => {
     const { user, auth, chatId } = await linkedUser();
     calls = [];
     await createNotification(user.id, { type: "system", title: "Xin chào", message: "Thử <b>HTML</b>", severity: "success" });
-    await new Promise((r) => setTimeout(r, 20));
+    await sleep(20);
     const msg = sent().at(-1).params;
     expect(Number(msg.chat_id)).toBe(chatId);
     expect(msg.text).toBe("🟢 <b>Xin chào</b>\nThử &lt;b&gt;HTML&lt;/b&gt;");
@@ -207,13 +208,13 @@ describe("Telegram — kênh thông báo", () => {
     await api().put("/api/telegram").set(auth).send({ notify: false }).expect(200);
     calls = [];
     await createNotification(user.id, { type: "system", title: "A", message: "B" });
-    await new Promise((r) => setTimeout(r, 20));
+    await sleep(20);
     expect(sent()).toHaveLength(0);
 
     await api().put("/api/telegram").set(auth).send({ notify: true }).expect(200);
     failWith = new TelegramApiError("Forbidden: bot was blocked by the user", 403);
     await createNotification(user.id, { type: "system", title: "A", message: "B" });
-    await new Promise((r) => setTimeout(r, 20));
+    await sleep(20);
     expect((await TelegramAccount.findOne({ where: { userId: user.id } })).chatId).toBeNull();
   });
 });

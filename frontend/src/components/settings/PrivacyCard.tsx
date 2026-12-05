@@ -8,8 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { accountService } from "@/services/accountService";
 import { downloadBlob } from "@/services/reportService";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { getErrorMessage } from "@/lib/axios";
 import { formatDateTime } from "@/lib/utils";
+import { toastError } from "@/lib/notify";
 
 /** Quyen rieng tu: tai toan bo du lieu + xoa tai khoan (hen 7 ngay, huy duoc) */
 export function PrivacyCard() {
@@ -29,7 +29,7 @@ export function PrivacyCard() {
       downloadBlob(blob, filename);
       toast.success("Đã tải toàn bộ dữ liệu");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Không tải được dữ liệu"));
+      toastError(err, "Không tải được dữ liệu");
     } finally {
       setExporting(false);
     }
@@ -46,7 +46,7 @@ export function PrivacyCard() {
       setConfirm("");
       toast.success("Đã hẹn xoá tài khoản sau 7 ngày");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -59,7 +59,7 @@ export function PrivacyCard() {
       await fetchMe();
       toast.success("Đã huỷ xoá tài khoản");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }

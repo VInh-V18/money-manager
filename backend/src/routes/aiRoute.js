@@ -1,7 +1,7 @@
 import express from "express";
-import rateLimit from "express-rate-limit";
 import * as ctrl from "../controllers/aiController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
+import { MINUTE, byUserOrIp, createRateLimiter } from "../middlewares/rateLimiters.js";
 import { validate } from "../middlewares/validateMiddleware.js";
 import { uploadImage } from "../middlewares/uploadMiddleware.js";
 import {
@@ -15,14 +15,12 @@ import {
 
 const router = express.Router();
 
-const aiLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 12,
-  skip: () => process.env.NODE_ENV === "test",
-  keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip),
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "AI đang nhận quá nhiều yêu cầu, vui lòng thử lại sau" },
+const aiLimiter = createRateLimiter({
+  name: "ai",
+  windowMs: MINUTE,
+  limit: 12,
+  key: byUserOrIp,
+  message: "AI đang nhận quá nhiều yêu cầu, vui lòng thử lại sau",
 });
 
 router.use(protectedRoute);

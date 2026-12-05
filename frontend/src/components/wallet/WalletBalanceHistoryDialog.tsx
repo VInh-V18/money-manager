@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, History } from "lucide-react";
-import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -10,9 +9,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { walletService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { cn, formatCurrency, formatDateTime } from "@/lib/utils";
 import type { Wallet, WalletBalanceHistory } from "@/types";
+import { toastError } from "@/lib/notify";
 
 const REASON_LABELS: Record<string, string> = {
   transaction_create: "Tạo giao dịch",
@@ -40,7 +39,7 @@ export function WalletBalanceHistoryDialog({ open, onClose, wallet }: Props) {
     walletService
       .balanceHistory(wallet.id, 1, 30)
       .then((data) => setItems(data.items))
-      .catch((err) => toast.error(getErrorMessage(err)))
+      .catch((err) => toastError(err))
       .finally(() => setLoading(false));
   }, [open, wallet]);
 

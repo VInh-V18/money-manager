@@ -12,9 +12,9 @@ import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { IconBubble } from "@/components/common/IconBubble";
 import { categoryRuleService, MATCH_TYPE_LABEL, type CategoryRule, type RuleMatch, type RuleMatchType } from "@/services/categoryRuleService";
 import { walletService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency } from "@/lib/utils";
 import type { Category, Wallet } from "@/types";
+import { toastError } from "@/lib/notify";
 
 interface Props {
   type: "income" | "expense";
@@ -75,7 +75,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
       setRules(list);
       setWallets(walletData.wallets ?? []);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -128,7 +128,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSaving(false);
     }
@@ -139,7 +139,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
       await categoryRuleService.update(rule.id, { isActive: !rule.isActive });
       setRules((list) => list.map((r) => (r.id === rule.id ? { ...r, isActive: !r.isActive } : r)));
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -150,7 +150,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
       toast.success("Đã giữ thành quy tắc của bạn");
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -162,7 +162,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
       setRules((list) => list.filter((r) => r.id !== deleting.id));
       setDeleting(null);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -176,7 +176,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
       setClearLearnedOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -188,7 +188,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
     try {
       setTestResult(await categoryRuleService.test({ description: testText.trim(), type, ...(testAmount ? { amount: testAmount } : {}) }));
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -199,7 +199,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
       if (!result.updated) toast.info(`Không có giao dịch chưa phân loại nào khớp quy tắc (đã xét ${result.scanned})`);
       else setApplyPreview(result);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -213,7 +213,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
       setApplyPreview(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -373,7 +373,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
             <div className="grid grid-cols-[auto_1fr] items-end gap-2">
               <div className="space-y-1">
                 <Label>Mô tả</Label>
-                <Select value={form.matchType} onValueChange={(v) => v && setForm((f) => ({ ...f, matchType: v as RuleMatchType }))}>
+                <Select value={form.matchType} onValueChange={(v) => setForm((f) => ({ ...f, matchType: v as RuleMatchType }))}>
                   <SelectTrigger className="w-36" aria-label="Cách so khớp">
                     <SelectValue />
                   </SelectTrigger>
@@ -401,7 +401,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
             </div>
             <div className="space-y-1">
               <Label>Gán vào danh mục</Label>
-              <Select value={form.categoryId} onValueChange={(v) => v && setForm((f) => ({ ...f, categoryId: v }))}>
+              <Select value={form.categoryId} onValueChange={(v) => setForm((f) => ({ ...f, categoryId: v }))}>
                 <SelectTrigger aria-label="Danh mục">
                   <SelectValue placeholder="Chọn danh mục" />
                 </SelectTrigger>
@@ -427,7 +427,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label>Chỉ ở ví</Label>
-                <Select value={form.walletId} onValueChange={(v) => v && setForm((f) => ({ ...f, walletId: v }))}>
+                <Select value={form.walletId} onValueChange={(v) => setForm((f) => ({ ...f, walletId: v }))}>
                   <SelectTrigger aria-label="Chỉ áp dụng ở ví">
                     <SelectValue />
                   </SelectTrigger>

@@ -8,7 +8,11 @@
 money-manager-full/
   backend/   API Express, Sequelize, MySQL, JWT, Nodemailer
   frontend/  React, Vite, TypeScript, Tailwind CSS
+  docs/      Kiến trúc, vận hành, app di động, OpenAPI
+  scripts/   Kiểm tra trước khi đẩy code, sao lưu / khôi phục DB
 ```
+
+Sửa hoặc thêm tính năng: đọc **[docs/KIEN_TRUC.md](docs/KIEN_TRUC.md)** (code nằm ở đâu, quy ước, công thức thêm API / bảng / job / trang, các bẫy đã gặp).
 
 ## Yêu cầu
 
@@ -107,6 +111,10 @@ Với model chạy local, nên dùng model hỗ trợ tool-calling tốt (Qwen2.
 ## Lệnh kiểm tra
 
 ```bash
+scripts/check.sh       # cùng bộ kiểm tra như CI: lint, typecheck, OpenAPI, test, build (--fast / --e2e)
+```
+
+```bash
 cd frontend
 npm run lint
 npm test               # Vitest + Testing Library
@@ -116,6 +124,7 @@ npm run e2e            # Playwright: backend thật + bản build (xem docs/VAN_
 
 ```bash
 cd backend
+npm run lint           # ESLint
 npm run check          # kiểm tra cú pháp toàn bộ src
 npm test               # unit + integration test (cần MySQL/MariaDB)
 npm run test:coverage  # kèm báo cáo coverage

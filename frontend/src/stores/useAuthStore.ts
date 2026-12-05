@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { toast } from "sonner";
 import { authService } from "@/services/authService";
-import { getErrorCode, getErrorData, getErrorMessage } from "@/lib/axios";
+import { getErrorCode, getErrorData } from "@/lib/axios";
 import { connectSocket, disconnectSocket, getSocket, setSessionRevokedHandler } from "@/lib/socket";
 import { authenticateWithPasskey, passkeyErrorMessage } from "@/lib/passkey";
 import { isNetworkError } from "@/lib/offlineQueue";
 import type { User } from "@/types";
+import { toastError } from "@/lib/notify";
 
 /**
  * Ho so toi thieu (khong email/token) de mo lai app khi dang mat mang: nguoi dung
@@ -105,7 +106,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       );
       return { ok: true, verificationRequired: result.verificationRequired, email: result.email };
     } catch (error) {
-      toast.error(getErrorMessage(error, "Đăng ký không thành công"));
+      toastError(error, "Đăng ký không thành công");
       return { ok: false };
     } finally {
       set({ loading: false });
@@ -128,7 +129,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         toast.info("Email chưa được xác thực. Hãy nhập mã OTP.");
         return { status: "unverified", email };
       }
-      toast.error(getErrorMessage(error, "Đăng nhập không thành công"));
+      toastError(error, "Đăng nhập không thành công");
       return { status: "error" };
     } finally {
       set({ loading: false });
@@ -145,7 +146,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       toast.success(`Chào ${user.displayName}`);
       return true;
     } catch (error) {
-      toast.error(getErrorMessage(error, "Mã xác thực không đúng"));
+      toastError(error, "Mã xác thực không đúng");
       return false;
     } finally {
       set({ loading: false });

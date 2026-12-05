@@ -76,8 +76,13 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      # Aiven mac dinh "strict, SQL standard compliant": ANSI (dau " la ten cot, || la noi chuoi, ONLY_FULL_GROUP_BY) + strict
+      - name: sql_mode giống production (Aiven)
+        run: mysql -h 127.0.0.1 -uroot -proot -e "SET GLOBAL sql_mode='ANSI,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,NO_ZERO_DATE,NO_ZERO_IN_DATE,STRICT_ALL_TABLES'"
       - name: Check backend syntax
         run: npm run check
+      - name: Lint (ESLint)
+        run: npm run lint
       - name: Type check (// @ts-check modules)
         run: npm run typecheck
       - name: OpenAPI document is up to date
@@ -86,6 +91,58 @@ jobs:
         run: npm run test:coverage
       - name: Audit production dependencies (high+)
         run: npm audit --omit=dev --audit-level=high
+
+  # Nang cap DB that: ban dang chay production (nhanh main) -> ban nay, tren MySQL 8.0 nhu Aiven.
+  # Khoi dong ban cu tao schema + du lieu qua API cua no, roi ban moi tren cung DB (scripts/upgrade-check.mjs).
+  upgrade:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: new
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: old
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: sql_mode giống production (Aiven)
+        run: mysql -h 127.0.0.1 -uroot -proot -e "SET GLOBAL sql_mode='ANSI,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,NO_ZERO_DATE,NO_ZERO_IN_DATE,STRICT_ALL_TABLES'"
+      - name: Cài bản production (main)
+        working-directory: old/backend
+        # lockfile cu co the lech package.json -> npm ci loi; luc do cai bang npm install
+        run: npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund
+      - name: Cài bản mới
+        working-directory: new/backend
+        run: npm ci --omit=dev --no-audit --no-fund
+      - name: Nâng cấp production -> bản mới
+        working-directory: new/backend
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_USER: root
+          DB_PASSWORD: root
+          UPGRADE_LOG_DIR: ${{ runner.temp }}/upgrade-logs
+        run: node scripts/upgrade-check.mjs --old ../../old/backend --new .
+      - name: Log server khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-logs
+          path: ${{ runner.temp }}/upgrade-logs
 
   # App Android (Capacitor): build APK debug -> kiem tra code native (widget, phim tat) bien dich duoc
   android:

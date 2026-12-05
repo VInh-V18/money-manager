@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { reportService, type ReportEmailPeriod, type ReportEmailPreview } from "@/services/reportService";
-import { getErrorMessage } from "@/lib/axios";
 import type { ReportEmailFrequency } from "@/types";
+import { toastError } from "@/lib/notify";
 
 const FREQUENCY_LABELS: Record<ReportEmailFrequency, string> = {
   off: "Tắt",
@@ -32,7 +32,7 @@ export function ReportEmailSettings({ value, disabled, onChange }: Props) {
     try {
       setPreview(await reportService.emailPreview(period));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Không tạo được bản xem trước"));
+      toastError(err, "Không tạo được bản xem trước");
     } finally {
       setLoading(null);
     }
@@ -44,7 +44,7 @@ export function ReportEmailSettings({ value, disabled, onChange }: Props) {
       const result = await reportService.emailSendTest(period);
       toast.success(result.message);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Không gửi được email thử"));
+      toastError(err, "Không gửi được email thử");
     } finally {
       setLoading(null);
     }

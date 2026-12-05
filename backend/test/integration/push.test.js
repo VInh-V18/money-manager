@@ -7,6 +7,7 @@ import env from "../../src/config/env.js";
 import { sequelize, NotificationPreference, PushSubscription } from "../../src/models/index.js";
 import { resetPushForTesting, sendPushToUser } from "../../src/services/pushService.js";
 import { createNotification } from "../../src/services/notificationService.js";
+import { sleep } from "../../src/utils/async.js";
 
 const vapid = webpush.generateVAPIDKeys();
 /** Khoa cua "trinh duyet" (p256dh + auth) nhu PushSubscription that */
@@ -85,7 +86,7 @@ describe("Gửi Web Push", () => {
     await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
     await NotificationPreference.update({ pushEnabled: false }, { where: { userId: user.id } });
     await createNotification(user.id, { type: "low_balance", title: "Lần 2", message: "x" });
-    await new Promise((r) => setTimeout(r, 50));
+    await sleep(50);
     expect(spy).toHaveBeenCalledTimes(1);
   });
 });

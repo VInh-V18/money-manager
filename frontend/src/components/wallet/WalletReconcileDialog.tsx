@@ -7,9 +7,9 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { categoryService, walletService, type WalletReconciliation } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { cn, currencyDecimals, formatCurrency, formatDate, toISODate } from "@/lib/utils";
 import type { Category, Wallet } from "@/types";
+import { toastError } from "@/lib/notify";
 
 interface Props {
   open: boolean;
@@ -83,7 +83,7 @@ export function WalletReconcileDialog({ open, onClose, wallet, onSaved }: Props)
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSaving(false);
     }

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { disablePush, enablePush, getPushState, pushSupported, type PushState } from "@/lib/push";
 import { pushService } from "@/services/pushService";
-import { getErrorMessage } from "@/lib/axios";
+import { toastError } from "@/lib/notify";
 
 interface Props {
   /** tuy chon cua tai khoan: tat -> khong gui push toi thiet bi nao */
@@ -47,7 +47,7 @@ export function PushSettings({ accountEnabled, disabled, onAccountChange }: Prop
         toast.success("Đã bật thông báo đẩy trên thiết bị này");
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "Không bật được thông báo đẩy"));
+      toastError(err, "Không bật được thông báo đẩy");
       setState(await getPushState().catch(() => "off" as PushState));
     } finally {
       setBusy(false);
@@ -61,7 +61,7 @@ export function PushSettings({ accountEnabled, disabled, onAccountChange }: Prop
       if (result.sent) toast.success(result.message);
       else toast.info(result.message);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }

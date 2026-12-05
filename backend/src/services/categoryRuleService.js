@@ -9,26 +9,14 @@
 import { Op } from "sequelize";
 import { Category, CategoryRule, Transaction } from "../models/index.js";
 import { badRequest, notFoundError } from "../utils/errors.js";
+import { dropTimeWords, toLetterKey } from "../utils/text.js";
 
 export const MAX_USER_RULES = 200;
 export const MAX_LEARNED_RULES = 500;
 const CACHE_TTL_MS = 60_000;
 
-/** Chuan hoa de so khop: chu thuong, bo dau, bo so va ky tu dac biet @param {unknown} text */
-export const normalizeForMatch = (text) =>
-  String(text ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/[0-9]+/g, " ")
-    .replace(/[^a-z\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-/** Bo tu chi thoi gian ("tien dien thang 11" ~ "tien dien thang 12") - chi dung cho quy tac tu hoc @param {string} normalized */
-const dropTimeWords = (normalized) =>
-  normalized.replace(/\b(thang|ky|lan|ngay|nam|tuan)\b/g, " ").replace(/\s+/g, " ").trim();
+/** Chuan hoa de so khop: chu thuong, bo dau, bo so va ky tu dac biet */
+export const normalizeForMatch = toLetterKey;
 
 export const LEARN_KEY_WORDS = 5;
 

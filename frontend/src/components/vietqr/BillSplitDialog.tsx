@@ -8,9 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { vietQrService, type BillSplit } from "@/services/vietQrService";
 import { categoryService, walletService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, toISODate } from "@/lib/utils";
 import type { Category, Wallet } from "@/types";
+import { toastError } from "@/lib/notify";
 
 interface Props {
   open: boolean;
@@ -64,7 +64,7 @@ export function BillSplitDialog({ open, onOpenChange, onCreated }: Props) {
         setCategories(c);
         setWalletId((cur) => cur || (active[0] ? String(active[0].id) : ""));
       })
-      .catch((err) => toast.error(getErrorMessage(err)));
+      .catch((err) => toastError(err));
   }, [open]);
 
   const named = people.filter((p) => p.name.trim());
@@ -95,7 +95,7 @@ export function BillSplitDialog({ open, onOpenChange, onCreated }: Props) {
       onOpenChange(false);
       onCreated(split);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSaving(false);
     }
@@ -124,7 +124,7 @@ export function BillSplitDialog({ open, onOpenChange, onCreated }: Props) {
             </div>
             <div className="space-y-1">
               <Label>Trả từ ví</Label>
-              <Select value={walletId} onValueChange={(v) => v && setWalletId(v)}>
+              <Select value={walletId} onValueChange={(v) => setWalletId(v)}>
                 <SelectTrigger aria-label="Trả từ ví">
                   <SelectValue placeholder="Chọn ví" />
                 </SelectTrigger>
@@ -139,7 +139,7 @@ export function BillSplitDialog({ open, onOpenChange, onCreated }: Props) {
             </div>
             <div className="space-y-1">
               <Label>Danh mục</Label>
-              <Select value={categoryId} onValueChange={(v) => v && setCategoryId(v)}>
+              <Select value={categoryId} onValueChange={(v) => setCategoryId(v)}>
                 <SelectTrigger aria-label="Danh mục">
                   <SelectValue />
                 </SelectTrigger>

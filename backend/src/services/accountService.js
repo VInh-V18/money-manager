@@ -112,7 +112,7 @@ export const buildDataExportZip = async (user) => {
   };
   zip.file("du-lieu-khac.json", JSON.stringify(extra, null, 2));
   // BOM: Excel tren Windows doc dung tieng Viet
-  zip.file("giao-dich.csv", `﻿${await exportTransactionsToCsv(userId, "1900-01-01", "2999-12-31")}`);
+  zip.file("giao-dich.csv", `\uFEFF${await exportTransactionsToCsv(userId, "1900-01-01", "2999-12-31")}`);
 
   /** @type {any[]} */
   const files = await StoredFile.findAll({ where: { userId }, attributes: ["id", "kind", "mimeType", "size"], order: [["createdAt", "ASC"]], raw: true });

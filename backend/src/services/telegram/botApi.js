@@ -89,9 +89,5 @@ export const downloadFile = async (fileId) => {
   return buf;
 };
 
-/** HTML an toan cho parse_mode=HTML @param {unknown} text */
-export const escapeHtml = (text) =>
-  String(text ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+/** HTML an toan cho parse_mode=HTML (Telegram nhan &lt; &gt; &amp; &quot; va thuc the so) */
+export { escapeHtml } from "../../utils/text.js";

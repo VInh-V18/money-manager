@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authService } from "@/services/authService";
-import { getErrorMessage } from "@/lib/axios";
+import { toastError } from "@/lib/notify";
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate();
@@ -24,7 +24,7 @@ export default function VerifyEmailPage() {
       toast.success("Xác thực thành công! Hãy đăng nhập.");
       navigate("/signin");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -37,7 +37,7 @@ export default function VerifyEmailPage() {
       await authService.resendVerifyOtp(email);
       toast.success("Đã gửi lại OTP. Hãy kiểm tra email.");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setResending(false);
     }

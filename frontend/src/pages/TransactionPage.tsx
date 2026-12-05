@@ -1,11 +1,10 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "react-router";
-import { Plus, Pencil, Trash2, Filter, X, Search, ListOrdered, ArrowUpRight, ArrowDownRight, Bookmark, Save, RotateCcw, Receipt, FileSpreadsheet } from "lucide-react";
+import { Plus, Pencil, Trash2, Filter, Search, ListOrdered, ArrowUpRight, ArrowDownRight, RotateCcw, Receipt, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -13,34 +12,18 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { IconBubble } from "@/components/common/IconBubble";
 import { TransactionFormDialog } from "@/components/transaction/TransactionFormDialog";
 import { transactionService, type ListTxQuery } from "@/services/transactionService";
-import { walletService, categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { openAsset } from "@/lib/assets";
 import { onTransactionsChanged } from "@/lib/realtime";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatementImportDialog } from "@/components/import/StatementImportDialog";
-import type { Transaction, Wallet, Category } from "@/types";
-
-type SavedTxFilter = {
-  id: string;
-  name: string;
-  filter: ListTxQuery;
-};
+import type { Transaction } from "@/types";
+import { toastError } from "@/lib/notify";
+import { useReferenceData } from "@/hooks/useReferenceData";
+import { useSavedFilters } from "@/hooks/useSavedFilters";
+import { TransactionFilterPanel } from "@/components/transaction/TransactionFilterPanel";
+import { TransactionTrashCard } from "@/components/transaction/TransactionTrashCard";
 
 const SAVED_FILTERS_KEY = "money-manager:saved-transaction-filters";
-
-const readSavedFilters = (): SavedTxFilter[] => {
-  try {
-    const raw = localStorage.getItem(SAVED_FILTERS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-};
-
-const writeSavedFilters = (items: SavedTxFilter[]) => {
-  localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(items));
-};
 
 export default function TransactionPage() {
   const [params, setParams] = useSearchParams();
@@ -53,14 +36,11 @@ export default function TransactionPage() {
   // doi bo loc khi trang cu chua tai xong -> bo ket qua cu (khong tron danh sach)
   const requestIdRef = useRef(0);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-  const [wallets, setWallets] = useState<Wallet[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { wallets, categories } = useReferenceData();
   const [loading, setLoading] = useState(true);
   const [showFilter, setShowFilter] = useState(false);
-  const [savedFilters, setSavedFilters] = useState<SavedTxFilter[]>(() => readSavedFilters());
+  const { savedFilters, save: saveFilter, remove: removeSavedFilter } = useSavedFilters<ListTxQuery>(SAVED_FILTERS_KEY);
   const [showTrash, setShowTrash] = useState(false);
-  const [trashItems, setTrashItems] = useState<Transaction[]>([]);
-  const [trashLoading, setTrashLoading] = useState(false);
 
   // filters
   const [filter, setFilter] = useState<ListTxQuery>({
@@ -95,7 +75,7 @@ export default function TransactionPage() {
       setNextCursor(data.nextCursor);
       setSelectedIds((prev) => (silent ? new Set([...prev].filter((id) => data.items.some((t) => t.id === id))) : new Set()));
     } catch (err) {
-      if (requestId === requestIdRef.current) toast.error(getErrorMessage(err));
+      if (requestId === requestIdRef.current) toastError(err);
     } finally {
       if (!silent && requestId === requestIdRef.current) setLoading(false);
     }
@@ -117,7 +97,7 @@ export default function TransactionPage() {
       });
       setNextCursor(data.nextCursor);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoadingMore(false);
     }
@@ -140,13 +120,6 @@ export default function TransactionPage() {
     void load({ silent: true });
   }), [load]);
 
-  useEffect(() => {
-    Promise.all([walletService.list(), categoryService.list()]).then(([w, c]) => {
-      setWallets(w.wallets);
-      setCategories(c);
-    }).catch(() => {});
-  }, []);
-
   // mở form khi có ?new=1
   useEffect(() => {
     if (params.get("new") === "1") {
@@ -166,7 +139,7 @@ export default function TransactionPage() {
       setDeleting(null);
       void load({ silent: true });
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
@@ -183,41 +156,13 @@ export default function TransactionPage() {
       setSelectedIds(new Set());
       void load({ silent: true });
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBulkDeleteLoading(false);
     }
   };
 
-  const loadTrash = async () => {
-    setTrashLoading(true);
-    try {
-      const data = await transactionService.trash(1, 20);
-      setTrashItems(data.items);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setTrashLoading(false);
-    }
-  };
-
-  const toggleTrash = () => {
-    setShowTrash((current) => {
-      const next = !current;
-      if (next) void loadTrash();
-      return next;
-    });
-  };
-
-  const restoreTransaction = async (id: number) => {
-    try {
-      await transactionService.restore(id);
-      toast.success("Đã khôi phục giao dịch");
-      await Promise.all([load({ silent: true }), loadTrash()]);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    }
-  };
+  const toggleTrash = () => setShowTrash((current) => !current);
 
   const toggleSelected = (id: number) => {
     setSelectedIds((current) => {
@@ -254,31 +199,19 @@ export default function TransactionPage() {
   const saveCurrentFilter = () => {
     const name = window.prompt("Nhập tên bộ lọc");
     if (!name?.trim()) return;
-    const normalizedFilter: ListTxQuery = {
+    saveFilter(name.trim(), {
       ...filter,
       page: 1,
       limit: filter.limit || 20,
       sortBy: filter.sortBy || "transactionDate",
       sortDir: filter.sortDir || "desc",
-    };
-    const next = [
-      { id: crypto.randomUUID(), name: name.trim(), filter: normalizedFilter },
-      ...savedFilters,
-    ].slice(0, 10);
-    writeSavedFilters(next);
-    setSavedFilters(next);
+    });
   };
 
   const applySavedFilter = (id: string) => {
     const item = savedFilters.find((saved) => saved.id === id);
     if (!item) return;
     setFilter({ ...item.filter, page: 1 });
-  };
-
-  const removeSavedFilter = (id: string) => {
-    const next = savedFilters.filter((saved) => saved.id !== id);
-    writeSavedFilters(next);
-    setSavedFilters(next);
   };
 
   const activeFilterCount = [
@@ -341,191 +274,21 @@ export default function TransactionPage() {
 
       {/* Filter panel */}
       {showFilter && (
-        <Card className="mb-4">
-          <CardContent className="p-4">
-            <div className="mb-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-              <div className="space-y-2">
-                <Label>Bộ lọc đã lưu</Label>
-                <Select value="" onValueChange={applySavedFilter}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={savedFilters.length ? "Chọn bộ lọc nhanh" : "Chưa có bộ lọc đã lưu"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {savedFilters.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button variant="outline" onClick={saveCurrentFilter} className="w-full lg:w-auto">
-                <Save className="size-4" /> Lưu bộ lọc
-              </Button>
-            </div>
-
-            {savedFilters.length > 0 && (
-              <div className="mb-4 flex flex-wrap gap-2">
-                {savedFilters.map((item) => (
-                  <div key={item.id} className="inline-flex overflow-hidden rounded-md border bg-secondary text-secondary-foreground">
-                    <button
-                      type="button"
-                      onClick={() => applySavedFilter(item.id)}
-                      className="inline-flex min-h-8 items-center gap-1 px-3 text-sm font-medium hover:bg-secondary/80"
-                    >
-                      <Bookmark className="size-3.5" />
-                      {item.name}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeSavedFilter(item.id)}
-                      className="min-h-8 border-l px-2 text-sm hover:bg-background/60"
-                      aria-label={`Xóa bộ lọc ${item.name}`}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="space-y-2">
-                <Label>Loại</Label>
-                <Select
-                  value={filter.type || "all"}
-                  onValueChange={(v) => updateFilter({ type: v === "all" ? undefined : v as "income" | "expense" })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tất cả</SelectItem>
-                    <SelectItem value="expense">Chi tiêu</SelectItem>
-                    <SelectItem value="income">Thu nhập</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Ví</Label>
-                <Select
-                  value={filter.walletId ? String(filter.walletId) : "all"}
-                  onValueChange={(v) => updateFilter({ walletId: v === "all" ? undefined : Number(v) })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tất cả ví</SelectItem>
-                    {wallets.map((w) => (
-                      <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Danh mục</Label>
-                <Select
-                  value={filter.categoryId ? String(filter.categoryId) : "all"}
-                  onValueChange={(v) => updateFilter({ categoryId: v === "all" ? undefined : Number(v) })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tất cả</SelectItem>
-                    {categories.map((c) => (
-                      <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Từ ngày</Label>
-                <Input
-                  type="date"
-                  value={filter.fromDate || ""}
-                  onChange={(e) => updateFilter({ fromDate: e.target.value || undefined })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Đến ngày</Label>
-                <Input
-                  type="date"
-                  value={filter.toDate || ""}
-                  onChange={(e) => updateFilter({ toDate: e.target.value || undefined })}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Tag</Label>
-                <Input
-                  value={filter.tag || ""}
-                  onChange={(e) => updateFilter({ tag: e.target.value.trim() || undefined })}
-                  placeholder="VD: di_choi"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Hoa don</Label>
-                <Select
-                  value={filter.hasReceipt === undefined ? "all" : filter.hasReceipt ? "yes" : "no"}
-                  onValueChange={(v) => updateFilter({ hasReceipt: v === "all" ? undefined : v === "yes" })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tất cả</SelectItem>
-                    <SelectItem value="yes">Có hóa đơn</SelectItem>
-                    <SelectItem value="no">Không có hóa đơn</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex items-end">
-                <Button variant="outline" onClick={clearFilters} className="w-full">
-                  <X className="size-4" /> Xóa bộ lọc
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <TransactionFilterPanel
+          filter={filter}
+          wallets={wallets}
+          categories={categories}
+          savedFilters={savedFilters}
+          onChange={updateFilter}
+          onClear={clearFilters}
+          onSaveCurrent={saveCurrentFilter}
+          onApplySaved={applySavedFilter}
+          onRemoveSaved={removeSavedFilter}
+        />
       )}
 
       {showTrash && (
-        <Card className="mb-4">
-          <CardContent className="p-4">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <p className="font-semibold">Thùng rác giao dịch</p>
-                <p className="text-sm text-muted-foreground">Khôi phục giao dịch sẽ tính lại số dư ví ngay.</p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={toggleTrash}>
-                <X className="size-4" />
-              </Button>
-            </div>
-            {trashLoading ? (
-              <p className="text-sm text-muted-foreground">Đang tải thùng rác...</p>
-            ) : trashItems.length === 0 ? (
-              <EmptyState title="Thùng rác trống" />
-            ) : (
-              <div className="space-y-2">
-                {trashItems.map((tx) => (
-                  <div key={tx.id} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{tx.description || tx.Category?.name || "(không mô tả)"}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatDate(tx.transactionDate)} · Xóa lúc {tx.deletedAt ? formatDate(tx.deletedAt) : "không rõ"}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 sm:justify-end">
-                      <span className={tx.type === "income" ? "font-semibold text-income" : "font-semibold text-expense"}>
-                        {formatCurrency(tx.amount, tx.Wallet?.currency)}
-                      </span>
-                      <Button size="sm" variant="outline" onClick={() => restoreTransaction(tx.id)}>
-                        <RotateCcw className="size-4" /> Khôi phục
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <TransactionTrashCard onClose={() => setShowTrash(false)} onRestored={() => load({ silent: true })} />
       )}
 
       {!loading && items.length > 0 && (

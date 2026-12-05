@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { accountService } from "@/services/accountService";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { getErrorMessage } from "@/lib/axios";
 import { formatDateTime } from "@/lib/utils";
+import { toastError } from "@/lib/notify";
 
 /** Nhac o moi trang khi tai khoan dang cho xoa (nguoi khac chiem phien cung bi lo ngay) */
 export function DeletionBanner() {
@@ -21,7 +21,7 @@ export function DeletionBanner() {
       await fetchMe();
       toast.success("Đã huỷ xoá tài khoản");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
