@@ -22,7 +22,7 @@ export const sendOtpEmail = async ({ to, code, purpose, displayName }) => {
 
   const html = `
     <div style="font-family: -apple-system, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #1f2937;">
-      <h2 style="color: #2563eb;">Xin chào ${displayName || "bạn"}!</h2>
+      <h2 style="color: #2563eb;">Xin chào ${escapeHtml(displayName || "bạn")}!</h2>
       <p>${intro}</p>
       <div style="background: #f3f4f6; border-radius: 8px; padding: 16px; text-align: center; margin: 24px 0;">
         <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #2563eb;">${code}</span>
