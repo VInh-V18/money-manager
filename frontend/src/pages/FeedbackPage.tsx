@@ -8,9 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { feedbackService } from "@/services/feedbackService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatDateTime } from "@/lib/utils";
 import type { Feedback } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const TYPE_LABELS: Record<Feedback["type"], string> = {
   feedback: "Góp ý",
@@ -34,7 +35,7 @@ export default function FeedbackPage() {
       const data = await feedbackService.list(1, 20);
       setItems(data.items);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -53,7 +54,7 @@ export default function FeedbackPage() {
       setForm({ type: "feedback", title: "", message: "" });
       toast.success("Đã gửi phản hồi");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSubmitting(false);
     }
@@ -84,8 +85,7 @@ export default function FeedbackPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>Tiêu đề</Label>
+              <FormField label="Tiêu đề">
                 <Input
                   value={form.title}
                   onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
@@ -93,9 +93,8 @@ export default function FeedbackPage() {
                   maxLength={150}
                   required
                 />
-              </div>
-              <div className="space-y-2">
-                <Label>Nội dung</Label>
+              </FormField>
+              <FormField label="Nội dung">
                 <Textarea
                   value={form.message}
                   onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))}
@@ -104,7 +103,7 @@ export default function FeedbackPage() {
                   rows={7}
                   required
                 />
-              </div>
+              </FormField>
               <Button type="submit" loading={submitting} className="w-full">
                 Gửi phản hồi
               </Button>

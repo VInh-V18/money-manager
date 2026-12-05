@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { walletService, type WalletMemberInfo } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import type { Wallet } from "@/types";
+import { toastError } from "@/lib/notify";
 
 const ROLE_LABEL = { editor: "Được ghi chép", viewer: "Chỉ xem" } as const;
 
@@ -23,7 +23,7 @@ export function WalletMembersDialog({ wallet, onClose }: { wallet: Wallet | null
     try {
       setMembers((await walletService.members(wallet.id)).members);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   }, [wallet]);
 
@@ -43,7 +43,7 @@ export function WalletMembersDialog({ wallet, onClose }: { wallet: Wallet | null
       setEmail("");
       await load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -55,7 +55,7 @@ export function WalletMembersDialog({ wallet, onClose }: { wallet: Wallet | null
       await walletService.updateMemberRole(wallet.id, m.id, next);
       await load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -65,7 +65,7 @@ export function WalletMembersDialog({ wallet, onClose }: { wallet: Wallet | null
       await walletService.removeMember(wallet.id, m.id);
       await load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 

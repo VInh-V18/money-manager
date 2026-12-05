@@ -16,9 +16,12 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { IconBubble } from "@/components/common/IconBubble";
 import { goalService } from "@/services/moduleServices";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, formatDate, toISODate } from "@/lib/utils";
 import type { Goal } from "@/types";
+import { DEFAULT_COLOR, GOAL_ICONS, PICKER_COLORS } from "@/lib/palettes";
+import { ColorPicker, IconPicker } from "@/components/common/Pickers";
+import { FieldGroup, FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const schema = z.object({
   name: z.string().min(1),
@@ -31,8 +34,6 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
-const ICONS = ["target", "plane", "home", "car", "graduation-cap", "heart", "gift", "rocket"];
-const COLORS = ["#3B82F6", "#10B981", "#F97316", "#EC4899", "#A855F7", "#0EA5E9", "#EF4444", "#FBBF24"];
 
 export default function GoalPage() {
   const [items, setItems] = useState<Goal[]>([]);
@@ -59,7 +60,7 @@ export default function GoalPage() {
       targetDate: "",
       startDate: toISODate(new Date()),
       icon: "target",
-      color: COLORS[0],
+      color: DEFAULT_COLOR,
     },
   });
 
@@ -68,7 +69,7 @@ export default function GoalPage() {
     try {
       setItems(await goalService.list());
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -95,7 +96,7 @@ export default function GoalPage() {
         targetDate: "",
         startDate: toISODate(new Date()),
         icon: "target",
-        color: COLORS[0],
+        color: DEFAULT_COLOR,
       });
     }
     setFormOpen(true);
@@ -114,7 +115,7 @@ export default function GoalPage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -127,7 +128,7 @@ export default function GoalPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
@@ -143,7 +144,7 @@ export default function GoalPage() {
       setAddAmount(0);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setAdding(false);
     }
@@ -163,7 +164,7 @@ export default function GoalPage() {
       setWithdrawAmount(0);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setWithdrawing(false);
     }
@@ -287,84 +288,55 @@ export default function GoalPage() {
             <DialogTitle>{editing ? "Sửa mục tiêu" : "Tạo mục tiêu mới"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Tên</Label>
+            <FormField label="Tên" error={errors.name?.message}>
               <Input {...register("name")} placeholder="VD: Du lịch Đà Nẵng" />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            </FormField>
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Cần">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="targetAmount"
+                    render={({ field }) => <CurrencyInput {...p} value={field.value} onChange={field.onChange} />}
+                  />
+                )}
+              </FormField>
+              <FormField label="Đã có">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="currentAmount"
+                    render={({ field }) => <CurrencyInput {...p} value={field.value} onChange={field.onChange} />}
+                  />
+                )}
+              </FormField>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Cần</Label>
-                <Controller
-                  control={control}
-                  name="targetAmount"
-                  render={({ field }) => <CurrencyInput value={field.value} onChange={field.onChange} />}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Đã có</Label>
-                <Controller
-                  control={control}
-                  name="currentAmount"
-                  render={({ field }) => <CurrencyInput value={field.value} onChange={field.onChange} />}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Bắt đầu</Label>
+              <FormField label="Bắt đầu">
                 <Input type="date" {...register("startDate")} />
-              </div>
-              <div className="space-y-2">
-                <Label>Hạn (tuỳ chọn)</Label>
+              </FormField>
+              <FormField label="Hạn (tuỳ chọn)">
                 <Input type="date" {...register("targetDate")} />
-              </div>
+              </FormField>
             </div>
 
-            <div className="space-y-2">
-              <Label>Icon</Label>
+            <FieldGroup label="Icon">
               <Controller
                 control={control}
                 name="icon"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {ICONS.map((ic) => (
-                      <button
-                        type="button"
-                        key={ic}
-                        onClick={() => field.onChange(ic)}
-                        className={`p-2 rounded-lg border ${field.value === ic ? "border-primary bg-primary/10" : "border-border"}`}
-                      >
-                        <IconBubble icon={ic} color="#6B7280" size="sm" />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <IconPicker options={GOAL_ICONS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
-            <div className="space-y-2">
-              <Label>Màu</Label>
+            <FieldGroup label="Màu">
               <Controller
                 control={control}
                 name="color"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {COLORS.map((c) => (
-                      <button
-                        type="button"
-                        key={c}
-                        onClick={() => field.onChange(c)}
-                        className={`size-8 rounded-full ${field.value === c ? "ring-2 ring-foreground ring-offset-2" : ""}`}
-                        style={{ background: c }}
-                      />
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <ColorPicker options={PICKER_COLORS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Hủy</Button>

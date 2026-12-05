@@ -21,8 +21,8 @@ import {
   type NetWorthKind,
   type NetWorthOverview,
 } from "@/services/netWorthService";
-import { getErrorMessage } from "@/lib/axios";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatCompact } from "@/lib/utils";
+import { toastError } from "@/lib/notify";
 
 interface FormState {
   kind: NetWorthKind;
@@ -34,13 +34,6 @@ interface FormState {
 }
 
 const STALE_DAYS = 90;
-const compact = (value: number) => {
-  const abs = Math.abs(value);
-  if (abs >= 1e9) return `${(value / 1e9).toFixed(1)} tỷ`;
-  if (abs >= 1e6) return `${(value / 1e6).toFixed(0)}tr`;
-  if (abs >= 1e3) return `${Math.round(value / 1e3)}k`;
-  return String(value);
-};
 
 /** Tai san rong: tong quan, bieu do theo thang, tai san / khoan vay ngoai vi */
 export default function NetWorthPage() {
@@ -56,7 +49,7 @@ export default function NetWorthPage() {
     try {
       setData(await netWorthService.overview());
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   }, []);
 
@@ -95,7 +88,7 @@ export default function NetWorthPage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSaving(false);
     }
@@ -109,7 +102,7 @@ export default function NetWorthPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -216,7 +209,7 @@ export default function NetWorthPage() {
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                       <XAxis dataKey="month" tickFormatter={(m: string) => `${m.slice(5)}/${m.slice(2, 4)}`} fontSize={12} />
-                      <YAxis tickFormatter={compact} fontSize={12} width={56} />
+                      <YAxis tickFormatter={formatCompact} fontSize={12} width={56} />
                       <Tooltip
                         formatter={(v: number, name: string) => [formatCurrency(v, currency), name === "netWorth" ? "Tài sản ròng" : name === "totalAssets" ? "Tổng tài sản" : "Tổng nợ"]}
                         labelFormatter={(m: string) => `Tháng ${m.slice(5)}/${m.slice(0, 4)}`}
@@ -254,7 +247,7 @@ export default function NetWorthPage() {
             <form onSubmit={save} className="space-y-4">
               <div className="space-y-1">
                 <Label>Nhóm</Label>
-                <Select value={form.category} onValueChange={(v) => v && setForm({ ...form, category: v as NetWorthCategory })}>
+                <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v as NetWorthCategory })}>
                   <SelectTrigger aria-label="Nhóm">
                     <SelectValue />
                   </SelectTrigger>

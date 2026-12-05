@@ -16,10 +16,13 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { IconBubble } from "@/components/common/IconBubble";
 import { templateService } from "@/services/moduleServices";
-import { walletService, categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency } from "@/lib/utils";
-import type { ExpenseTemplate, Wallet, Category } from "@/types";
+import type { ExpenseTemplate } from "@/types";
+import { DEFAULT_COLOR, PICKER_COLORS, TEMPLATE_ICONS } from "@/lib/palettes";
+import { ColorPicker, IconPicker } from "@/components/common/Pickers";
+import { FieldGroup, FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
+import { useReferenceData } from "@/hooks/useReferenceData";
 
 const schema = z.object({
   walletId: z.number().int().positive(),
@@ -33,13 +36,10 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
-const ICONS = ["coffee", "cup-soda", "utensils", "fuel", "shopping-cart", "bus", "bike", "pizza"];
-const COLORS = ["#3B82F6", "#10B981", "#F97316", "#EC4899", "#A855F7", "#0EA5E9", "#EF4444"];
 
 export default function TemplatePage() {
   const [items, setItems] = useState<ExpenseTemplate[]>([]);
-  const [wallets, setWallets] = useState<Wallet[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { wallets, categories } = useReferenceData();
   const [loading, setLoading] = useState(true);
   const [usingId, setUsingId] = useState<number | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -55,8 +55,8 @@ export default function TemplatePage() {
       name: "",
       defaultAmount: 0,
       type: "expense",
-      icon: ICONS[0],
-      color: COLORS[0],
+      icon: TEMPLATE_ICONS[0],
+      color: DEFAULT_COLOR,
       isPinned: false,
     },
   });
@@ -68,17 +68,13 @@ export default function TemplatePage() {
     try {
       setItems(await templateService.list());
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
   };
   useEffect(() => {
     load();
-    Promise.all([walletService.list(), categoryService.list()]).then(([w, c]) => {
-      setWallets(w.wallets);
-      setCategories(c);
-    }).catch(() => {});
   }, []);
 
   const openForm = (t: ExpenseTemplate | null) => {
@@ -101,8 +97,8 @@ export default function TemplatePage() {
         name: "",
         defaultAmount: 0,
         type: "expense",
-        icon: ICONS[0],
-        color: COLORS[0],
+        icon: TEMPLATE_ICONS[0],
+        color: DEFAULT_COLOR,
         isPinned: false,
       });
     }
@@ -126,7 +122,7 @@ export default function TemplatePage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -139,7 +135,7 @@ export default function TemplatePage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
@@ -152,7 +148,7 @@ export default function TemplatePage() {
       toast.success(`Đã tạo giao dịch "${t.name}"`);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setUsingId(null);
     }
@@ -240,11 +236,9 @@ export default function TemplatePage() {
             <DialogTitle>{editing ? "Sửa mẫu" : "Tạo mẫu mới"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Tên</Label>
+            <FormField label="Tên" error={errors.name?.message}>
               <Input {...register("name")} placeholder="VD: Cà phê, Trà sữa..." />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-            </div>
+            </FormField>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
@@ -263,16 +257,17 @@ export default function TemplatePage() {
                   )}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Số tiền mặc định</Label>
-                <Controller
-                  control={control}
-                  name="defaultAmount"
-                  render={({ field }) => (
-                    <CurrencyInput value={field.value} onChange={field.onChange} />
-                  )}
-                />
-              </div>
+              <FormField label="Số tiền mặc định">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="defaultAmount"
+                    render={({ field }) => (
+                      <CurrencyInput {...p} value={field.value} onChange={field.onChange} />
+                    )}
+                  />
+                )}
+              </FormField>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -315,48 +310,21 @@ export default function TemplatePage() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label>Icon</Label>
+            <FieldGroup label="Icon">
               <Controller
                 control={control}
                 name="icon"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {ICONS.map((ic) => (
-                      <button
-                        type="button"
-                        key={ic}
-                        onClick={() => field.onChange(ic)}
-                        className={`p-2 rounded-lg border ${field.value === ic ? "border-primary bg-primary/10" : "border-border"}`}
-                      >
-                        <IconBubble icon={ic} color="#6B7280" size="sm" />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <IconPicker options={TEMPLATE_ICONS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
-            <div className="space-y-2">
-              <Label>Màu</Label>
+            <FieldGroup label="Màu">
               <Controller
                 control={control}
                 name="color"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {COLORS.map((c) => (
-                      <button
-                        type="button"
-                        key={c}
-                        onClick={() => field.onChange(c)}
-                        className={`size-8 rounded-full ${field.value === c ? "ring-2 ring-foreground ring-offset-2" : ""}`}
-                        style={{ background: c }}
-                      />
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <ColorPicker options={PICKER_COLORS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
             <Controller
               control={control}

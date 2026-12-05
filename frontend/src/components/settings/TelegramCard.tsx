@@ -5,8 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { telegramService, type TelegramStatus } from "@/services/telegramService";
-import { getErrorMessage } from "@/lib/axios";
 import { openExternal } from "@/lib/native";
+import { toastError } from "@/lib/notify";
 
 const POLL_MS = 3000;
 const POLL_FOR_MS = 10 * 60 * 1000;
@@ -30,7 +30,7 @@ export function TelegramCard() {
       setStatus(s);
       return s;
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
       return null;
     }
   }, []);
@@ -59,7 +59,7 @@ export function TelegramCard() {
         } else if (Date.now() - startedAt > POLL_FOR_MS) stopPolling();
       }, POLL_MS);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -70,7 +70,7 @@ export function TelegramCard() {
     try {
       setStatus(await telegramService.update({ notify: !status.notify }));
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -80,7 +80,7 @@ export function TelegramCard() {
       setStatus(await telegramService.unlink());
       setConfirmUnlink(false);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }

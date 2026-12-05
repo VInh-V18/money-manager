@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { QrDialog } from "@/components/vietqr/QrDialog";
 import { vietQrService, type ReceivingAccount, type VietQr, type VietQrBank } from "@/services/vietQrService";
-import { getErrorMessage } from "@/lib/axios";
+import { toastError } from "@/lib/notify";
 
 /** Tai khoan nhan tien: dung de tao ma VietQR (nhan tien, thu no, chia tien nhom) */
 export function ReceivingAccountsCard() {
@@ -36,7 +36,7 @@ export function ReceivingAccountsCard() {
       setAccounts(list);
       setBanks(bankList);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -58,7 +58,7 @@ export function ReceivingAccountsCard() {
       setAccountName("");
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSaving(false);
     }
@@ -69,7 +69,7 @@ export function ReceivingAccountsCard() {
       await vietQrService.updateAccount(a.id, { isDefault: true });
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -81,7 +81,7 @@ export function ReceivingAccountsCard() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -95,7 +95,7 @@ export function ReceivingAccountsCard() {
       setQr(await vietQrService.receiveQr({ accountId: qrFor.id, ...(qrAmount ? { amount: qrAmount } : {}), ...(qrMessage.trim() ? { message: qrMessage.trim() } : {}) }));
       setQrFor(null);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -162,7 +162,7 @@ export function ReceivingAccountsCard() {
           <form onSubmit={add} className="space-y-4">
             <div className="space-y-1">
               <Label>Ngân hàng</Label>
-              <Select value={bankBin} onValueChange={(v) => v && setBankBin(v)}>
+              <Select value={bankBin} onValueChange={(v) => setBankBin(v)}>
                 <SelectTrigger aria-label="Ngân hàng">
                   <SelectValue placeholder="Chọn ngân hàng" />
                 </SelectTrigger>

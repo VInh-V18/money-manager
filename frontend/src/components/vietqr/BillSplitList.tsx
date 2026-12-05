@@ -8,8 +8,8 @@ import { Progress } from "@/components/ui/progress";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { QrDialog } from "./QrDialog";
 import { vietQrService, type BillSplit, type BillSplitParticipant, type VietQr } from "@/services/vietQrService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { toastError } from "@/lib/notify";
 
 interface Props {
   splits: BillSplit[];
@@ -27,7 +27,7 @@ export function BillSplitList({ splits, onChanged }: Props) {
     try {
       setQr({ data: await vietQrService.debtQr(p.debtId), name: p.name });
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoadingQr(null);
     }
@@ -42,7 +42,7 @@ export function BillSplitList({ splits, onChanged }: Props) {
       setDeleting(null);
       onChanged();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }

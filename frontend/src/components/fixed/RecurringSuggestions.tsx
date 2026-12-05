@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { fixedExpenseService, type RecurringSuggestion } from "@/services/moduleServices";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { toastError } from "@/lib/notify";
 
 /**
  * Goi y khoan chi lap lai phat hien tu lich su (vd Netflix moi thang) ->
@@ -36,7 +36,7 @@ export function RecurringSuggestions({ onCreated }: { onCreated: () => void }) {
       setItems((list) => list.filter((x) => x.key !== s.key));
       onCreated();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(null);
     }
@@ -48,7 +48,7 @@ export function RecurringSuggestions({ onCreated }: { onCreated: () => void }) {
       await fixedExpenseService.dismissSuggestion(s.key);
       setItems((list) => list.filter((x) => x.key !== s.key));
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(null);
     }

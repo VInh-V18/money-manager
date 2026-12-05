@@ -57,3 +57,23 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("form trong hộp thoại: mọi ô nhập có nhãn, bảng màu / icon có tên", async ({ page, request }) => {
+  const account = await signUpViaApi(request);
+  await signInViaUi(page, account.email);
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.goto("/goals");
+  await page.getByRole("button", { name: "Thêm mục tiêu" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  // FormField noi nhan voi o nhap -> tim duoc o nhap theo nhan
+  await expect(dialog.getByLabel("Tên")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Màu #3B82F6" })).toHaveAttribute("aria-pressed", "true");
+  await audit(page, "Form mục tiêu");
+
+  await page.goto("/transactions");
+  await page.getByRole("button", { name: "Bộ lọc" }).click();
+  await expect(page.getByLabel("Từ ngày")).toBeVisible();
+  await audit(page, "Bộ lọc giao dịch");
+});

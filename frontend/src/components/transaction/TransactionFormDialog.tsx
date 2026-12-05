@@ -13,10 +13,11 @@ import { transactionService } from "@/services/transactionService";
 import { aiService } from "@/services/aiService";
 import { categoryRuleService } from "@/services/categoryRuleService";
 import { walletService, categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { fetchAssetObjectUrl, isPrivateAsset } from "@/lib/assets";
 import { toISODate, currencyDecimals } from "@/lib/utils";
 import type { Transaction, Wallet, Category, SharedWallet } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const schema = z.object({
   type: z.enum(["income", "expense"]),
@@ -82,7 +83,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
       walletService
         .categoriesOf(sharedWallet.id)
         .then(setCategories)
-        .catch((e) => toast.error(getErrorMessage(e)));
+        .catch((e) => toastError(e));
       return;
     }
     Promise.all([walletService.list(), categoryService.list()])
@@ -90,7 +91,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
         setWallets(w.wallets.filter((x) => x.isActive));
         setCategories(c);
       })
-      .catch((e) => toast.error(getErrorMessage(e)));
+      .catch((e) => toastError(e));
   }, [open, sharedWallet]);
 
   useEffect(() => {
@@ -175,7 +176,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -239,7 +240,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
         toast.info(result.reason || "AI chưa tìm thấy danh mục phù hợp");
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "AI chưa phân loại được"));
+      toastError(err, "AI chưa phân loại được");
     } finally {
       setClassifying(false);
     }
@@ -263,7 +264,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
       }
       toast.success("AI đã điền thông tin từ hóa đơn");
     } catch (err) {
-      toast.error(getErrorMessage(err, "AI chưa đọc được hóa đơn"));
+      toastError(err, "AI chưa đọc được hóa đơn");
     } finally {
       setScanning(false);
     }
@@ -400,25 +401,21 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Ngày</Label>
+            <FormField label="Ngày">
               <Input type="date" {...register("transactionDate")} />
-            </div>
-            <div className="space-y-2">
-              <Label>Giờ</Label>
+            </FormField>
+            <FormField label="Giờ">
               <Input type="time" {...register("transactionTime")} />
-            </div>
+            </FormField>
           </div>
 
-          <div className="space-y-2">
-            <Label>Ghi chú</Label>
+          <FormField label="Ghi chú">
             <Textarea {...register("note")} rows={2} placeholder="Tùy chọn" />
-          </div>
+          </FormField>
 
-          <div className="space-y-2">
-            <Label>Tags</Label>
+          <FormField label="Tags">
             <Input {...register("tags")} placeholder="VD: di_choi, hoc_tap, gia_dinh" />
-          </div>
+          </FormField>
 
           <div className="space-y-2">
             <Label>Ảnh hóa đơn</Label>

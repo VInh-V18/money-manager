@@ -18,9 +18,9 @@ import {
   type BankSecret,
 } from "@/services/bankService";
 import { walletService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import type { Wallet } from "@/types";
+import { toastError } from "@/lib/notify";
 
 interface FormState {
   provider: BankProvider;
@@ -96,7 +96,7 @@ export function BankSyncCard() {
       setConnections(list);
       setWallets(walletData.wallets ?? []);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -150,7 +150,7 @@ export function BankSyncCard() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSaving(false);
     }
@@ -161,7 +161,7 @@ export function BankSyncCard() {
       const updated = await bankService.update(conn.id, { isActive: !conn.isActive });
       setConnections((list) => list.map((c) => (c.id === conn.id ? updated : c)));
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -173,7 +173,7 @@ export function BankSyncCard() {
       setRotating(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -188,7 +188,7 @@ export function BankSyncCard() {
       setDeleting(null);
       toast.success("Đã xoá kết nối");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -200,7 +200,7 @@ export function BankSyncCard() {
     try {
       setEvents(await bankService.events(conn.id, { limit: 50 }));
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
       setEvents([]);
     }
   };
@@ -213,7 +213,7 @@ export function BankSyncCard() {
       setEvents(await bankService.events(historyOf.id, { limit: 50 }));
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -302,7 +302,7 @@ export function BankSyncCard() {
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label>Dịch vụ</Label>
-                <Select value={form.provider} onValueChange={(v) => v && setForm((f) => ({ ...f, provider: v as BankProvider }))} disabled={!!editing}>
+                <Select value={form.provider} onValueChange={(v) => setForm((f) => ({ ...f, provider: v as BankProvider }))} disabled={!!editing}>
                   <SelectTrigger aria-label="Dịch vụ">
                     <SelectValue />
                   </SelectTrigger>
@@ -319,7 +319,7 @@ export function BankSyncCard() {
             </div>
             <div className="space-y-1">
               <Label>Ghi vào ví</Label>
-              <Select value={form.walletId} onValueChange={(v) => v && setForm((f) => ({ ...f, walletId: v }))}>
+              <Select value={form.walletId} onValueChange={(v) => setForm((f) => ({ ...f, walletId: v }))}>
                 <SelectTrigger aria-label="Ví mặc định">
                   <SelectValue />
                 </SelectTrigger>
@@ -356,7 +356,7 @@ export function BankSyncCard() {
                     onChange={(e) => setMapRow(i, { accountNumber: e.target.value })}
                     maxLength={40}
                   />
-                  <Select value={m.walletId} onValueChange={(v) => v && setMapRow(i, { walletId: v })}>
+                  <Select value={m.walletId} onValueChange={(v) => setMapRow(i, { walletId: v })}>
                     <SelectTrigger aria-label={`Ví cho tài khoản ${i + 1}`}>
                       <SelectValue placeholder="Ví" />
                     </SelectTrigger>

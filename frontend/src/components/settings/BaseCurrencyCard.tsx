@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { currencyService, type CurrencyList } from "@/services/currencyService";
-import { getErrorMessage } from "@/lib/axios";
 import { notifyWalletsChanged } from "@/lib/realtime";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { toastError } from "@/lib/notify";
 
 /** Chon tien te chinh: tong so du, bao cao, ngan sach duoc quy doi ve tien nay */
 export function BaseCurrencyCard() {
@@ -41,7 +41,7 @@ export function BaseCurrencyCard() {
       toast.success(result.message);
       setConfirming(false);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSaving(false);
     }

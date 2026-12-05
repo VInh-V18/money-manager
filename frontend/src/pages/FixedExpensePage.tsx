@@ -16,10 +16,11 @@ import { RecurringSuggestions } from "@/components/fixed/RecurringSuggestions";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { fixedExpenseService } from "@/services/moduleServices";
-import { walletService, categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, formatDate, toISODate } from "@/lib/utils";
-import type { FixedExpense, Wallet, Category, BudgetPeriod } from "@/types";
+import type { FixedExpense, BudgetPeriod } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
+import { useReferenceData } from "@/hooks/useReferenceData";
 
 const schema = z.object({
   walletId: z.number().int().positive(),
@@ -46,8 +47,7 @@ const FREQ_LABELS: Record<BudgetPeriod, string> = {
 
 export default function FixedExpensePage() {
   const [items, setItems] = useState<FixedExpense[]>([]);
-  const [wallets, setWallets] = useState<Wallet[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { wallets, categories } = useReferenceData({ categoryType: "expense" });
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -80,7 +80,7 @@ export default function FixedExpensePage() {
       const data = await fixedExpenseService.list();
       setItems(data);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -88,9 +88,6 @@ export default function FixedExpensePage() {
 
   useEffect(() => {
     load();
-    Promise.all([walletService.list(), categoryService.list("expense")])
-      .then(([w, c]) => { setWallets(w.wallets); setCategories(c); })
-      .catch(() => {});
   }, []);
 
   const openForm = (e: FixedExpense | null) => {
@@ -140,7 +137,7 @@ export default function FixedExpensePage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -153,7 +150,7 @@ export default function FixedExpensePage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
@@ -166,7 +163,7 @@ export default function FixedExpensePage() {
       toast.success(`Đã sinh ${res.generated || 0} giao dịch, ${res.warned || 0} cảnh báo`);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setGenerating(false);
     }
@@ -252,23 +249,21 @@ export default function FixedExpensePage() {
             <DialogTitle>{editing ? "Sửa chi cố định" : "Thêm chi cố định"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Tên</Label>
+            <FormField label="Tên" error={errors.name?.message}>
               <Input {...register("name")} placeholder="VD: Tiền nhà, Netflix..." />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-            </div>
+            </FormField>
 
-            <div className="space-y-2">
-              <Label>Số tiền</Label>
-              <Controller
-                control={control}
-                name="amount"
-                render={({ field }) => (
-                  <CurrencyInput value={field.value} onChange={field.onChange} />
-                )}
-              />
-              {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
-            </div>
+            <FormField label="Số tiền" error={errors.amount?.message}>
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="amount"
+                  render={({ field }) => (
+                    <CurrencyInput {...p} value={field.value} onChange={field.onChange} />
+                  )}
+                />
+              )}
+            </FormField>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
@@ -328,38 +323,34 @@ export default function FixedExpensePage() {
                   )}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Bắt đầu</Label>
+              <FormField label="Bắt đầu">
                 <Input type="date" {...register("startDate")} />
-              </div>
+              </FormField>
             </div>
 
             {freq === "monthly" && (
-              <div className="space-y-2">
-                <Label>Ngày trong tháng (1-31)</Label>
+              <FormField label="Ngày trong tháng (1-31)">
                 <Input
                   type="number"
                   min={1}
                   max={31}
                   {...register("dayOfMonth", { valueAsNumber: true })}
                 />
-              </div>
+              </FormField>
             )}
 
-            <div className="space-y-2">
-              <Label>Nhắc trước (ngày)</Label>
+            <FormField label="Nhắc trước (ngày)">
               <Input
                 type="number"
                 min={0}
                 max={30}
                 {...register("remindDaysBefore", { valueAsNumber: true })}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-2">
-              <Label>Ghi chú</Label>
+            <FormField label="Ghi chú">
               <Textarea {...register("note")} rows={2} />
-            </div>
+            </FormField>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Hủy</Button>

@@ -16,8 +16,11 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { IconBubble } from "@/components/common/IconBubble";
 import { categoryService } from "@/services/walletService";
 import { CategoryRulesSection } from "@/components/category/CategoryRulesSection";
-import { getErrorMessage } from "@/lib/axios";
 import type { Category } from "@/types";
+import { CATEGORY_ICONS, PICKER_COLORS } from "@/lib/palettes";
+import { ColorPicker, IconPicker } from "@/components/common/Pickers";
+import { FieldGroup } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const schema = z.object({
   name: z.string().min(1),
@@ -27,11 +30,6 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
-const COLORS = ["#EF4444", "#F97316", "#F59E0B", "#10B981", "#14B8A6", "#3B82F6", "#A855F7", "#EC4899", "#6B7280"];
-const ICONS = [
-  "utensils", "car", "home", "book", "music", "shopping-cart", "heart-pulse",
-  "users", "credit-card", "briefcase", "gift", "clock", "laptop", "shopping-bag",
-];
 
 export default function CategoryPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -44,7 +42,7 @@ export default function CategoryPage() {
 
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", type: "expense", icon: "folder", color: COLORS[0] },
+    defaultValues: { name: "", type: "expense", icon: "folder", color: PICKER_COLORS[0] },
   });
 
   const load = async () => {
@@ -53,7 +51,7 @@ export default function CategoryPage() {
       const data = await categoryService.list();
       setCategories(data);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -66,7 +64,7 @@ export default function CategoryPage() {
     if (cat) {
       reset({ name: cat.name, type: cat.type, icon: cat.icon, color: cat.color });
     } else {
-      reset({ name: "", type: activeTab, icon: ICONS[0], color: COLORS[0] });
+      reset({ name: "", type: activeTab, icon: CATEGORY_ICONS[0], color: PICKER_COLORS[0] });
     }
     setFormOpen(true);
   };
@@ -85,7 +83,7 @@ export default function CategoryPage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -98,7 +96,7 @@ export default function CategoryPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
@@ -208,56 +206,21 @@ export default function CategoryPage() {
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label>Icon</Label>
+            <FieldGroup label="Icon">
               <Controller
                 control={control}
                 name="icon"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {ICONS.map((ic) => (
-                      <button
-                        type="button"
-                        key={ic}
-                        onClick={() => field.onChange(ic)}
-                        aria-label={`Biểu tượng ${ic}`}
-                        aria-pressed={field.value === ic}
-                        className={`p-2 rounded-lg border transition ${
-                          field.value === ic ? "border-primary bg-primary/10" : "border-border"
-                        }`}
-                      >
-                        <IconBubble icon={ic} color="#6B7280" size="sm" />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <IconPicker options={CATEGORY_ICONS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
-            <div className="space-y-2">
-              <Label>Màu</Label>
+            <FieldGroup label="Màu">
               <Controller
                 control={control}
                 name="color"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {COLORS.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => field.onChange(c)}
-                        aria-label={`Màu ${c}`}
-                        aria-pressed={field.value === c}
-                        className={`size-8 rounded-full ring-offset-2 ${
-                          field.value === c ? "ring-2 ring-foreground" : ""
-                        }`}
-                        style={{ background: c }}
-                      />
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <ColorPicker options={PICKER_COLORS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Hủy</Button>

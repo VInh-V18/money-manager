@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { TransactionFormDialog } from "@/components/transaction/TransactionFormDialog";
 import { walletService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { onTransactionsChanged } from "@/lib/realtime";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import type { SharedWallet, Transaction } from "@/types";
+import { toastError } from "@/lib/notify";
 
 /** Thanh vien xem (va ghi, neu la editor) giao dich trong vi duoc chia se */
 export function SharedWalletDialog({ wallet, onClose }: { wallet: SharedWallet | null; onClose: () => void }) {
@@ -21,7 +20,7 @@ export function SharedWalletDialog({ wallet, onClose }: { wallet: SharedWallet |
     try {
       setItems((await walletService.history(wallet.id, 1, 50)).items);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   }, [wallet]);
 

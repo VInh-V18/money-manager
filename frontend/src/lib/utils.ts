@@ -5,7 +5,6 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Format số tiền VND */
 /**
  * Tien te mac dinh khi khong truyen (= tien te chinh cua nguoi dung). Tong so du,
  * bao cao, ngan sach deu tinh theo tien te chinh; so du/giao dich cua tung vi
@@ -15,7 +14,6 @@ let defaultCurrency = "VND";
 export const setDefaultCurrency = (currency?: string | null) => {
   defaultCurrency = (currency || "VND").toUpperCase();
 };
-export const getDefaultCurrency = () => defaultCurrency;
 
 export function formatCurrency(
   amount: number | string | null | undefined,
@@ -43,12 +41,19 @@ function toLocalDate(d: string | Date): Date {
 }
 
 /** Format số tiền ngắn gọn cho card thống kê: 1.5tr, 250k */
+/** 1 chu so thap phan kieu Viet Nam, bo ",0": 1.5 -> "1,5", 2.0 -> "2" */
+const oneDecimal = (n: number) => n.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+
+/**
+ * So tien rut gon cho truc bieu do / o nho: 950 | 15k | 1,5tr | 2 tỷ (giu dau am).
+ * Dung chung cho moi bieu do de cung 1 cach hien thi.
+ */
 export function formatCompact(amount: number | string | null | undefined): string {
   const n = Number(amount || 0);
   const abs = Math.abs(n);
   const sign = n < 0 ? "-" : "";
-  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1)}t`;
-  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}tr`;
+  if (abs >= 1_000_000_000) return `${sign}${oneDecimal(abs / 1_000_000_000)} tỷ`;
+  if (abs >= 1_000_000) return `${sign}${oneDecimal(abs / 1_000_000)}tr`;
   if (abs >= 1_000) return `${sign}${Math.round(abs / 1_000)}k`;
   return `${sign}${Math.round(abs)}`;
 }
