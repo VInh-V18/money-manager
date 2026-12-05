@@ -3,7 +3,7 @@ import { MessageSquarePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -71,20 +71,21 @@ export default function FeedbackPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={submit} className="space-y-4">
-              <div className="space-y-2">
-                <Label>Loại phản hồi</Label>
-                <Select
-                  value={form.type}
-                  onValueChange={(type) => setForm((current) => ({ ...current, type: type as Feedback["type"] }))}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="feedback">Góp ý</SelectItem>
-                    <SelectItem value="bug">Báo lỗi</SelectItem>
-                    <SelectItem value="feature_request">Đề xuất chức năng</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <FormField label="Loại phản hồi">
+                {(p) => (
+                  <Select
+                    value={form.type}
+                    onValueChange={(type) => setForm((current) => ({ ...current, type: type as Feedback["type"] }))}
+                  >
+                    <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="feedback">Góp ý</SelectItem>
+                      <SelectItem value="bug">Báo lỗi</SelectItem>
+                      <SelectItem value="feature_request">Đề xuất chức năng</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              </FormField>
               <FormField label="Tiêu đề">
                 <Input
                   value={form.title}

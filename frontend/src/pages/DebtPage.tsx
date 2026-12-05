@@ -355,22 +355,23 @@ export default function DebtPage() {
             <DialogTitle>{editing ? "Sửa nợ" : "Thêm khoản nợ"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Loại</Label>
-              <Controller
-                control={control}
-                name="type"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="owed_by_me">Tôi đi vay (nợ người khác)</SelectItem>
-                      <SelectItem value="owed_to_me">Người khác nợ tôi</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
+            <FormField label="Loại">
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="type"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="owed_by_me">Tôi đi vay (nợ người khác)</SelectItem>
+                        <SelectItem value="owed_to_me">Người khác nợ tôi</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              )}
+            </FormField>
 
             <div className="grid grid-cols-2 gap-3">
               <FormField label="Người" error={errors.personName?.message}>
@@ -401,23 +402,24 @@ export default function DebtPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Loại lãi</Label>
-                <Controller
-                  control={control}
-                  name="interestType"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Không lãi</SelectItem>
-                        <SelectItem value="simple">Lãi đơn</SelectItem>
-                        <SelectItem value="compound">Lãi kép</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
+              <FormField label="Loại lãi">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="interestType"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Không lãi</SelectItem>
+                          <SelectItem value="simple">Lãi đơn</SelectItem>
+                          <SelectItem value="compound">Lãi kép</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
               <FormField label="Lãi suất (%/năm)" error={errors.interestRate?.message}>
                 <Input
                   type="number"
@@ -452,17 +454,16 @@ export default function DebtPage() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Số tiền</Label>
+            <FormField label="Số tiền">
               <CurrencyInput value={payAmount} onChange={setPayAmount} className="text-xl h-12" />
-            </div>
+            </FormField>
             <div className="space-y-2">
-              <Label>Ví ({payingDebt?.type === "owed_by_me" ? "trừ" : "cộng"} tiền)</Label>
+              <Label htmlFor="debt-page-1">Ví ({payingDebt?.type === "owed_by_me" ? "trừ" : "cộng"} tiền)</Label>
               <Select
                 value={payWalletId ? String(payWalletId) : "none"}
                 onValueChange={(v) => setPayWalletId(v === "none" ? null : Number(v))}
               >
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="debt-page-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Không cập nhật ví</SelectItem>
                   {wallets.map((w) => (

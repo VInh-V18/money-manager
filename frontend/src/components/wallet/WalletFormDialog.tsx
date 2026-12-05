@@ -151,32 +151,34 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Loại ví">
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="type"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger {...p}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(TYPE_LABELS).map(([k, v]) => (
+                          <SelectItem key={k} value={k}>{v}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              )}
+            </FormField>
             <div className="space-y-2">
-              <Label>Loại ví</Label>
-              <Controller
-                control={control}
-                name="type"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(TYPE_LABELS).map(([k, v]) => (
-                        <SelectItem key={k} value={k}>{v}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Số dư ban đầu</Label>
+              <Label htmlFor="wallet-initial-balance">Số dư ban đầu</Label>
               <Controller
                 control={control}
                 name="initialBalance"
                 render={({ field }) => (
                   <CurrencyInput
+                    id="wallet-initial-balance"
                     value={field.value}
                     onChange={field.onChange}
                     disabled={isEdit}
@@ -205,23 +207,17 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
             <Textarea {...register("note")} placeholder="Tùy chọn" rows={2} />
           </FormField>
 
-          <div className="space-y-2">
-            <Label>Ngưỡng cảnh báo số dư thấp</Label>
-            <Controller
-              control={control}
-              name="lowBalanceThreshold"
-              render={({ field }) => (
-                <CurrencyInput
-                  value={field.value || 0}
-                  onChange={(value) => field.onChange(value > 0 ? value : null)}
-                  placeholder="0"
-                />
-              )}
-            />
-            <p className="text-xs text-muted-foreground">
-              Để 0 nếu không muốn nhận cảnh báo số dư thấp cho ví này.
-            </p>
-          </div>
+          <FormField label="Ngưỡng cảnh báo số dư thấp" hint="Để 0 nếu không muốn nhận cảnh báo số dư thấp cho ví này.">
+            {(p) => (
+              <Controller
+                control={control}
+                name="lowBalanceThreshold"
+                render={({ field }) => (
+                  <CurrencyInput {...p} value={field.value || 0} onChange={(value) => field.onChange(value > 0 ? value : null)} placeholder="0" />
+                )}
+              />
+            )}
+          </FormField>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>

@@ -9,7 +9,7 @@ import {
   startPasskeyRegistration,
 } from "../services/passkeyService.js";
 import { ok, created } from "../utils/response.js";
-import { badRequest } from "../utils/errors.js";
+import { badRequest, unauthorizedError } from "../utils/errors.js";
 import {
   signUpService,
   signInService,
@@ -38,7 +38,13 @@ import {
 import crypto from "crypto";
 import { createOAuthCode, consumeOAuthCode } from "../utils/oauthCodeStore.js";
 import env from "../config/env.js";
+import { writeActivityLog } from "../services/activityLogService.js";
+import { deleteFileByUrl, saveUploadedImage } from "../services/fileService.js";
 import { safeEqual } from "../utils/tokenHash.js";
+
+/** Nhat ky thao tac bao mat tren chinh tai khoan (Cai dat -> Hoat dong) */
+const logAccountAction = (req, action, payload = {}) =>
+  writeActivityLog({ userId: req.user.id, action, entityType: "user", entityId: req.user.id, payload, ipAddress: req.ip });
 
 const COOKIE_OPTS = {
   httpOnly: true,
@@ -196,9 +202,7 @@ export const exchangeOAuthCode = asyncHandler(async (req, res) => {
   if (!code) throw badRequest("Thiếu code");
 
   const tokens = await consumeOAuthCode(code);
-  if (!tokens) {
-    return res.status(400).json({ success: false, message: "Code không hợp lệ hoặc đã hết hạn" });
-  }
+  if (!tokens) throw badRequest("Code không hợp lệ hoặc đã hết hạn");
 
   if (tokens.requires2FA) {
     return ok(res, { requires2FA: true, twoFactorToken: tokens.twoFactorToken }, "Nhập mã xác thực 2 bước");
@@ -216,11 +220,7 @@ export const signOut = asyncHandler(async (req, res) => {
 
 export const refreshToken = asyncHandler(async (req, res) => {
   const token = req.cookies?.refreshToken;
-  if (!token) {
-    return res
-      .status(401)
-      .json({ success: false, message: "Không có refresh token" });
-  }
+  if (!token) throw unauthorizedError("Không có refresh token");
   let result;
   try {
     result = await refreshTokenService(token);
@@ -279,26 +279,13 @@ export const updateProfile = asyncHandler(async (req, res) => {
 });
 
 export const changePassword = asyncHandler(async (req, res) => {
-  const { writeActivityLog } = await import("../services/activityLogService.js");
   await changePasswordService(req.user.id, req.body);
-  await writeActivityLog({
-    userId: req.user.id,
-    action: "change_password",
-    entityType: "user",
-    entityId: req.user.id,
-    payload: { allSessionsRevoked: true },
-    ipAddress: req.ip,
-  });
+  await logAccountAction(req, "change_password", { allSessionsRevoked: true });
   return ok(res, null, "Đổi mật khẩu thành công. Hãy đăng nhập lại.");
 });
 
 export const uploadAvatar = asyncHandler(async (req, res) => {
-  if (!req.file) {
-    return res
-      .status(400)
-      .json({ success: false, message: "Không có file upload" });
-  }
-  const { saveUploadedImage, deleteFileByUrl } = await import("../services/fileService.js");
+  if (!req.file) throw badRequest("Không có file upload");
   const previous = req.user.avatarUrl;
   const { id, url } = await saveUploadedImage(req.user.id, "avatar", req.file);
   await req.user.update({ avatarUrl: url, avatarId: id });
@@ -324,16 +311,8 @@ export const revokeSession = asyncHandler(async (req, res) => {
 });
 
 export const revokeOtherSessions = asyncHandler(async (req, res) => {
-  const { writeActivityLog } = await import("../services/activityLogService.js");
   const data = await revokeOtherSessionsService(req.user.id, req.cookies?.refreshToken);
-  await writeActivityLog({
-    userId: req.user.id,
-    action: "revoke_other_sessions",
-    entityType: "user",
-    entityId: req.user.id,
-    payload: { revokedCount: data.revokedCount },
-    ipAddress: req.ip,
-  });
+  await logAccountAction(req, "revoke_other_sessions", { revokedCount: data.revokedCount });
   return ok(res, data, "Đã đăng xuất các thiết bị khác");
 });
 
@@ -355,17 +334,9 @@ export const setup2FA = asyncHandler(async (req, res) => {
 });
 
 export const enable2FAHandler = asyncHandler(async (req, res) => {
-  const { writeActivityLog } = await import("../services/activityLogService.js");
   const { token } = req.body;
   const data = await enable2FA(req.user.id, token);
-  await writeActivityLog({
-    userId: req.user.id,
-    action: "enable_2fa",
-    entityType: "user",
-    entityId: req.user.id,
-    payload: {},
-    ipAddress: req.ip,
-  });
+  await logAccountAction(req, "enable_2fa");
   return ok(
     res,
     data,
@@ -374,23 +345,16 @@ export const enable2FAHandler = asyncHandler(async (req, res) => {
 });
 
 export const disable2FAHandler = asyncHandler(async (req, res) => {
-  const { writeActivityLog } = await import("../services/activityLogService.js");
   const { password } = req.body;
   const data = await disable2FA(req.user.id, password);
-  await writeActivityLog({
-    userId: req.user.id,
-    action: "disable_2fa",
-    entityType: "user",
-    entityId: req.user.id,
-    payload: {},
-    ipAddress: req.ip,
-  });
+  await logAccountAction(req, "disable_2fa");
   return ok(res, data, "Đã tắt 2FA");
 });
 
 export const regenerateBackupCodesHandler = asyncHandler(async (req, res) => {
   const { password } = req.body;
   const data = await regenerateBackupCodes(req.user.id, password);
+  await logAccountAction(req, "regenerate_backup_codes");
   return ok(res, data, "Tạo lại backup codes thành công. Backup codes cũ đã bị huỷ");
 });
 

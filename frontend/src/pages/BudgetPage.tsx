@@ -6,7 +6,7 @@ import { Plus, Pencil, Trash2, AlertTriangle, PiggyBank, Sparkles } from "lucide
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/avatar";
@@ -374,49 +374,51 @@ export default function BudgetPage() {
             </FormField>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Chu kỳ</Label>
-                <Controller
-                  control={control}
-                  name="period"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(PERIOD_LABELS).map(([k, v]) => (
-                          <SelectItem key={k} value={k}>{v}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
+              <FormField label="Chu kỳ">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="period"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(PERIOD_LABELS).map(([k, v]) => (
+                            <SelectItem key={k} value={k}>{v}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
               <FormField label="Bắt đầu">
                 <Input type="date" {...register("startDate")} />
               </FormField>
             </div>
 
-            <div className="space-y-2">
-              <Label>Danh mục (tuỳ chọn)</Label>
-              <Controller
-                control={control}
-                name="categoryId"
-                render={({ field }) => (
-                  <Select
-                    value={field.value ? String(field.value) : "all"}
-                    onValueChange={(v) => field.onChange(v === "all" ? null : Number(v))}
-                  >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Tất cả danh mục</SelectItem>
-                      {categories.map((c) => (
-                        <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
+            <FormField label="Danh mục (tuỳ chọn)">
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="categoryId"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ? String(field.value) : "all"}
+                      onValueChange={(v) => field.onChange(v === "all" ? null : Number(v))}
+                    >
+                      <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Tất cả danh mục</SelectItem>
+                        {categories.map((c) => (
+                          <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              )}
+            </FormField>
 
             <FormField label="Cảnh báo khi đạt (%)">
               <Input type="number" min={0} max={100} {...register("warnThreshold", { valueAsNumber: true })} />

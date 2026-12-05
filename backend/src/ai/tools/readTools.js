@@ -27,6 +27,7 @@ import {
   capList,
 } from "./helpers.js";
 import { foldText } from "../../utils/text.js";
+import { toBool } from "../../utils/flags.js";
 
 const txTypeArg = z.enum(["income", "expense"]);
 
@@ -65,7 +66,7 @@ const getFinancialOverview = {
       FinancialGoal.findAll({ where: { userId, status: "active" }, raw: true }),
       Debt.findAll({ where: { userId, status: { [Op.ne]: "paid" } }, raw: true }),
     ]);
-    const counted = wallets.filter((w) => w.isActive !== false && w.isActive !== 0 && !w.excludeFromTotal);
+    const counted = wallets.filter((w) => toBool(w.isActive, true) && !toBool(w.excludeFromTotal));
     const totalBalance = n(counted.reduce((s, w) => s + Number(w.balance), 0));
     const avgDailyExpense30 = n(last30.expense / 30);
     return {

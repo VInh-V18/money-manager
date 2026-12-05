@@ -134,47 +134,47 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Ví nguồn</Label>
-              <Controller
-                control={control}
-                name="fromWalletId"
-                render={({ field }) => (
-                  <Select value={String(field.value || "")} onValueChange={(value) => field.onChange(Number(value))}>
-                    <SelectTrigger><SelectValue placeholder="Chọn ví nguồn" /></SelectTrigger>
-                    <SelectContent>
-                      {activeWallets.map((wallet) => (
-                        <SelectItem key={wallet.id} value={String(wallet.id)}>
-                          {wallet.name} - {formatCurrency(wallet.balance, wallet.currency)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.fromWalletId && <p className="text-xs text-destructive">{errors.fromWalletId.message}</p>}
-            </div>
+            <FormField label="Ví nguồn" error={errors.fromWalletId?.message}>
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="fromWalletId"
+                  render={({ field }) => (
+                    <Select value={String(field.value || "")} onValueChange={(value) => field.onChange(Number(value))}>
+                      <SelectTrigger {...p}><SelectValue placeholder="Chọn ví nguồn" /></SelectTrigger>
+                      <SelectContent>
+                        {activeWallets.map((wallet) => (
+                          <SelectItem key={wallet.id} value={String(wallet.id)}>
+                            {wallet.name} - {formatCurrency(wallet.balance, wallet.currency)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              )}
+            </FormField>
 
-            <div className="space-y-2">
-              <Label>Ví nhận</Label>
-              <Controller
-                control={control}
-                name="toWalletId"
-                render={({ field }) => (
-                  <Select value={String(field.value || "")} onValueChange={(value) => field.onChange(Number(value))}>
-                    <SelectTrigger><SelectValue placeholder="Chọn ví nhận" /></SelectTrigger>
-                    <SelectContent>
-                      {activeWallets.map((wallet) => (
-                        <SelectItem key={wallet.id} value={String(wallet.id)}>
-                          {wallet.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.toWalletId && <p className="text-xs text-destructive">{errors.toWalletId.message}</p>}
-            </div>
+            <FormField label="Ví nhận" error={errors.toWalletId?.message}>
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="toWalletId"
+                  render={({ field }) => (
+                    <Select value={String(field.value || "")} onValueChange={(value) => field.onChange(Number(value))}>
+                      <SelectTrigger {...p}><SelectValue placeholder="Chọn ví nhận" /></SelectTrigger>
+                      <SelectContent>
+                        {activeWallets.map((wallet) => (
+                          <SelectItem key={wallet.id} value={String(wallet.id)}>
+                            {wallet.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              )}
+            </FormField>
           </div>
 
           {fromWallet && (
@@ -211,7 +211,7 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
 
           {crossCurrency && (
             <div className="space-y-2 rounded-md border border-dashed p-3">
-              <Label>
+              <Label htmlFor="wallet-transfer-to-amount">
                 Số tiền ví nhận được ({toCurrency})
               </Label>
               <Controller
@@ -219,6 +219,7 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
                 name="toAmount"
                 render={({ field }) => (
                   <CurrencyInput
+                    id="wallet-transfer-to-amount"
                     value={field.value ?? ""}
                     onChange={(value) => {
                       setToAmountTouched(true);

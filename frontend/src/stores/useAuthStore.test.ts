@@ -93,6 +93,15 @@ describe("đăng xuất từ xa", () => {
     expect(useAuthStore.getState().user).toBeNull();
     expect(disconnectSocket).toHaveBeenCalled();
     expect(localStorage.getItem("mm:lastUser")).toBeNull();
-    expect(toast.warning).toHaveBeenCalledWith("Mật khẩu vừa được đổi, hãy đăng nhập lại.");
+    expect(toast.warning).toHaveBeenCalledWith("Mật khẩu vừa được đổi, hãy đăng nhập lại.", { id: "force-sign-out" });
+  });
+
+  it("socket và phản hồi HTTP cùng báo đăng xuất -> dùng chung 1 thông báo (cùng id)", () => {
+    vi.mocked(toast.warning).mockClear();
+    useAuthStore.setState({ accessToken: "tok", user: user as never });
+    revoked.handler!({ reason: "password_changed" });
+    useAuthStore.getState().forceSignOut("Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới.");
+    const ids = vi.mocked(toast.warning).mock.calls.map((call) => (call[1] as { id?: string } | undefined)?.id);
+    expect(ids).toEqual(["force-sign-out", "force-sign-out"]);
   });
 });

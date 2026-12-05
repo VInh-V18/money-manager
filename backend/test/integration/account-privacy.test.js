@@ -81,11 +81,11 @@ describe("Tải toàn bộ dữ liệu (ZIP)", () => {
 describe("Xoá tài khoản", () => {
   it("cần mật khẩu đúng hoặc vừa đăng nhập lại; hẹn xoá sau 7 ngày; huỷ được", async () => {
     const { user, auth } = await createUser({ hashedPassword: await hashPassword("Secret#123") });
-    await api().post("/api/account/deletion").set(auth).send({ confirm: "XOA" }).expect(401);
-    await api().post("/api/account/deletion").set(auth).send({ confirm: "XOA", password: "sai" }).expect(401);
+    await api().post("/api/account/deletion").set(auth).send({ confirm: "XOA" }).expect(403);
+    await api().post("/api/account/deletion").set(auth).send({ confirm: "XOA", password: "sai" }).expect(400);
     await api().post("/api/account/deletion").set(auth).send({ confirm: "khong", password: "Secret#123" }).expect(400);
     const stale = await sessionAuth(user.id, 30 * 60 * 1000);
-    await api().post("/api/account/deletion").set(stale).send({ confirm: "XOA" }).expect(401);
+    await api().post("/api/account/deletion").set(stale).send({ confirm: "XOA" }).expect(403);
 
     const res = await api().post("/api/account/deletion").set(auth).send({ confirm: "xoa", password: "Secret#123" }).expect(200);
     const scheduledAt = new Date(res.body.data.scheduledAt).getTime();

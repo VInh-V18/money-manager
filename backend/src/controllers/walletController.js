@@ -117,10 +117,7 @@ export const deleteWallet = asyncHandler(async (req, res) => {
   // check con giao dich active khong
   const txCount = await Transaction.count({ where: { walletId: wallet.id } });
   if (txCount > 0) {
-    return res.status(400).json({
-      success: false,
-      message: `Ví này còn ${txCount} giao dịch. Hãy tắt hoạt động thay vì xóa, hoặc xóa các giao dịch trước.`,
-    });
+    throw badRequest(`Ví này còn ${txCount} giao dịch. Hãy tắt hoạt động thay vì xóa, hoặc xóa các giao dịch trước.`);
   }
 
   const transferCount = await WalletTransfer.count({

@@ -142,8 +142,7 @@ export default function ForgotPasswordPage() {
 
           {step === "password" && (
             <form onSubmit={submitPassword} className="space-y-4">
-              <div className="space-y-2">
-                <Label>Mật khẩu mới</Label>
+              <FormField label="Mật khẩu mới" hint="Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.">
                 <Input
                   type="password"
                   value={newPassword}
@@ -151,10 +150,7 @@ export default function ForgotPasswordPage() {
                   minLength={8}
                   required
                 />
-                <p className="text-xs text-muted-foreground">
-                  Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
-                </p>
-              </div>
+              </FormField>
               <Button type="submit" className="w-full" loading={loading}>
                 Đặt lại mật khẩu
               </Button>

@@ -189,7 +189,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     get().clearState();
     cacheUser(null);
     if (typeof caches !== "undefined") void caches.delete("api-cache").catch(() => undefined);
-    toast.warning(message);
+    // cung 1 id: socket "session:revoked" va phan hoi HTTP cung bao 1 viec -> chi hien 1 thong bao
+    toast.warning(message, { id: "force-sign-out" });
   },
 
   fetchMe: async () => {

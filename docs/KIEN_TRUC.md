@@ -33,6 +33,7 @@ Một request đi qua: `routes/` (rate limit, `protectedRoute`, `validate(schema
 ### Quy ước
 
 - **Lỗi**: ném `badRequest / notFoundError / forbiddenError / conflictError / tooManyRequests` (`utils/errors.js`), message tiếng Việt. `asyncHandler` + `errorMiddleware` trả `{ success: false, message, errors? }`. Không `res.status(...).json(...)` tay trong controller.
+  - `401` chỉ dành cho "chưa đăng nhập / token hỏng": frontend gặp 401 sẽ tự refresh token rồi gửi lại. Nhập sai mật khẩu để **xác nhận lại** trên route đã đăng nhập (tắt 2FA, xoá tài khoản...) trả `400`; thiếu xác nhận trả `403`.
 - **Response**: `ok(res, data, message?)`, `created(res, data, message?)`.
 - **Quyền sở hữu** (chống IDOR) — luôn qua `services/ownershipService.js`:
   - route `/:id` của tài nguyên cá nhân: `findOwnedOrThrow(Model, req.params.id, req.user.id)` (404 / 403);
@@ -142,3 +143,4 @@ CI (`.github/workflows/ci.yml`) chạy: backend (ESLint, `node --check`, typeche
 | Select bị xoá giá trị / `Number("") = 0` | Radix gọi `onValueChange("")` | Dùng `Select` trong `components/ui/select.tsx` |
 | Webhook ngân hàng bị 429 hàng loạt | Giới hạn theo IP, đối tác dùng chung IP | Webhook được loại khỏi limiter IP, đếm theo token |
 | Test ALTER ENUM lỗi "Data truncated" trên MySQL strict | Còn dòng mang giá trị sắp bị bỏ | Đổi dữ liệu trước khi thu hẹp ENUM |
+| Ví đã tắt / định phí đã tắt vẫn bị tính vào số liệu AI | Truy vấn `raw: true` trả cột BOOLEAN là `0/1`, so `=== false` luôn sai | Đọc cờ từ row thô qua `toBool()` (`utils/flags.js`) |

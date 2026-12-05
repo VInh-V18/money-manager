@@ -26,7 +26,7 @@ import {
   parseCsvRecords,
   csvEscape,
 } from "../../src/services/exportService.js";
-import { summarizeBalances } from "../../src/services/walletService.js";
+import { summarizeBalancesConverted } from "../../src/services/currencyService.js";
 import { daysBetween } from "../../src/utils/date.js";
 
 afterAll(() => sequelize.close());
@@ -85,12 +85,12 @@ describe("Ví: tiền tệ, xóa, tắt hoạt động", () => {
     expect(overview.body.data.balancesByCurrency.USD).toBe(100);
   });
 
-  it("summarizeBalances chịu được dữ liệu raw (isActive = 0/1) và cộng bằng cent", () => {
-    const r = summarizeBalances([
+  it("summarizeBalancesConverted chịu được dữ liệu raw (isActive = 0/1) và cộng bằng cent", () => {
+    const r = summarizeBalancesConverted([
       { balance: "0.1", currency: "VND", isActive: 1 },
       { balance: "0.2", currency: "VND", isActive: 1 },
       { balance: "50", currency: "VND", isActive: 0 },
-    ]);
+    ], { baseCurrency: "VND", rates: new Map([["VND", 1]]) });
     expect(r.totalBalance).toBe(0.3);
   });
 

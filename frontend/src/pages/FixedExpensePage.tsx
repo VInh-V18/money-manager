@@ -6,7 +6,7 @@ import { Plus, Pencil, Trash2, Repeat, PlayCircle, Calendar } from "lucide-react
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/avatar";
@@ -266,63 +266,66 @@ export default function FixedExpensePage() {
             </FormField>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Ví</Label>
-                <Controller
-                  control={control}
-                  name="walletId"
-                  render={({ field }) => (
-                    <Select value={String(field.value || "")} onValueChange={(v) => field.onChange(Number(v))}>
-                      <SelectTrigger><SelectValue placeholder="Chọn ví" /></SelectTrigger>
-                      <SelectContent>
-                        {wallets.map((w) => (
-                          <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Danh mục</Label>
-                <Controller
-                  control={control}
-                  name="categoryId"
-                  render={({ field }) => (
-                    <Select
-                      value={field.value ? String(field.value) : ""}
-                      onValueChange={(v) => field.onChange(v ? Number(v) : null)}
-                    >
-                      <SelectTrigger><SelectValue placeholder="Chọn" /></SelectTrigger>
-                      <SelectContent>
-                        {categories.map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
+              <FormField label="Ví">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="walletId"
+                    render={({ field }) => (
+                      <Select value={String(field.value || "")} onValueChange={(v) => field.onChange(Number(v))}>
+                        <SelectTrigger {...p}><SelectValue placeholder="Chọn ví" /></SelectTrigger>
+                        <SelectContent>
+                          {wallets.map((w) => (
+                            <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
+              <FormField label="Danh mục">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="categoryId"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value ? String(field.value) : ""}
+                        onValueChange={(v) => field.onChange(v ? Number(v) : null)}
+                      >
+                        <SelectTrigger {...p}><SelectValue placeholder="Chọn" /></SelectTrigger>
+                        <SelectContent>
+                          {categories.map((c) => (
+                            <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Tần suất</Label>
-                <Controller
-                  control={control}
-                  name="frequency"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(FREQ_LABELS).map(([k, v]) => (
-                          <SelectItem key={k} value={k}>{v}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
+              <FormField label="Tần suất">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="frequency"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(FREQ_LABELS).map(([k, v]) => (
+                            <SelectItem key={k} value={k}>{v}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
               <FormField label="Bắt đầu">
                 <Input type="date" {...register("startDate")} />
               </FormField>

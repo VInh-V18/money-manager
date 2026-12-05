@@ -19,7 +19,7 @@ import { CategoryRulesSection } from "@/components/category/CategoryRulesSection
 import type { Category } from "@/types";
 import { CATEGORY_ICONS, PICKER_COLORS } from "@/lib/palettes";
 import { ColorPicker, IconPicker } from "@/components/common/Pickers";
-import { FieldGroup } from "@/components/common/FormField";
+import { FieldGroup, FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 
 const schema = z.object({
@@ -188,22 +188,23 @@ export default function CategoryPage() {
             </div>
 
             {!editing && (
-              <div className="space-y-2">
-                <Label>Loại</Label>
-                <Controller
-                  control={control}
-                  name="type"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="expense">Chi tiêu</SelectItem>
-                        <SelectItem value="income">Thu nhập</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
+              <FormField label="Loại">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="type"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="expense">Chi tiêu</SelectItem>
+                          <SelectItem value="income">Thu nhập</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
             )}
 
             <FieldGroup label="Icon">

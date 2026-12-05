@@ -152,9 +152,7 @@ export const exportBackupJson = asyncHandler(async (req, res) => {
 
 // === Restore JSON backup ===
 export const restoreBackupJson = asyncHandler(async (req, res) => {
-  if (!req.file?.buffer) {
-    return res.status(400).json({ success: false, message: "Vui lòng chọn file backup JSON" });
-  }
+  if (!req.file?.buffer) throw badRequest("Vui lòng chọn file backup JSON");
   const text = req.file.buffer.toString("utf8");
   let backup;
   try {

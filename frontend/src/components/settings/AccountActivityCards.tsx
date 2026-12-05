@@ -9,6 +9,7 @@ import { toastError } from "@/lib/notify";
 import { cn, formatDateTime } from "@/lib/utils";
 import { useAuthStore } from "@/stores/useAuthStore";
 import type { ActivityLog, AuthSession, LoginHistory } from "@/types";
+import { describeActivity } from "@/lib/activityLabels";
 
 /** Thiet bi dang dang nhap (thu hoi phien), lich su dang nhap co loc trang thai, nhat ky hoat dong */
 export function AccountActivityCards() {
@@ -184,8 +185,7 @@ export function AccountActivityCards() {
               <div key={item.id} className="flex items-start justify-between gap-3 rounded-lg border p-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
-                    {item.action} · {item.entityType}
-                    {item.entityId ? <span className="text-muted-foreground"> #{item.entityId}</span> : null}
+                    {describeActivity(item)}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {item.ipAddress || "Không rõ IP"} · {formatDateTime(item.createdAt)}

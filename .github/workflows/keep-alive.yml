@@ -1,9 +1,13 @@
 name: Keep Render Alive
 
+# Render goi mien phi ngu sau 15 phut khong co request -> ping 14 phut/lan de lan mo app dau tien khong phai cho.
 on:
   schedule:
     - cron: "*/14 * * * *"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   ping:
@@ -11,7 +15,7 @@ jobs:
     steps:
       - name: Ping Render backend
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://money-manager-l168.onrender.com/api/health)
+          STATUS=$(curl -s -m 90 -o /dev/null -w "%{http_code}" "${{ vars.PROD_API_URL || 'https://money-manager-l168.onrender.com' }}/api/health")
           echo "Health check status: $STATUS"
           if [ "$STATUS" != "200" ]; then
             echo "Warning: backend returned $STATUS"

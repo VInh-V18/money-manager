@@ -27,7 +27,7 @@ import {
   WalletMember,
   sequelize,
 } from "../models/index.js";
-import { AppError, badRequest } from "../utils/errors.js";
+import { badRequest, forbiddenError } from "../utils/errors.js";
 import { comparePassword } from "../utils/bcrypt.js";
 import { formatDate } from "../utils/date.js";
 import { exportTransactionsToCsv, exportUserBackupJson } from "./exportService.js";
@@ -152,13 +152,13 @@ const assertReauthenticated = async (user, { password, sessionId }) => {
   if (password) {
     /** @type {any} */
     const full = await User.findByPk(user.id, { attributes: ["id", "hashedPassword"] });
-    if (!(await comparePassword(password, full.hashedPassword))) throw new AppError("Mật khẩu không đúng", 401);
+    if (!(await comparePassword(password, full.hashedPassword))) throw badRequest("Mật khẩu không đúng");
     return;
   }
   /** @type {any} */
   const session = sessionId ? await RefreshToken.findOne({ where: { id: sessionId, userId: user.id }, attributes: ["createdAt"] }) : null;
   if (!session || Date.now() - new Date(session.createdAt).getTime() > RECENT_LOGIN_MS) {
-    throw new AppError("Nhập mật khẩu, hoặc đăng nhập lại rồi thực hiện trong 10 phút", 401);
+    throw forbiddenError("Nhập mật khẩu, hoặc đăng nhập lại rồi thực hiện trong 10 phút");
   }
 };
 

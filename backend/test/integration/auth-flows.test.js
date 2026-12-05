@@ -11,7 +11,7 @@ vi.mock("../../src/services/mailService.js", () => ({
 
 const { api, parallel } = await import("../helpers/factory.js");
 const env = (await import("../../src/config/env.js")).default;
-const { sequelize, User, Otp, RefreshToken, LoginHistory, TwoFactorBackupCode } = await import("../../src/models/index.js");
+const { sequelize, User, Otp, RefreshToken, LoginHistory, TwoFactorBackupCode, ActivityLog } = await import("../../src/models/index.js");
 const { hashPassword } = await import("../../src/utils/bcrypt.js");
 const { hashToken } = await import("../../src/utils/tokenHash.js");
 
@@ -284,5 +284,80 @@ describe("OAuth", () => {
       env.GOOGLE_CLIENT_ID = original.id;
       env.GOOGLE_CLIENT_SECRET = original.secret;
     }
+  });
+});
+
+const bearer = (res) => ({ Authorization: `Bearer ${res.body.data.accessToken}` });
+const wrongTotp = (secret) => (totpFor(secret) === "000000" ? "111111" : "000000");
+
+describe("Quản lý 2FA khi đã đăng nhập", () => {
+  it("setup → bật bằng mã đúng → 10 mã dự phòng; tạo lại mã và tắt đều cần mật khẩu", async () => {
+    const user = await makeUser();
+    const auth = bearer(await signIn(user.username));
+
+    const setup = await api().get("/api/auth/2fa/setup").set(auth);
+    expect(setup.status).toBe(200);
+    const { secret, qrCodeDataUrl } = setup.body.data;
+    expect(qrCodeDataUrl).toMatch(/^data:image\/png;base64,/);
+
+    expect((await api().post("/api/auth/2fa/enable").set(auth).send({ token: wrongTotp(secret) })).status).toBe(400);
+    const enabled = await api().post("/api/auth/2fa/enable").set(auth).send({ token: totpFor(secret) });
+    expect(enabled.status).toBe(200);
+    const oldCodes = enabled.body.data.backupCodes;
+    expect(new Set(oldCodes).size).toBe(10);
+    expect(await TwoFactorBackupCode.count({ where: { userId: user.id } })).toBe(10);
+    expect((await api().get("/api/auth/2fa/setup").set(auth)).status).toBe(400);
+
+    // Sai mat khau tra 400 chu khong phai 401: 401 lam frontend tuong het phien va tu refresh token
+    const wrong = { password: "Sai@123456" };
+    expect((await api().post("/api/auth/2fa/backup-codes/regenerate").set(auth).send(wrong)).status).toBe(400);
+    const regen = await api().post("/api/auth/2fa/backup-codes/regenerate").set(auth).send({ password: PASSWORD });
+    expect(regen.status).toBe(200);
+    const newCodes = regen.body.data.backupCodes;
+
+    const challenge = (await signIn(user.username)).body.data.twoFactorToken;
+    const verify = (token) => api().post("/api/auth/2fa/verify").send({ twoFactorToken: challenge, token, useBackup: true });
+    expect((await verify(oldCodes[0])).status).toBe(401);
+    expect((await verify(newCodes[0])).status).toBe(200);
+
+    expect((await api().post("/api/auth/2fa/disable").set(auth).send(wrong)).status).toBe(400);
+    expect((await api().post("/api/auth/2fa/disable").set(auth).send({ password: PASSWORD })).status).toBe(200);
+    await user.reload();
+    expect(user.twoFactorEnabled).toBe(false);
+    expect(user.twoFactorSecret).toBeNull();
+    expect(await TwoFactorBackupCode.count({ where: { userId: user.id } })).toBe(0);
+    const plain = await signIn(user.username);
+    expect(plain.body.data.requires2FA).toBeFalsy();
+    expect(plain.body.data.accessToken).toBeTruthy();
+
+    const actions = (await ActivityLog.findAll({ where: { userId: user.id }, order: [["id", "ASC"]] })).map((l) => l.action);
+    expect(actions).toEqual(["enable_2fa", "regenerate_backup_codes", "disable_2fa"]);
+  });
+});
+
+describe("Đổi mật khẩu", () => {
+  it("sai mật khẩu hiện tại, mật khẩu yếu hoặc trùng mật khẩu cũ → 400", async () => {
+    const user = await makeUser();
+    const auth = bearer(await signIn(user.username));
+    const change = (body) => api().put("/api/auth/change-password").set(auth).send(body);
+    expect((await change({ currentPassword: "Sai@123456", newPassword: "MoiHon@2027" })).status).toBe(400);
+    expect((await change({ currentPassword: PASSWORD, newPassword: "abcdefgh" })).status).toBe(400);
+    expect((await change({ currentPassword: PASSWORD, newPassword: PASSWORD })).status).toBe(400);
+    expect((await signIn(user.username)).status).toBe(200);
+  });
+
+  it("thành công: thu hồi mọi phiên, mật khẩu cũ hết dùng được, có nhật ký", async () => {
+    const user = await makeUser();
+    const first = await signIn(user.username);
+    const second = await signIn(user.username);
+    const res = await api().put("/api/auth/change-password").set(bearer(first))
+      .send({ currentPassword: PASSWORD, newPassword: "MoiHon@2027" });
+    expect(res.status).toBe(200);
+    expect(await RefreshToken.count({ where: { userId: user.id, revoked: false } })).toBe(0);
+    const refresh = await api().post("/api/auth/refresh").set("Cookie", `refreshToken=${cookieOf(second)}`);
+    expect(refresh.status).toBe(401);
+    expect((await signIn(user.username)).status).toBe(401);
+    expect((await signIn(user.username, "MoiHon@2027")).status).toBe(200);
+    expect(await ActivityLog.count({ where: { userId: user.id, action: "change_password" } })).toBe(1);
   });
 });

@@ -105,7 +105,7 @@ export const changePasswordService = async (userId, { currentPassword, newPasswo
       },
       { transaction: dbTx }
     );
-    // logout het thiet bi khac
+    // dang xuat MOI thiet bi, ke ca thiet bi dang dung (frontend chuyen ve trang dang nhap)
     await RefreshToken.update(
       { revoked: true, revokedAt: new Date() },
       { where: { userId, revoked: false }, transaction: dbTx }

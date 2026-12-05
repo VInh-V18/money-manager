@@ -76,4 +76,15 @@ test("form trong hộp thoại: mọi ô nhập có nhãn, bảng màu / icon c�
   await page.getByRole("button", { name: "Bộ lọc" }).click();
   await expect(page.getByLabel("Từ ngày")).toBeVisible();
   await audit(page, "Bộ lọc giao dịch");
+
+  await page.getByRole("button", { name: "Thêm giao dịch" }).first().click();
+  const txDialog = page.getByRole("dialog");
+  await expect(txDialog.getByLabel(/Số tiền/)).toBeVisible();
+  await audit(page, "Form giao dịch");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/wallets");
+  await page.getByRole("button", { name: "Thêm ví" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Số dư ban đầu")).toBeVisible();
+  await audit(page, "Form ví");
 });

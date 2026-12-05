@@ -2,8 +2,10 @@ FROM node:22-alpine AS build
 
 WORKDIR /app
 
-ARG VITE_API_URL=http://localhost:5001/api
-ARG VITE_BACKEND_URL=http://localhost:5001
+# De trong (mac dinh): app goi /api va /socket.io cung ten mien, nginx chuyen tiep sang backend.
+# Chi dat khi backend nam o ten mien khac (va phai la https, theo CSP connect-src).
+ARG VITE_API_URL=
+ARG VITE_BACKEND_URL=
 ENV VITE_API_URL=$VITE_API_URL
 ENV VITE_BACKEND_URL=$VITE_BACKEND_URL
 

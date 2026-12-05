@@ -54,7 +54,7 @@ export const disable2FA = async (userId, password) => {
   if (!user.twoFactorEnabled) throw badRequest("2FA chưa được bật");
 
   const isPasswordValid = await comparePassword(password, user.hashedPassword);
-  if (!isPasswordValid) throw unauthorizedError("Mật khẩu không đúng");
+  if (!isPasswordValid) throw badRequest("Mật khẩu không đúng");
 
   await user.update({ twoFactorEnabled: false, twoFactorSecret: null, twoFactorLastStep: null });
   await TwoFactorBackupCode.destroy({ where: { userId } });
@@ -120,7 +120,7 @@ export const regenerateBackupCodes = async (userId, password) => {
   if (!user.twoFactorEnabled) throw badRequest("2FA chưa được bật");
 
   const isPasswordValid = await comparePassword(password, user.hashedPassword);
-  if (!isPasswordValid) throw unauthorizedError("Mật khẩu không đúng");
+  if (!isPasswordValid) throw badRequest("Mật khẩu không đúng");
 
   await TwoFactorBackupCode.destroy({ where: { userId } });
   const backupCodes = await _generateBackupCodes(userId);

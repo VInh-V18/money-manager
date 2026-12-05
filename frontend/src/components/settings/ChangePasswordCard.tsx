@@ -1,12 +1,12 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { authService } from "@/services/authService";
 import { toastError } from "@/lib/notify";
+import { useAuthStore } from "@/stores/useAuthStore";
 
 const passwordSchema = z.object({
   currentPassword: z.string().min(1),
@@ -20,7 +20,7 @@ const passwordSchema = z.object({
 });
 type PasswordForm = z.infer<typeof passwordSchema>;
 
-/** Doi mat khau (backend thu hoi cac phien khac) */
+/** Doi mat khau (backend thu hoi moi phien -> dang nhap lai) */
 export function ChangePasswordCard() {
   const passwordForm = useForm<PasswordForm>({
     resolver: zodResolver(passwordSchema),
@@ -30,8 +30,9 @@ export function ChangePasswordCard() {
   const changePassword = async (data: PasswordForm) => {
     try {
       await authService.changePassword(data.currentPassword, data.newPassword);
-      toast.success("Đổi mật khẩu thành công. Hãy đăng nhập lại.");
       passwordForm.reset();
+      // Backend da thu hoi MOI phien (ke ca phien nay) -> dang xuat ngay, khong doi lan goi API sau bi 401
+      useAuthStore.getState().forceSignOut("Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới.");
     } catch (err) {
       toastError(err);
     }

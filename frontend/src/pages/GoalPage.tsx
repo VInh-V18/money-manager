@@ -6,7 +6,7 @@ import { Minus, Plus, Pencil, Trash2, Target, CheckCircle2, Wallet as WalletIcon
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
@@ -352,10 +352,9 @@ export default function GoalPage() {
           <DialogHeader>
             <DialogTitle>Bỏ thêm tiền vào "{addingTo?.name}"</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <Label>Số tiền</Label>
+          <FormField label="Số tiền">
             <CurrencyInput value={addAmount} onChange={setAddAmount} className="text-xl h-12" />
-          </div>
+          </FormField>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddingTo(null)}>Hủy</Button>
             <Button onClick={handleAddToGoal} loading={adding} disabled={addAmount <= 0}>
@@ -374,8 +373,9 @@ export default function GoalPage() {
             <div className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
               Hiện có: {formatCurrency(withdrawingFrom?.currentAmount || 0)}
             </div>
-            <Label>Số tiền rút</Label>
-            <CurrencyInput value={withdrawAmount} onChange={setWithdrawAmount} className="text-xl h-12" />
+            <FormField label="Số tiền rút">
+              <CurrencyInput value={withdrawAmount} onChange={setWithdrawAmount} className="text-xl h-12" />
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setWithdrawingFrom(null)}>Hủy</Button>

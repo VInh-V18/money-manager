@@ -314,49 +314,53 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
             )}
           />
 
-          <div className="space-y-2">
-            <Label>Số tiền {walletCurrency !== "VND" && <span className="text-muted-foreground">({walletCurrency})</span>}</Label>
-            <Controller
-              control={control}
-              name="amount"
-              render={({ field }) => (
-                <CurrencyInput
-                  value={field.value}
-                  onChange={field.onChange}
-                  decimals={currencyDecimals(walletCurrency)}
-                  placeholder="0"
-                  className="text-2xl font-bold h-14"
-                />
-              )}
-            />
-            {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Ví</Label>
+          <FormField
+            label={<>Số tiền {walletCurrency !== "VND" && <span className="text-muted-foreground">({walletCurrency})</span>}</>}
+            error={errors.amount?.message}
+          >
+            {(p) => (
               <Controller
                 control={control}
-                name="walletId"
+                name="amount"
                 render={({ field }) => (
-                  <Select value={String(field.value || "")} onValueChange={(v) => field.onChange(Number(v))}>
-                    <SelectTrigger><SelectValue placeholder="Chọn ví" /></SelectTrigger>
-                    <SelectContent>
-                      {wallets.map((w) => (
-                        <SelectItem key={w.id} value={String(w.id)}>
-                          {w.name}
-                          {w.currency && w.currency !== "VND" ? ` (${w.currency})` : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <CurrencyInput
+                    {...p}
+                    value={field.value}
+                    onChange={field.onChange}
+                    decimals={currencyDecimals(walletCurrency)}
+                    placeholder="0"
+                    className="text-2xl font-bold h-14"
+                  />
                 )}
               />
-              {errors.walletId && <p className="text-xs text-destructive">{errors.walletId.message}</p>}
-            </div>
+            )}
+          </FormField>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField label="Ví" error={errors.walletId?.message}>
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="walletId"
+                  render={({ field }) => (
+                    <Select value={String(field.value || "")} onValueChange={(v) => field.onChange(Number(v))}>
+                      <SelectTrigger {...p}><SelectValue placeholder="Chọn ví" /></SelectTrigger>
+                      <SelectContent>
+                        {wallets.map((w) => (
+                          <SelectItem key={w.id} value={String(w.id)}>
+                            {w.name}
+                            {w.currency && w.currency !== "VND" ? ` (${w.currency})` : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              )}
+            </FormField>
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <Label>Danh mục</Label>
+                <Label htmlFor="transaction-form-dialog-1">Danh mục</Label>
                 {!sharedWallet && (
                   <Button type="button" variant="ghost" size="sm" onClick={classifyCategory} loading={classifying}>
                     AI phân loại
@@ -374,7 +378,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
                       field.onChange(v ? Number(v) : null);
                     }}
                   >
-                    <SelectTrigger><SelectValue placeholder="Chọn danh mục" /></SelectTrigger>
+                    <SelectTrigger id="transaction-form-dialog-1"><SelectValue placeholder="Chọn danh mục" /></SelectTrigger>
                     <SelectContent>
                       {filteredCats.map((c) => (
                         <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
@@ -419,7 +423,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
 
           <div className="space-y-2">
             <Label>Ảnh hóa đơn</Label>
-            <Input type="file" accept="image/*" onChange={handleReceiptChange} />
+            <Input type="file" accept="image/*" aria-label="Ảnh hóa đơn" onChange={handleReceiptChange} />
             {receiptPreview && (
               <div className="space-y-2 overflow-hidden rounded-lg border p-2">
                 <img src={receiptPreview} alt="Ảnh hóa đơn" className="max-h-48 w-full object-contain bg-muted" />

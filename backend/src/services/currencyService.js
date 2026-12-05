@@ -5,6 +5,7 @@ import { ExchangeRate, Transaction, User, Wallet, sequelize } from "../models/in
 import { formatDate, today } from "../utils/date.js";
 import { fromCents, toCents } from "../utils/money.js";
 import { logger } from "../utils/logger.js";
+import { toBool } from "../utils/flags.js";
 
 /** Tien te ho tro (ma ISO 4217). decimals: so chu so le khi hien thi/nhap. */
 export const SUPPORTED_CURRENCIES = [
@@ -120,7 +121,7 @@ export const summarizeBalancesConverted = (wallets, { baseCurrency = DEFAULT_BAS
   const base = normalize(baseCurrency);
   const cents = new Map();
   for (const w of wallets) {
-    if (w.isActive === false || w.isActive === 0 || w.excludeFromTotal) continue;
+    if (!toBool(w.isActive, true) || toBool(w.excludeFromTotal)) continue;
     const cur = normalize(w.currency);
     cents.set(cur, (cents.get(cur) || 0) + toCents(w.balance));
   }

@@ -4,6 +4,7 @@ import { Category, Debt, FinancialGoal, FixedExpense, Transaction, Wallet } from
 import { addDays, daysBetween, endOfMonth, formatDate, startOfMonth, today } from "../utils/date.js";
 import { calculateBudgetsSummary } from "../services/budgetService.js";
 import { summarizeUserBalances } from "../services/currencyService.js";
+import { toBool } from "../utils/flags.js";
 
 const toNumber = (value) => Number(value || 0);
 const money = (value) => Math.round(toNumber(value));
@@ -117,17 +118,24 @@ export const getFinancialContext = async (userId) => {
   const normalizedWallets = wallets.map((wallet) => ({
     ...wallet,
     balance: money(wallet.balance),
+    isActive: toBool(wallet.isActive, true),
+    excludeFromTotal: toBool(wallet.excludeFromTotal),
+  }));
+  const normalizedFixedExpenses = fixedExpenses.map((item) => ({
+    ...item,
+    amount: money(item.amount),
+    isActive: toBool(item.isActive, true),
   }));
 
   // vi dang hoat dong, khong excludeFromTotal; vi ngoai te quy doi ve tien te chinh
   const { totalBalance, balancesByCurrency, baseCurrency } = await summarizeUserBalances(userId, normalizedWallets);
-  const activeWallets = normalizedWallets.filter((wallet) => wallet.isActive !== false);
+  const activeWallets = normalizedWallets.filter((wallet) => wallet.isActive);
   const spend30 = cashflow30.expense;
   const avgDailySpend30 = spend30 ? Math.round(spend30 / 30) : 0;
   const runwayDays = avgDailySpend30 ? Math.floor(totalBalance / avgDailySpend30) : null;
-  const monthlyFixedExpenseEstimate = fixedExpenses.reduce((sum, item) => {
-    const amount = money(item.amount);
-    if (item.isActive === false) return sum;
+  const monthlyFixedExpenseEstimate = normalizedFixedExpenses.reduce((sum, item) => {
+    const { amount } = item;
+    if (!item.isActive) return sum;
     if (item.frequency === "weekly") return sum + amount * 4;
     if (item.frequency === "yearly") return sum + Math.round(amount / 12);
     if (item.frequency === "daily") return sum + amount * 30;
@@ -209,7 +217,7 @@ export const getFinancialContext = async (userId) => {
       paidAmount: money(debt.paidAmount),
       remaining: money(debt.amount) - money(debt.paidAmount),
     })),
-    fixedExpenses: fixedExpenses.map((item) => ({ ...item, amount: money(item.amount) })),
+    fixedExpenses: normalizedFixedExpenses,
     categoryBreakdown30,
     aiSignals: {
       topExpenseCategories30,
