@@ -1,30 +1,28 @@
-import { useEffect, useRef, useState, useCallback } from "react";
-import { DatabaseBackup, FileDown, FileSpreadsheet, FileText, FileUp } from "lucide-react";
+import { useEffect, useState, useCallback } from "react";
 import {
   ResponsiveContainer,
   BarChart,
   Bar,
-  PieChart,
-  Pie,
-  Cell,
   CartesianGrid,
   XAxis,
   YAxis,
   Tooltip,
   Legend,
 } from "recharts";
-import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { PageHeader } from "@/components/common/PageHeader";
+import { CashflowForecastCard } from "@/components/report/CashflowForecastCard";
 import { EmptyState } from "@/components/common/EmptyState";
-import { reportService, downloadBlob } from "@/services/reportService";
-import { getErrorMessage } from "@/lib/axios";
+import { reportService } from "@/services/reportService";
 import { onTransactionsChanged } from "@/lib/realtime";
-import { formatCurrency, toISODate } from "@/lib/utils";
+import { formatCurrency, toISODate, formatCompact } from "@/lib/utils";
 import type { ForecastData, MonthlyComparison, RangeReport, DailyStat, WeeklyStat } from "@/types";
+import { toastError } from "@/lib/notify";
+import { CategoryPieCard } from "@/components/report/CategoryPieCard";
+import { ReportDataActions, type ImportErrorItem } from "@/components/report/ReportDataActions";
 
 const PRESETS = [
   { label: "Hôm nay", days: 0 },
@@ -40,7 +38,6 @@ const healthMeta = {
   risk: { label: "Rủi ro", color: "bg-destructive", text: "text-destructive" },
 } as const;
 
-type ImportErrorItem = { line: number; reason: string };
 
 export default function ReportPage() {
   const [range, setRange] = useState({
@@ -54,9 +51,6 @@ export default function ReportPage() {
   const [forecast, setForecast] = useState<ForecastData | null>(null);
   const [importErrors, setImportErrors] = useState<ImportErrorItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [exporting, setExporting] = useState<"excel" | "csv" | "pdf" | "backup" | "restore" | "csv-import" | null>(null);
-  const restoreInputRef = useRef<HTMLInputElement>(null);
-  const csvInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     if (!silent) setLoading(true);
@@ -74,7 +68,7 @@ export default function ReportPage() {
       setComparison(c);
       setForecast(f);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       if (!silent) setLoading(false);
     }
@@ -99,77 +93,6 @@ export default function ReportPage() {
     }
   };
 
-  const handleExport = async (kind: "excel" | "csv" | "pdf") => {
-    setExporting(kind);
-    try {
-      const fn =
-        kind === "excel"
-          ? reportService.exportExcel
-          : kind === "csv"
-            ? reportService.exportCsv
-            : reportService.exportPdf;
-      const ext = kind === "excel" ? "xlsx" : kind;
-      const res = await fn(range.from, range.to);
-      downloadBlob(new Blob([res.data]), `bao-cao-${range.from}_${range.to}.${ext}`);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setExporting(null);
-    }
-  };
-
-  const handleBackup = async () => {
-    setExporting("backup");
-    try {
-      const res = await reportService.exportBackupJson();
-      downloadBlob(new Blob([res.data], { type: "application/json" }), `money-manager-backup-${toISODate(new Date())}.json`);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setExporting(null);
-    }
-  };
-
-  const handleRestoreFile = async (file?: File) => {
-    if (!file) return;
-    if (!window.confirm("Restore sẽ nhập thêm dữ liệu từ file backup vào tài khoản hiện tại. Tiếp tục?")) {
-      return;
-    }
-    setExporting("restore");
-    try {
-      const result = await reportService.restoreBackupJson(file);
-      toast.success(
-        `Đã restore: ${result.wallets || 0} ví, ${result.categories || 0} danh mục, ${result.transactions || 0} giao dịch`
-      );
-      void load({ silent: true });
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setExporting(null);
-      if (restoreInputRef.current) restoreInputRef.current.value = "";
-    }
-  };
-
-  const handleCsvFile = async (file?: File) => {
-    if (!file) return;
-    setExporting("csv-import");
-    try {
-      const result = await reportService.importTransactionsCsv(file);
-      setImportErrors(result.errors || []);
-      toast.success(
-        `Đã import ${result.imported} giao dịch` +
-          (result.skipped ? `, bỏ qua ${result.skipped} dòng trùng` : "") +
-          (result.failed ? `, ${result.failed} dòng lỗi` : "")
-      );
-      void load({ silent: true });
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setExporting(null);
-      if (csvInputRef.current) csvInputRef.current.value = "";
-    }
-  };
-
   // top 8 expense categories cho pie
   const expensePie = (report?.byCategory || [])
     .filter((c) => c.type === "expense")
@@ -186,52 +109,21 @@ export default function ReportPage() {
         description="Phân tích thu chi và xuất Excel/PDF"
       />
 
+      <CashflowForecastCard />
+
       {/* Range picker + presets */}
       <Card className="mb-6">
         <CardContent className="p-5">
           <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] items-end">
             <div className="space-y-2">
-              <Label>Từ ngày</Label>
-              <Input type="date" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
+              <Label htmlFor="report-from">Từ ngày</Label>
+              <Input id="report-from" type="date" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
             </div>
             <div className="space-y-2">
-              <Label>Đến ngày</Label>
-              <Input type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
+              <Label htmlFor="report-to">Đến ngày</Label>
+              <Input id="report-to" type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => handleExport("excel")} loading={exporting === "excel"}>
-                <FileSpreadsheet className="size-4" /> Excel
-              </Button>
-              <Button variant="outline" onClick={() => handleExport("csv")} loading={exporting === "csv"}>
-                <FileDown className="size-4" /> CSV
-              </Button>
-              <Button variant="outline" onClick={() => csvInputRef.current?.click()} loading={exporting === "csv-import"}>
-                <FileUp className="size-4" /> Import CSV
-              </Button>
-              <Button variant="outline" onClick={() => handleExport("pdf")} loading={exporting === "pdf"}>
-                <FileText className="size-4" /> PDF
-              </Button>
-              <Button variant="outline" onClick={handleBackup} loading={exporting === "backup"}>
-                <DatabaseBackup className="size-4" /> Backup
-              </Button>
-              <Button variant="outline" onClick={() => restoreInputRef.current?.click()} loading={exporting === "restore"}>
-                <FileUp className="size-4" /> Restore
-              </Button>
-              <input
-                ref={csvInputRef}
-                type="file"
-                accept="text/csv,.csv"
-                className="hidden"
-                onChange={(event) => void handleCsvFile(event.target.files?.[0])}
-              />
-              <input
-                ref={restoreInputRef}
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={(event) => void handleRestoreFile(event.target.files?.[0])}
-              />
-            </div>
+            <ReportDataActions range={range} onDataChanged={() => void load({ silent: true })} onImportErrors={setImportErrors} />
           </div>
 
           <div className="flex flex-wrap gap-2 mt-4">
@@ -426,7 +318,7 @@ export default function ReportPage() {
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                     <XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} fontSize={11} />
                     <YAxis
-                      tickFormatter={(v) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(0)}tr` : v >= 1000 ? `${v / 1000}k` : v)}
+                      tickFormatter={formatCompact}
                       fontSize={11}
                     />
                     <Tooltip
@@ -461,7 +353,7 @@ export default function ReportPage() {
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                     <XAxis dataKey="weekStart" tickFormatter={(d) => d.slice(5)} fontSize={11} />
                     <YAxis
-                      tickFormatter={(v) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(0)}tr` : v >= 1000 ? `${v / 1000}k` : v)}
+                      tickFormatter={formatCompact}
                       fontSize={11}
                     />
                     <Tooltip
@@ -489,77 +381,8 @@ export default function ReportPage() {
 
           {/* Pie charts */}
           <div className="grid gap-4 md:grid-cols-2">
-            <Card>
-              <CardHeader><CardTitle>Cơ cấu chi tiêu</CardTitle></CardHeader>
-              <CardContent>
-                {expensePie.length === 0 ? (
-                  <EmptyState title="Chưa có chi tiêu" />
-                ) : (
-                  <div className="mx-auto h-[280px] w-full max-w-[360px] min-w-0 overflow-hidden">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
-                      <Pie
-                        data={expensePie}
-                        dataKey="total"
-                        nameKey={(d) => d.category?.name || "Khác"}
-                        cx="50%"
-                        cy="46%"
-                        outerRadius="66%"
-                        innerRadius="38%"
-                      >
-                        {expensePie.map((c, i) => (
-                          <Cell key={i} fill={c.category?.color || "#6B7280"} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(v: number) => formatCurrency(v)} />
-                      <Legend
-                        iconSize={10}
-                        align="center"
-                        verticalAlign="bottom"
-                        wrapperStyle={{ fontSize: 12, left: 0, right: 0 }}
-                      />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle>Cơ cấu thu nhập</CardTitle></CardHeader>
-              <CardContent>
-                {incomePie.length === 0 ? (
-                  <EmptyState title="Chưa có thu nhập" />
-                ) : (
-                  <div className="mx-auto h-[280px] w-full max-w-[360px] min-w-0 overflow-hidden">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
-                      <Pie
-                        data={incomePie}
-                        dataKey="total"
-                        nameKey={(d) => d.category?.name || "Khác"}
-                        cx="50%"
-                        cy="46%"
-                        outerRadius="66%"
-                        innerRadius="38%"
-                      >
-                        {incomePie.map((c, i) => (
-                          <Cell key={i} fill={c.category?.color || "#10B981"} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(v: number) => formatCurrency(v)} />
-                      <Legend
-                        iconSize={10}
-                        align="center"
-                        verticalAlign="bottom"
-                        wrapperStyle={{ fontSize: 12, left: 0, right: 0 }}
-                      />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <CategoryPieCard title="Cơ cấu chi tiêu" emptyTitle="Chưa có chi tiêu" data={expensePie} fallbackColor="#6B7280" />
+            <CategoryPieCard title="Cơ cấu thu nhập" emptyTitle="Chưa có thu nhập" data={incomePie} fallbackColor="#10B981" />
           </div>
 
           {/* Top transactions */}

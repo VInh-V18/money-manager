@@ -82,6 +82,9 @@ export const listTransactionQuerySchema = z.object({
   // dat hang: createdAt | transactionDate | amount
   sortBy: z.enum(["transactionDate", "createdAt", "amount"]).default("transactionDate"),
   sortDir: z.enum(["asc", "desc"]).default("desc"),
+  // "cursor": phan trang keyset (khong OFFSET, khong dem lai moi trang) cho danh sach cuon vo han
+  paginate: z.enum(["page", "cursor"]).default("page"),
+  cursor: z.string().max(500).optional(),
 });
 
 // helper rieng cho thu nhap theo ngay/gio

@@ -1,6 +1,6 @@
-import { useEffect } from "react";
-import { Menu, Moon, Sun, LogOut, User as UserIcon, Bell } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { Menu, Moon, Sun, LogOut, User as UserIcon, Bell, Mic } from "lucide-react";
+import { useSearchParams, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -16,6 +16,7 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { useNotificationStore } from "@/stores/useNotificationStore";
 import { OfflineIndicator } from "./OfflineIndicator";
+import { QuickAddDialog } from "@/components/ai/QuickAddDialog";
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -28,6 +29,16 @@ export function Header({ onToggleSidebar }: HeaderProps) {
   const signOut = useAuthStore((s) => s.signOut);
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggle);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+
+  // phim tat PWA / widget app: /?quickAdd=voice -> mo ghi nhanh
+  useEffect(() => {
+    if (params.get("quickAdd") !== "voice") return;
+    setQuickAddOpen(true);
+    params.delete("quickAdd");
+    setParams(params, { replace: true });
+  }, [params, setParams]);
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const fetchUnreadCount = useNotificationStore((s) => s.fetchUnreadCount);
   const listenSocket = useNotificationStore((s) => s.listenSocket);
@@ -68,6 +79,11 @@ export function Header({ onToggleSidebar }: HeaderProps) {
       <div className="flex-1" />
 
       <OfflineIndicator />
+
+      <Button variant="ghost" size="icon" onClick={() => setQuickAddOpen(true)} aria-label="Ghi nhanh bằng giọng nói hoặc hóa đơn" title="Ghi nhanh (giọng nói / hóa đơn)">
+        <Mic className="size-5" />
+      </Button>
+      <QuickAddDialog open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
 
       <Button
         variant="ghost"

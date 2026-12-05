@@ -37,10 +37,13 @@ describe("AI tools", () => {
     const out = await run(user.id, "forecast_cashflow", { days: 30 });
     expect(out.ok).toBe(true);
     expect(out.result.startBalance).toBe(1_000_000);
-    expect(out.result.scheduledOutflows).toHaveLength(1);
+    expect(out.result.scheduled).toEqual([
+      expect.objectContaining({ date: shiftDate(today(), 5), label: "Thuê nhà", amount: -3_000_000 }),
+    ]);
     expect(out.result.projectedEndBalance).toBe(-2_000_000);
-    expect(out.result.goesNegative).toBe(true);
-    expect(out.result.lowestPoint.date).toBe(shiftDate(today(), 5));
+    expect(out.result.goesNegativeOn).toBe(shiftDate(today(), 5));
+    expect(out.result.lowestPoint).toEqual({ date: shiftDate(today(), 5), balance: -2_000_000 });
+    expect(out.result.walletWarnings[0]).toMatchObject({ walletId: w.id });
   });
 
   it("detect_anomalies: phát hiện khoản chi bất thường và nhập trùng", async () => {

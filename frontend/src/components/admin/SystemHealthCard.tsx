@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { adminService, type JobHealth, type SystemHealth } from "@/services/adminService";
-import { getErrorMessage } from "@/lib/axios";
 import { cn, formatDateTime } from "@/lib/utils";
+import { toastError } from "@/lib/notify";
 
 const STATUS_STYLE: Record<string, string> = {
   ok: "bg-emerald-500/15 text-emerald-600",
@@ -47,7 +47,7 @@ export function SystemHealthCard({ canRun }: { canRun: boolean }) {
       setHealth(h);
       setJobs(j.jobs);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -64,7 +64,7 @@ export function SystemHealthCard({ canRun }: { canRun: boolean }) {
       toast.success(result.ran ? `Job ${name}: ${STATUS_LABEL[result.status] || result.status}` : "Job đang chạy ở instance khác");
       await load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setRunning(null);
     }

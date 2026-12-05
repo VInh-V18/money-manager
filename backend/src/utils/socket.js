@@ -2,6 +2,7 @@ import { Server } from "socket.io";
 import { verifyAccessToken } from "./jwt.js";
 import env from "../config/env.js";
 import { logger } from "./logger.js";
+import { isSessionActive } from "../services/sessionGuard.js";
 
 let io = null;
 
@@ -26,7 +27,13 @@ export const initSocket = (httpServer) => {
     try {
       const payload = verifyAccessToken(token);
       socket.userId = payload.id;
-      return next();
+      // data duoc fetchSockets() doc duoc -> ngat dung thiet bi khi phien bi thu hoi
+      socket.data.userId = payload.id;
+      socket.data.sid = payload.sid ?? null;
+      if (!payload.sid) return next();
+      return isSessionActive(payload.sid, payload.id)
+        .then((active) => (active ? next() : next(new Error("Phiên đăng nhập đã bị đăng xuất"))))
+        .catch(() => next(new Error("Không kiểm tra được phiên")));
     } catch {
       return next(new Error("Token không hợp lệ"));
     }

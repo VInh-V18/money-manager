@@ -32,3 +32,7 @@ test-results/
 playwright-report/
 blob-report/
 coverage/
+
+# Sinh luc build tu bien moi truong (scripts/well-known.mjs)
+public/.well-known/assetlinks.json
+public/.well-known/apple-app-site-association

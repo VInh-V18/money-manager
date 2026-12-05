@@ -1,9 +1,8 @@
 import crypto from "crypto";
-import { Op, col, fn, where as sqlWhere, literal } from "sequelize";
+import { Op } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
-import { escapeLike } from "../utils/sanitize.js";
+import { notFoundError, forbiddenError, badRequest, conflictError } from "../utils/errors.js";
 import { Transaction, Wallet, Category, User } from "../models/index.js";
 import { getWalletAccess, notifyWalletChanged, requireWalletEditor } from "../services/sharedWalletService.js";
 import {
@@ -13,10 +12,26 @@ import {
   restoreTransactionWithBalance,
 } from "../services/transactionService.js";
 import { writeActivityLog } from "../services/activityLogService.js";
-import { loadCategoryDescendants } from "../services/budgetService.js";
+import { listRecentTransactions, listTransactionsPage, searchTransactionsByText } from "../services/transactionQueryService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { mulMoney } from "../utils/money.js";
 import { saveUploadedImage, detectImageMime, assertOwnReceiptUrl } from "../services/fileService.js";
+import { learnFromTransaction } from "../services/categoryRuleService.js";
+import { logger } from "../utils/logger.js";
+import { scanReceiptOcrService } from "../ai/receiptOcr.js";
+
+/**
+ * Hoc "mo ta -> danh muc" tu lua chon cua chu so (khong de thanh vien vi chia se lam lech quy tac
+ * cua chu). Loi o day khong duoc lam hong request tao/sua giao dich.
+ */
+const learnCategoryChoice = async (book, tx) => {
+  if (book.isMember || !tx?.categoryId || !tx.description) return;
+  try {
+    await learnFromTransaction(book.ownerId, { description: tx.description, type: tx.type, categoryId: tx.categoryId });
+  } catch (err) {
+    logger.warn(`[category-rules] Không học được quy tắc từ giao dịch ${tx.id}: ${err.message}`);
+  }
+};
 
 const transactionInclude = [
   { model: Wallet },
@@ -79,125 +94,17 @@ const buildTransactionChecksum = (userId, data) => {
   return crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 };
 
-// ===== Liet ke voi filter + pagination =====
-export const listTransactions = asyncHandler(async (req, res) => {
-  const {
-    page,
-    limit,
-    type,
-    walletId,
-    categoryId,
-    fromDate,
-    toDate,
-    minAmount,
-    maxAmount,
-    search,
-    tag,
-    hasReceipt,
-    sortBy,
-    sortDir,
-  } = req.query;
-
-  const where = { userId: req.user.id };
-  if (type) where.type = type;
-  if (walletId) where.walletId = walletId;
-  if (categoryId) {
-    // loc theo danh muc cha thi lay ca danh muc con (giong cach tinh ngan sach/bao cao)
-    const descendants = await loadCategoryDescendants(req.user.id);
-    where.categoryId = { [Op.in]: descendants.get(Number(categoryId)) || [Number(categoryId)] };
-  }
-  if (fromDate || toDate) {
-    where.transactionDate = {};
-    if (fromDate) where.transactionDate[Op.gte] = fromDate;
-    if (toDate) where.transactionDate[Op.lte] = toDate;
-  }
-  if (minAmount !== undefined || maxAmount !== undefined) {
-    where.amount = {};
-    if (minAmount !== undefined) where.amount[Op.gte] = minAmount;
-    if (maxAmount !== undefined) where.amount[Op.lte] = maxAmount;
-  }
-  if (search) {
-    const safeSearch = escapeLike(search);
-    where[Op.or] = [
-      { description: { [Op.like]: `%${safeSearch}%` } },
-      { note: { [Op.like]: `%${safeSearch}%` } },
-    ];
-  }
-  if (hasReceipt !== undefined) {
-    where.receiptUrl = hasReceipt ? { [Op.ne]: null } : null;
-  }
-  if (tag) {
-    where[Op.and] = [
-      ...(where[Op.and] || []),
-      // duong dan JSON phai la literal: Sequelize doi "$" trong tham so fn() thanh "$$"
-      sqlWhere(fn("JSON_SEARCH", col("metadata"), "one", tag, null, literal("'$.tags[*]'")), {
-        [Op.ne]: null,
-      }),
-    ];
-  }
-
-  const { rows, count } = await Transaction.findAndCountAll({
-    where,
-    order: [
-      [sortBy, sortDir.toUpperCase()],
-      ["createdAt", "DESC"],
-    ],
-    limit,
-    offset: (page - 1) * limit,
-    include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color", "type", "currency"] },
-      { model: Category, attributes: ["id", "name", "icon", "color", "type"] },
-    ],
-  });
-
-  return ok(res, {
-    items: rows,
-    pagination: {
-      page,
-      limit,
-      total: count,
-      totalPages: Math.ceil(count / limit),
-    },
-  });
-});
+// ===== Danh sach / tim kiem (logic truy van o transactionQueryService) =====
+export const listTransactions = asyncHandler(async (req, res) => ok(res, await listTransactionsPage(req.user.id, req.query)));
 
 export const getRecentTransactions = asyncHandler(async (req, res) => {
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
-  const items = await Transaction.findAll({
-    where: { userId: req.user.id },
-    order: [
-      ["transactionDate", "DESC"],
-      ["createdAt", "DESC"],
-    ],
-    limit,
-    include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color", "currency"] },
-      { model: Category, attributes: ["id", "name", "icon", "color"] },
-    ],
-  });
-  return ok(res, { items });
+  return ok(res, { items: await listRecentTransactions(req.user.id, limit) });
 });
 
-export const searchTransactions = asyncHandler(async (req, res) => {
-  const q = escapeLike(req.query.q);
-  if (!q) return ok(res, { items: [] });
-  const items = await Transaction.findAll({
-    where: {
-      userId: req.user.id,
-      [Op.or]: [
-        { description: { [Op.like]: `%${q}%` } },
-        { note: { [Op.like]: `%${q}%` } },
-      ],
-    },
-    limit: 50,
-    order: [["transactionDate", "DESC"]],
-    include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color", "currency"] },
-      { model: Category, attributes: ["id", "name", "icon", "color"] },
-    ],
-  });
-  return ok(res, { items });
-});
+export const searchTransactions = asyncHandler(async (req, res) =>
+  ok(res, { items: await searchTransactionsByText(req.user.id, req.query.q) })
+);
 
 export const getTransaction = asyncHandler(async (req, res) => {
   const tx = await Transaction.findByPk(req.params.id, {
@@ -218,7 +125,6 @@ export const uploadTransactionReceipt = asyncHandler(async (req, res) => {
 
 export const scanReceiptOcr = asyncHandler(async (req, res) => {
   if (!req.file) throw badRequest("Vui lòng chọn ảnh hóa đơn");
-  const { scanReceiptOcrService } = await import("../services/aiService.js");
   const mimeType = detectImageMime(req.file.buffer);
   if (!mimeType) throw badRequest("File không phải ảnh hợp lệ (JPEG, PNG, GIF, WebP)");
   const result = await scanReceiptOcrService(req.file.buffer, mimeType);
@@ -271,6 +177,19 @@ const findByIdempotencyKey = (userId, idempotencyKey) =>
     include: transactionInclude,
   });
 
+/**
+ * Idempotency key trung: chi tra lai giao dich neu dung la lan gui lai cua CHINH request do
+ * (cung vi, cung nguoi tao). So chung (vi chia se) co nhieu nguoi ghi -> khong de thanh vien
+ * dung key cua nguoi khac de doc giao dich o vi ho khong co quyen.
+ */
+const replayOrConflict = (existing, req, walletId) => {
+  const creatorId = existing.createdByUserId ?? existing.userId;
+  if (Number(existing.walletId) !== Number(walletId) || creatorId !== req.user.id) {
+    throw conflictError("Idempotency key này đã được dùng cho một giao dịch khác");
+  }
+  return existing;
+};
+
 // ===== Tao giao dich (logic chinh) =====
 export const createTransaction = asyncHandler(async (req, res) => {
   const { allowNegative, idempotencyKey: bodyIdempotencyKey, ...data } = req.body;
@@ -281,7 +200,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
   if (idempotencyKey) {
     const existing = await findByIdempotencyKey(book.ownerId, idempotencyKey);
     if (existing) {
-      return ok(res, { transaction: existing, idempotent: true }, "Giao dịch đã tồn tại");
+      return ok(res, { transaction: replayOrConflict(existing, req, data.walletId), idempotent: true }, "Giao dịch đã tồn tại");
     }
   }
 
@@ -316,13 +235,14 @@ export const createTransaction = asyncHandler(async (req, res) => {
     if (idempotencyKey && err.name === "SequelizeUniqueConstraintError") {
       const existing = await findByIdempotencyKey(book.ownerId, idempotencyKey);
       if (existing) {
-        return ok(res, { transaction: existing, idempotent: true }, "Giao dịch đã tồn tại");
+        return ok(res, { transaction: replayOrConflict(existing, req, data.walletId), idempotent: true }, "Giao dịch đã tồn tại");
       }
     }
     throw err;
   }
 
   const full = await Transaction.findByPk(tx.id, { include: transactionInclude });
+  await learnCategoryChoice(book, full);
   await notifyWalletChanged([tx.walletId], { entity: "transaction", action: "create", ids: [tx.id] });
   return created(res, { transaction: full }, "Tạo giao dịch thành công");
 });
@@ -371,6 +291,10 @@ export const updateTransaction = asyncHandler(async (req, res) => {
   });
 
   const full = await Transaction.findByPk(current.id, { include: transactionInclude });
+  // sua danh muc / mo ta = nguoi dung "day" lai he thong
+  if (full.categoryId !== current.categoryId || full.description !== current.description) {
+    await learnCategoryChoice(book, full);
+  }
   await notifyWalletChanged([current.walletId, full.walletId], { entity: "transaction", action: "update", ids: [current.id] });
   return ok(res, { transaction: full }, "Cập nhật giao dịch thành công");
 });

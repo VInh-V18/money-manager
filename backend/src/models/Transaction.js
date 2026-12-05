@@ -68,6 +68,10 @@ export default (sequelize) => {
         { fields: ["walletId"] },
         { fields: ["categoryId"] },
         { fields: ["type"] },
+        // bao cao: SUM(baseAmount) theo ngay/loai/danh muc doc thang tu index (khong cham bang)
+        { name: "idx_tx_report_cover", fields: ["userId", "transactionDate", "deletedAt", "type", "categoryId", "baseAmount"] },
+        // thung rac
+        { name: "idx_tx_user_deleted", fields: ["userId", "deletedAt"] },
       ],
     }
   );

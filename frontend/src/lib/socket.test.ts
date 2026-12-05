@@ -1,15 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const sockets: Array<{ auth: unknown; connected: boolean; active: boolean; connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }> = [];
+type FakeSocket = {
+  auth: unknown;
+  connected: boolean;
+  active: boolean;
+  connect: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
+  handlers: Record<string, (data?: unknown) => void>;
+  on: (event: string, fn: (data?: unknown) => void) => void;
+};
+const sockets: FakeSocket[] = [];
 vi.mock("socket.io-client", () => ({
   io: vi.fn((_url: string, opts: { auth: unknown }) => {
-    const s = { auth: opts.auth, connected: false, active: true, connect: vi.fn(), disconnect: vi.fn() };
+    const s: FakeSocket = {
+      auth: opts.auth,
+      connected: false,
+      active: true,
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      handlers: {},
+      on(event, fn) {
+        this.handlers[event] = fn;
+      },
+    };
     sockets.push(s);
     return s;
   }),
 }));
 
-import { connectSocket, disconnectSocket, getSocket } from "./socket";
+import { connectSocket, disconnectSocket, getSocket, setSessionRevokedHandler } from "./socket";
 
 beforeEach(() => {
   disconnectSocket();
@@ -37,5 +56,14 @@ describe("socket client", () => {
     disconnectSocket();
     expect(sockets[0].disconnect).toHaveBeenCalled();
     expect(getSocket()).toBeNull();
+  });
+
+  it("server báo session:revoked -> gọi handler đã đăng ký", () => {
+    const handler = vi.fn();
+    setSessionRevokedHandler(handler);
+    connectSocket("t1");
+    sockets[0].handlers["session:revoked"]({ reason: "password_changed" });
+    expect(handler).toHaveBeenCalledWith({ reason: "password_changed" });
+    setSessionRevokedHandler(null);
   });
 });

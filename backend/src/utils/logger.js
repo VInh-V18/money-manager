@@ -64,8 +64,3 @@ export const logger = createLogger({
       : []),
   ],
 });
-
-// Giu tuong thich voi code cu dung morgan stream
-export const morganStream = {
-  write: (message) => logger.http(message.trim()),
-};

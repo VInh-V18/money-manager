@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Input } from "@/components/ui/input";
+import { normalizePastedAmount } from "@/lib/pastedAmount";
 
 interface Props extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
   value: number | string | undefined | null;
@@ -48,7 +49,11 @@ export function CurrencyInput({ value, onChange, decimals = 0, allowNegative = f
   const handleChange = (raw: string) => {
     const negative = allowNegative && raw.trim().startsWith("-");
     let body = raw;
-    if (decimals > 0) {
+    // dan / tu dien ca so (thay doi nhieu ky tu mot luc) -> doan dinh dang so dan vao
+    const pasted = raw.length - text.length > 1 || (text === "" && raw.length > 1);
+    if (pasted) {
+      body = normalizePastedAmount(raw, decimals);
+    } else if (decimals > 0) {
       // Dau "." do nguoi dung vua go (khong phai dau nhom hang nghin do o tu chen)
       // -> hieu la dau thap phan; dan "12.50" vao o trong cung vay.
       let at = 0;

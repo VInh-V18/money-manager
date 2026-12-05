@@ -1,4 +1,5 @@
 import api from "@/lib/axios";
+import type { ApiBody } from "@/types/api";
 import { notifyTransactionsChanged } from "@/lib/realtime";
 import { isNetworkError, offlineQueue } from "@/lib/offlineQueue";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -36,6 +37,14 @@ export interface ListTxQuery {
   sortDir?: "asc" | "desc";
 }
 
+/** Trang theo cursor: tong chi co o trang dau */
+export interface CursorPage {
+  items: Transaction[];
+  total?: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
 export const transactionService = {
   list: (query: ListTxQuery = {}) =>
     api
@@ -47,6 +56,20 @@ export const transactionService = {
           ...data,
           items: asTransactions(data?.items),
           pagination: data?.pagination || emptyPage.pagination,
+        };
+      }),
+
+  /** Phan trang keyset: cuon/tai them khong cham dan voi lich su dai */
+  listCursor: (query: Omit<ListTxQuery, "page"> = {}, cursor?: string | null): Promise<CursorPage> =>
+    api
+      .get("/transactions", { params: { ...query, paginate: "cursor", ...(cursor ? { cursor } : {}) } })
+      .then((r) => {
+        const data = r.data?.data;
+        return {
+          items: asTransactions(data?.items),
+          total: data?.pagination?.total,
+          nextCursor: data?.pagination?.nextCursor ?? null,
+          hasMore: Boolean(data?.pagination?.hasMore),
         };
       }),
 
@@ -124,7 +147,7 @@ export const transactionService = {
       .then((r) => r.data.data.receiptUrl as string);
   },
 
-  update: (id: number, data: Record<string, unknown>) =>
+  update: (id: number, data: ApiBody<"/transactions/{id}", "put">) =>
     api.put(`/transactions/${id}`, data).then((r) => {
       const transaction = r.data.data.transaction as Transaction;
       notifyTransactionsChanged({ action: "update", ids: [transaction.id] });
@@ -150,29 +173,14 @@ export const transactionService = {
       return transaction;
     }),
 
-  createDailyWage: (data: {
-    walletId: number;
-    categoryId?: number;
-    dailyRate: number;
-    numberOfDays: number;
-    startDate: string;
-    description?: string;
-  }) =>
+  createDailyWage: (data: ApiBody<"/transactions/daily-wage", "post">) =>
     api.post("/transactions/daily-wage", data).then((r) => {
       const transaction = r.data.data.transaction as Transaction;
       notifyTransactionsChanged({ action: "create", ids: [transaction.id] });
       return transaction;
     }),
 
-  createHourlyWage: (data: {
-    walletId: number;
-    categoryId?: number;
-    hourlyRate: number;
-    numberOfHours: number;
-    workDate: string;
-    shift?: string;
-    description?: string;
-  }) =>
+  createHourlyWage: (data: ApiBody<"/transactions/hourly-wage", "post">) =>
     api.post("/transactions/hourly-wage", data).then((r) => {
       const transaction = r.data.data.transaction as Transaction;
       notifyTransactionsChanged({ action: "create", ids: [transaction.id] });

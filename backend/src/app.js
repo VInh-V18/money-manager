@@ -4,13 +4,14 @@ import compression from "compression";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import rateLimit from "express-rate-limit";
 
 import env from "./config/env.js";
 import { requestContextMiddleware } from "./utils/requestContext.js";
 import { accessLog } from "./middlewares/accessLog.js";
 import healthRoute from "./routes/healthRoute.js";
+import reportUnsubscribeRoute from "./routes/reportUnsubscribeRoute.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorMiddleware.js";
+import { MINUTE, createRateLimiter, isReadRequest } from "./middlewares/rateLimiters.js";
 
 // routes
 import authRoute from "./routes/authRoute.js";
@@ -24,7 +25,17 @@ import feedbackRoute from "./routes/feedbackRoute.js";
 import adminRoute from "./routes/adminRoute.js";
 import currencyRoute from "./routes/currencyRoute.js";
 import importRoute from "./routes/importRoute.js";
-import { openApiDocument } from "./docs/openapi.js";
+import pushRoute from "./routes/pushRoute.js";
+import categoryRuleRoute from "./routes/categoryRuleRoute.js";
+import { bankConnectionRouter, bankWebhookRouter } from "./routes/bankRoute.js";
+import { bankAccountRouter, billSplitRouter } from "./routes/vietQrRoute.js";
+import { telegramRouter, telegramWebhookRouter } from "./routes/telegramRoute.js";
+import accountRoute from "./routes/accountRoute.js";
+import netWorthRoute from "./routes/netWorthRoute.js";
+import { buildOpenApiDocument } from "./docs/openapiGenerator.js";
+import * as models from "./models/index.js";
+import { registerReportCacheHooks } from "./services/reportCache.js";
+import { mountSwaggerUi } from "./docs/swaggerUi.js";
 import {
   budgetRouter,
   fixedRouter,
@@ -34,24 +45,60 @@ import {
   notifRouter,
 } from "./routes/moduleRoutes.js";
 
-// Global rate limiters
-const globalLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 300,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Quá nhiều yêu cầu, vui lòng thử lại sau" },
+/**
+ * Webhook tu may chu doi tac (SePay/Casso, Telegram): nhieu nguoi dung chung vai IP cua doi tac
+ * -> khong ap gioi han theo IP o day (route co gioi han rieng theo token).
+ */
+const isPartnerWebhook = (req) => req.path.startsWith("/bank-webhooks/") || req.path.startsWith("/telegram/webhook");
+
+// Gioi han theo IP cho toan API (bo sung cho gioi han theo nguoi dung o authMiddleware)
+const globalLimiter = createRateLimiter({ name: "ip", windowMs: MINUTE, limit: 300, skip: isPartnerWebhook, enabledInTest: true });
+
+// Chat hon cho thao tac ghi (POST/PUT/PATCH/DELETE)
+const writeLimiter = createRateLimiter({
+  name: "ip-write",
+  windowMs: MINUTE,
+  limit: 120,
+  message: "Quá nhiều yêu cầu ghi, vui lòng thử lại sau",
+  skip: (req) => isReadRequest(req) || req.method === "OPTIONS" || isPartnerWebhook(req),
+  enabledInTest: true,
 });
 
-// Tighter limit for write operations (POST/PUT/DELETE)
-const writeLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 120,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Quá nhiều yêu cầu ghi, vui lòng thử lại sau" },
-  skip: (req) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS",
-});
+// cache bao cao tu bo khi du lieu doi (hook model) - dang ky 1 lan khi nap app
+registerReportCacheHooks(models);
+
+/** [duong dan sau /api, router, tag tai lieu] - dung chung cho mount va sinh OpenAPI */
+export const API_ROUTES = [
+  ["/auth", authRoute, "Auth"],
+  ["/account", accountRoute, "Privacy"],
+  ["/wallets", walletRoute, "Wallets"],
+  ["/categories", categoryRoute, "Categories"],
+  ["/category-rules", categoryRuleRoute, "Category rules"],
+  ["/transactions", transactionRoute, "Transactions"],
+  ["/budgets", budgetRouter, "Budgets"],
+  ["/fixed-expenses", fixedRouter, "Fixed expenses"],
+  ["/goals", goalRouter, "Goals"],
+  ["/debts", debtRouter, "Debts"],
+  ["/templates", templateRouter, "Templates"],
+  ["/notifications", notifRouter, "Notifications"],
+  ["/reports", reportRoute, "Reports"],
+  ["/net-worth", netWorthRoute, "Net worth"],
+  ["/ai", aiRoute, "AI"],
+  ["/files", fileRoute, "Files"],
+  ["/feedback", feedbackRoute, "Feedback"],
+  ["/admin", adminRoute, "Admin"],
+  ["/currencies", currencyRoute, "Currencies"],
+  ["/imports", importRoute, "Imports"],
+  ["/push", pushRoute, "Push"],
+  ["/bank-connections", bankConnectionRouter, "Bank sync"],
+  ["/bank-webhooks", bankWebhookRouter, "Bank sync"],
+  ["/bank-accounts", bankAccountRouter, "VietQR"],
+  ["/bill-splits", billSplitRouter, "Bill split"],
+  // webhook truoc: /telegram dung protectedRoute cho moi duong con
+  ["/telegram/webhook", telegramWebhookRouter, "Telegram"],
+  ["/telegram", telegramRouter, "Telegram"],
+  ["/health", healthRoute, "System"],
+];
 
 export const createApp = () => {
   const app = express();
@@ -83,6 +130,9 @@ export const createApp = () => {
     })
   );
 
+  // link "Tat bao cao" trong email: cong khai, truoc cors() (form POST cung domain API)
+  app.use("/api/reports/email/unsubscribe", express.urlencoded({ extended: false, limit: "4kb" }), reportUnsubscribeRoute);
+
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -111,27 +161,14 @@ export const createApp = () => {
   // File nguoi dung KHONG con phuc vu cong khai qua /uploads: xem /api/files (can dang nhap + dung chu)
 
   app.use("/api/health", healthRoute);
-  app.get("/api/docs/openapi.json", (req, res) => {
-    res.json(openApiDocument);
-  });
+  for (const [path, router] of API_ROUTES) app.use(`/api${path}`, router);
 
-  app.use("/api/auth", authRoute);
-  app.use("/api/wallets", walletRoute);
-  app.use("/api/categories", categoryRoute);
-  app.use("/api/transactions", transactionRoute);
-  app.use("/api/budgets", budgetRouter);
-  app.use("/api/fixed-expenses", fixedRouter);
-  app.use("/api/goals", goalRouter);
-  app.use("/api/debts", debtRouter);
-  app.use("/api/templates", templateRouter);
-  app.use("/api/notifications", notifRouter);
-  app.use("/api/reports", reportRoute);
-  app.use("/api/ai", aiRoute);
-  app.use("/api/files", fileRoute);
-  app.use("/api/feedback", feedbackRoute);
-  app.use("/api/admin", adminRoute);
-  app.use("/api/currencies", currencyRoute);
-  app.use("/api/imports", importRoute);
+  // Tai lieu API sinh tu route + zod (tat o production tru khi API_DOCS=true)
+  if (env.API_DOCS) {
+    const document = buildOpenApiDocument(API_ROUTES, { version: env.APP_VERSION });
+    app.get("/api/docs/openapi.json", (req, res) => res.json(document));
+    mountSwaggerUi(app, "/api/docs");
+  }
 
   app.get("/api", (req, res) => {
     res.json({ success: true, message: "Money Manager API" });

@@ -11,8 +11,11 @@ import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { walletService } from "@/services/walletService";
 import { currencyService, type CurrencyInfo } from "@/services/currencyService";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { getErrorMessage } from "@/lib/axios";
 import type { Wallet, WalletType } from "@/types";
+import { DEFAULT_COLOR, PICKER_COLORS, WALLET_ICONS } from "@/lib/palettes";
+import { ColorPicker } from "@/components/common/Pickers";
+import { FieldGroup, FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const schema = z.object({
   name: z.string().min(1, "Vui lòng nhập tên ví"),
@@ -35,8 +38,6 @@ const TYPE_LABELS: Record<WalletType, string> = {
   other: "Khác",
 };
 
-const COLORS = ["#3B82F6", "#10B981", "#EC4899", "#F97316", "#A855F7", "#0EA5E9", "#EF4444"];
-const ICONS = ["wallet", "banknote", "credit-card", "landmark", "smartphone", "piggy-bank", "trending-up"];
 
 interface Props {
   open: boolean;
@@ -64,8 +65,8 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
       initialBalance: 0,
       currency: baseCurrency,
       lowBalanceThreshold: null,
-      color: COLORS[0],
-      icon: ICONS[0],
+      color: DEFAULT_COLOR,
+      icon: WALLET_ICONS[0],
       note: "",
     },
   });
@@ -85,7 +86,7 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
         note: wallet.note || "",
       });
     } else {
-      reset({ name: "", type: "cash", initialBalance: 0, currency: baseCurrency, lowBalanceThreshold: null, color: COLORS[0], icon: ICONS[0], note: "" });
+      reset({ name: "", type: "cash", initialBalance: 0, currency: baseCurrency, lowBalanceThreshold: null, color: DEFAULT_COLOR, icon: WALLET_ICONS[0], note: "" });
     }
   }, [wallet, reset, open, baseCurrency]);
 
@@ -104,7 +105,7 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -115,11 +116,9 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
           <DialogTitle>{isEdit ? "Sửa ví" : "Tạo ví mới"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-2">
-            <Label>Tên ví</Label>
+          <FormField label="Tên ví" error={errors.name?.message}>
             <Input {...register("name")} placeholder="VD: Ví tiền mặt, Vietcombank..." />
-            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-          </div>
+          </FormField>
 
           <div className="space-y-2">
             <Label>Loại tiền</Label>
@@ -194,33 +193,17 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label>Màu</Label>
+          <FieldGroup label="Màu">
             <Controller
               control={control}
               name="color"
-              render={({ field }) => (
-                <div className="flex flex-wrap gap-2">
-                  {COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => field.onChange(c)}
-                      className={`size-8 rounded-full transition ring-offset-2 ${
-                        field.value === c ? "ring-2 ring-foreground" : ""
-                      }`}
-                      style={{ background: c }}
-                    />
-                  ))}
-                </div>
-              )}
+              render={({ field }) => <ColorPicker options={PICKER_COLORS} value={field.value} onChange={field.onChange} />}
             />
-          </div>
+          </FieldGroup>
 
-          <div className="space-y-2">
-            <Label>Ghi chú</Label>
+          <FormField label="Ghi chú">
             <Textarea {...register("note")} placeholder="Tùy chọn" rows={2} />
-          </div>
+          </FormField>
 
           <div className="space-y-2">
             <Label>Ngưỡng cảnh báo số dư thấp</Label>

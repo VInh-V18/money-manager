@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authService } from "@/services/authService";
-import { getErrorMessage } from "@/lib/axios";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 type Step = "email" | "otp" | "password";
 
@@ -29,7 +30,7 @@ export default function ForgotPasswordPage() {
       toast.success("Đã gửi OTP vào email của bạn");
       setStep("otp");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -42,7 +43,7 @@ export default function ForgotPasswordPage() {
       setCode("");
       toast.success("Đã gửi lại OTP vào email của bạn");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -56,7 +57,7 @@ export default function ForgotPasswordPage() {
       setResetToken(resetToken);
       setStep("password");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -80,7 +81,7 @@ export default function ForgotPasswordPage() {
       toast.success("Đặt lại mật khẩu thành công. Hãy đăng nhập lại.");
       navigate("/signin");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -93,7 +94,7 @@ export default function ForgotPasswordPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Quên mật khẩu</CardTitle>
+          <CardTitle className="text-2xl"><h1>Quên mật khẩu</h1></CardTitle>
           <CardDescription>
             {step === "email" && "Nhập email để nhận OTP đặt lại mật khẩu"}
             {step === "otp" && "Nhập mã OTP đã gửi đến email của bạn"}
@@ -121,8 +122,7 @@ export default function ForgotPasswordPage() {
 
           {step === "otp" && (
             <form onSubmit={submitOtp} className="space-y-4">
-              <div className="space-y-2">
-                <Label>Mã OTP</Label>
+              <FormField label="Mã OTP">
                 <Input
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -130,7 +130,7 @@ export default function ForgotPasswordPage() {
                   maxLength={6}
                   required
                 />
-              </div>
+              </FormField>
               <Button type="submit" className="w-full" loading={loading}>
                 Xác nhận OTP
               </Button>
