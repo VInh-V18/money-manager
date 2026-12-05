@@ -53,6 +53,16 @@ Mặc định frontend chạy ở `http://localhost:5173`, backend chạy ở `h
 - `*.env.example`: là file mẫu an toàn để commit lên GitHub.
 - `GEMINI_API_KEY`: API key Gemini đặt trong `backend/.env`, dùng cho trang AI Tài chính.
 
+## Tính năng mới (P4)
+
+- **Quy tắc tự phân loại** (Danh mục): “mô tả chứa *grab* → Di chuyển”, điều kiện số tiền / ví; hệ thống tự học mỗi lần bạn chọn hoặc sửa danh mục. Dùng khi nhập tay, nhập sao kê, nhập nhanh bằng AI, Telegram và giao dịch ngân hàng tự đổ về.
+- **Tự ghi giao dịch từ ngân hàng** (Cài đặt): kết nối SePay hoặc Casso bằng URL webhook bí mật; không ghi trùng, khớp với giao dịch đã nhập tay.
+- **VietQR + chia hoá đơn** (Nợ): mã QR nhận tiền / thu nợ; chia hoá đơn nhóm thành khoản nợ cho từng người; tiền chuyển về có mã đối soát thì tự gạch nợ.
+- **Bot Telegram**: nhắn “cafe 45k” hoặc gửi ảnh hoá đơn để ghi (có nút xác nhận), xem số dư, nhận thông báo.
+- **Tài sản ròng**: ví + nhà, xe, vàng, đầu tư… trừ các khoản vay, biểu đồ theo tháng.
+- **Quyền riêng tư**: tải toàn bộ dữ liệu (ZIP), xoá tài khoản với 7 ngày để đổi ý.
+- **App iOS** (Capacitor) bên cạnh Android; passkey trong app Android. Xem [docs/MOBILE.md](docs/MOBILE.md).
+
 ## Email OTP
 
 Chức năng quên mật khẩu gửi OTP qua SMTP thật. Nếu dùng Gmail, tạo App Password rồi điền vào `MAIL_USER` và `MAIL_PASS` trong `backend/.env`.
@@ -146,6 +156,8 @@ CI (GitHub Actions) tự chạy toàn bộ test trên MySQL 8.4.
   - `/api/health/ready` kiểm tra DB, migration, Redis và job nền.
   - Job lỗi được báo cho admin.
 - **Sao lưu**: mỗi ngày tự sao lưu và mã hoá lên S3/R2, giữ 14 bản. Sau mỗi lần sao lưu, hệ thống tự khôi phục thử để kiểm tra bản sao lưu dùng được.
+- **Webhook đối tác** (SePay/Casso, Telegram): xác thực bằng bí mật riêng (token trong URL chỉ lưu hash; header `secret_token` của Telegram), không tính vào giới hạn theo IP chung.
+- **Kiểm tra tự động**: CodeQL (security-extended) trên PR, Dependabot hằng tuần, axe-core (WCAG 2.1 AA) trong E2E.
 - Chi tiết vận hành, sao lưu và khôi phục: **[docs/VAN_HANH.md](docs/VAN_HANH.md)**.
 
 ## Nguyên tắc xử lý tiền
