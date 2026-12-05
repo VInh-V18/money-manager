@@ -1,20 +1,6 @@
 import { memo, useCallback, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import {
-  AlertTriangle,
-  ArrowRightLeft,
-  Check,
-  CheckCircle2,
-  CircleSlash,
-  Clock,
-  Copy,
-  HandCoins,
-  Loader2,
-  Receipt,
-  Search,
-  Target,
-  XCircle,
-} from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, BookmarkCheck, Check, CheckCircle2, CircleSlash, Clock, Copy, HandCoins, Loader2, Receipt, Search, Target, XCircle, Repeat } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -35,7 +21,14 @@ const TOOL_LABELS: Record<string, string> = {
   propose_transfer: "Soạn lệnh chuyển ví",
   propose_goal_contribution: "Soạn khoản nạp mục tiêu",
   propose_debt_payment: "Soạn khoản trả nợ",
+  find_recurring_payments: "Tìm khoản lặp lại",
+  propose_fixed_expense: "Soạn khoản chi cố định",
+  remember: "Ghi nhớ",
+  forget: "Quên điều đã nhớ",
 };
+
+/** Cong cu bo nho: hien luon noi dung da nho/quen tren chip (nguoi dung thay AI vua luu gi) */
+const MEMORY_TOOLS = new Set(["remember", "forget"]);
 
 export const MarkdownContent = memo(function MarkdownContent({
   text,
@@ -114,11 +107,15 @@ export function ToolSteps({ steps }: { steps: AiToolStep[] }) {
           {s.status === "running" ? (
             <Loader2 className="size-3 animate-spin" />
           ) : s.status === "done" ? (
-            <Search className="size-3" />
+            MEMORY_TOOLS.has(s.name) ? <BookmarkCheck className="size-3" /> : <Search className="size-3" />
           ) : (
             <XCircle className="size-3" />
           )}
-          {TOOL_LABELS[s.name] || s.label}
+          {MEMORY_TOOLS.has(s.name) && s.status === "done" && s.summary ? (
+            <span className="max-w-[260px] truncate">{s.summary}</span>
+          ) : (
+            TOOL_LABELS[s.name] || s.label
+          )}
         </span>
       ))}
     </div>
@@ -130,6 +127,7 @@ const KIND_ICON = {
   transfer: ArrowRightLeft,
   goal_contribution: Target,
   debt_payment: HandCoins,
+  create_fixed_expense: Repeat,
 } as const;
 
 export function ActionCard({

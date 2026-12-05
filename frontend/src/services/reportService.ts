@@ -13,7 +13,41 @@ export type ReportFilters = {
   categoryId?: number;
 };
 
+export interface CashflowForecast {
+  baseCurrency: string;
+  horizon: { from: string; to: string; days: number };
+  startBalance: number;
+  endBalance: number;
+  lowest: { date: string; balance: number };
+  goesNegativeOn: string | null;
+  points: Array<{ date: string; balance: number; events: Array<{ label: string; amount: number; kind: string }> }>;
+  scheduled: Array<{ date: string; label: string; amount: number; kind: string }>;
+  walletWarnings: Array<{ walletId: number; walletName: string; date: string; label: string; shortfall: number; currency: string }>;
+  assumptions: { historyDaysUsed: number; avgDailyVariableIncome: number; avgDailyVariableExpense: number; reliability: "good" | "fair" | "low" };
+}
+
+export interface ReportEmailPreview {
+  subject: string;
+  html: string;
+  narrativeSource: "ai" | "rules";
+  hasActivity: boolean;
+  range: { from: string; to: string; label: string };
+}
+
+export type ReportEmailPeriod = "weekly" | "monthly";
+
 export const reportService = {
+  /** Email bao cao ky vua roi (HTML) */
+  emailPreview: (period: ReportEmailPeriod) =>
+    api.get("/reports/email/preview", { params: { period }, timeout: 60_000 }).then((r) => r.data.data as ReportEmailPreview),
+  emailSendTest: (period: ReportEmailPeriod) =>
+    api
+      .post("/reports/email/send-test", { period }, { timeout: 60_000 })
+      .then((r) => ({ message: r.data.message as string, ...(r.data.data as { sent: boolean }) })),
+
+  cashflowForecast: (days = 60) =>
+    api.get("/reports/cashflow-forecast", { params: { days } }).then((r) => r.data.data as CashflowForecast),
+
   overview: () =>
     api.get("/reports/overview").then((r) => r.data.data as OverviewData),
 

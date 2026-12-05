@@ -3,18 +3,14 @@ import {
   Transaction,
   Wallet,
   Category,
-  Budget,
   Debt,
-  FixedExpense,
 } from "../models/index.js";
 import { calculateBudgetsSummary } from "./budgetService.js";
-import { summarizeBalances } from "./walletService.js";
+import { summarizeUserBalances } from "./currencyService.js";
 import {
   formatDate,
   startOfMonth,
   endOfMonth,
-  startOfWeek,
-  startOfYear,
   addDays,
   today,
   parseDateOnly,
@@ -27,7 +23,7 @@ const sumWhere = async (userId, type, fromDate, toDate) => {
       type,
       transactionDate: { [Op.between]: [fromDate, toDate] },
     },
-    attributes: [[fn("SUM", col("amount")), "total"]],
+    attributes: [[fn("SUM", col("baseAmount")), "total"]],
     raw: true,
   });
   return Number(r?.total || 0);
@@ -54,7 +50,7 @@ const getFinancialHealth = async (userId, summary) => {
   ]);
 
   const activeWallets = wallets.filter((wallet) => !wallet.excludeFromTotal);
-  const { totalBalance } = summarizeBalances(activeWallets);
+  const { totalBalance } = await summarizeUserBalances(userId, activeWallets);
   const lowWallets = activeWallets.filter((wallet) => {
     const threshold = Number(wallet.lowBalanceThreshold || 0);
     return threshold > 0 && Number(wallet.balance) <= threshold;
@@ -127,7 +123,7 @@ export const getOverview = async (userId) => {
     }),
   ]);
 
-  const { totalBalance, baseCurrency, balancesByCurrency } = summarizeBalances(wallets);
+  const { totalBalance, baseCurrency, balancesByCurrency, unconverted, ratesAsOf } = await summarizeUserBalances(userId, wallets);
 
   const monthNet = monthIncome - monthExpense;
   const savingRate = monthIncome > 0 ? (monthNet / monthIncome) * 100 : 0;
@@ -151,6 +147,8 @@ export const getOverview = async (userId) => {
     totalBalance,
     baseCurrency,
     balancesByCurrency,
+    unconvertedCurrencies: unconverted,
+    ratesAsOf,
     todayIncome,
     todayExpense,
     monthIncome,
@@ -175,7 +173,7 @@ export const getReportByRange = async (userId, fromDate, toDate, opts = {}) => {
     where,
     attributes: [
       "type",
-      [fn("SUM", col("amount")), "total"],
+      [fn("SUM", col("baseAmount")), "total"],
       [fn("COUNT", col("id")), "count"],
     ],
     group: ["type"],
@@ -202,7 +200,7 @@ export const getReportByRange = async (userId, fromDate, toDate, opts = {}) => {
     attributes: [
       "categoryId",
       "type",
-      [fn("SUM", col("amount")), "total"],
+      [fn("SUM", col("baseAmount")), "total"],
       [fn("COUNT", col("Transaction.id")), "count"],
     ],
     group: ["categoryId", "type", "Category.id", "Category.name", "Category.icon", "Category.color"],
@@ -219,7 +217,8 @@ export const getReportByRange = async (userId, fromDate, toDate, opts = {}) => {
   // top 5 giao dich lon nhat
   const topTx = await Transaction.findAll({
     where: { ...where, type: "expense" },
-    order: [["amount", "DESC"]],
+    // xep theo so tien quy doi (vi ngoai te khong lan at vi VND)
+    order: [["baseAmount", "DESC"]],
     limit: 5,
     include: [
       { model: Wallet, attributes: ["id", "name"] },
@@ -260,7 +259,7 @@ export const getDailyStats = async (userId, fromDate, toDate, opts = {}) => {
     attributes: [
       "transactionDate",
       "type",
-      [fn("SUM", col("amount")), "total"],
+      [fn("SUM", col("baseAmount")), "total"],
     ],
     group: ["transactionDate", "type"],
     order: [["transactionDate", "ASC"]],
@@ -349,7 +348,6 @@ export const getMonthlyComparison = async (userId) => {
 export const getForecast = async (userId) => {
   const monthFrom = formatDate(startOfMonth());
   const todayStr = formatDate(today());
-  const monthTo = formatDate(endOfMonth());
 
   // Dem theo ngay lich (truoc day endOfMonth la 23:59:59.999 -> ceil + 1 ra 32 ngay
   // voi thang 31 ngay, lam du bao chi tieu cuoi thang bi thoi phong).

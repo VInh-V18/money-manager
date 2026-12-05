@@ -32,6 +32,12 @@ export default (sequelize) => {
         defaultValue: "regular",
       },
       amount: { type: DataTypes.DECIMAL(18, 2), allowNull: false },
+      // so tien quy doi ve tien te chinh cua user (bao cao, ngan sach dung cot nay);
+      // NULL = chua co ty gia de quy doi (job ty gia se bu sau)
+      baseAmount: { type: DataTypes.DECIMAL(18, 2), allowNull: true },
+      fxRate: { type: DataTypes.DECIMAL(24, 10), allowNull: true },
+      // vi chia se: thanh vien nao da ghi giao dich (userId luon la chu vi)
+      createdByUserId: { type: DataTypes.INTEGER, allowNull: true },
       description: { type: DataTypes.STRING(255), allowNull: true },
       note: { type: DataTypes.STRING(1000), allowNull: true },
       transactionDate: { type: DataTypes.DATEONLY, allowNull: false },
@@ -62,6 +68,10 @@ export default (sequelize) => {
         { fields: ["walletId"] },
         { fields: ["categoryId"] },
         { fields: ["type"] },
+        // bao cao: SUM(baseAmount) theo ngay/loai/danh muc doc thang tu index (khong cham bang)
+        { name: "idx_tx_report_cover", fields: ["userId", "transactionDate", "deletedAt", "type", "categoryId", "baseAmount"] },
+        // thung rac
+        { name: "idx_tx_user_deleted", fields: ["userId", "deletedAt"] },
       ],
     }
   );

@@ -10,6 +10,9 @@ export default (sequelize) => {
       toWalletId: { type: DataTypes.INTEGER, allowNull: false },
 
       amount: { type: DataTypes.DECIMAL(18, 2), allowNull: false },
+      // vi dich khac loai tien: so tien nhan theo tien cua vi dich + ty gia ap dung
+      toAmount: { type: DataTypes.DECIMAL(18, 2), allowNull: true },
+      exchangeRate: { type: DataTypes.DECIMAL(24, 10), allowNull: true },
       // phi neu co (vd: chuyen lien ngan hang)
       fee: { type: DataTypes.DECIMAL(18, 2), defaultValue: 0 },
       transferDate: { type: DataTypes.DATEONLY, allowNull: false },

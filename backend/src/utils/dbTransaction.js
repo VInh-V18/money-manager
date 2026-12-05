@@ -1,5 +1,6 @@
 import sequelize from "../config/database.js";
 import { logger } from "./logger.js";
+import { sleep } from "./async.js";
 
 // MySQL/MariaDB error codes co the retry an toan vi toan bo transaction da rollback
 const RETRYABLE_ERRNOS = new Set([
@@ -12,7 +13,6 @@ export const isRetryableDbError = (err) => {
   return RETRYABLE_ERRNOS.has(errno);
 };
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Chay `work(dbTx)` trong 1 managed transaction. Neu DB bao deadlock / lock wait

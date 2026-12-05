@@ -1,0 +1,18 @@
+{
+  // Kiem tra kieu dan dan cho backend JS (khong bien dich, khong doi cach chay):
+  // file co dong `// @ts-check` o dau duoc tsc kiem tra theo JSDoc. Chay: npm run typecheck
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.js", "src/**/*.d.ts"]
+}

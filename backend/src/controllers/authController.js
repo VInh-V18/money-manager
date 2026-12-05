@@ -1,4 +1,13 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
+import {
+  deletePasskey,
+  finishPasskeyLogin,
+  finishPasskeyRegistration,
+  listPasskeys,
+  renamePasskey,
+  startPasskeyLogin,
+  startPasskeyRegistration,
+} from "../services/passkeyService.js";
 import { ok, created } from "../utils/response.js";
 import { badRequest } from "../utils/errors.js";
 import {
@@ -397,3 +406,29 @@ export const signInWith2FA = asyncHandler(async (req, res) => {
   res.cookie("refreshToken", refreshToken, COOKIE_OPTS);
   return ok(res, { user, accessToken }, "Đăng nhập 2FA thành công");
 });
+
+// ===== Passkey (WebAuthn) =====
+export const passkeyLoginOptions = asyncHandler(async (req, res) => ok(res, await startPasskeyLogin()));
+
+export const passkeyLoginVerify = asyncHandler(async (req, res) => {
+  const result = await finishPasskeyLogin(req.body, { userAgent: req.headers["user-agent"], ipAddress: req.ip });
+  res.cookie("refreshToken", result.refreshToken, COOKIE_OPTS);
+  return ok(res, { user: result.user, accessToken: result.accessToken }, "Đăng nhập bằng passkey thành công");
+});
+
+export const passkeyList = asyncHandler(async (req, res) => ok(res, { items: await listPasskeys(req.user.id) }));
+
+export const passkeyRegisterOptions = asyncHandler(async (req, res) => ok(res, await startPasskeyRegistration(req.user.id)));
+
+export const passkeyRegisterVerify = asyncHandler(async (req, res) => {
+  const passkey = await finishPasskeyRegistration(req.user.id, req.body, { ipAddress: req.ip });
+  return ok(res, { passkey }, "Đã thêm passkey");
+});
+
+export const passkeyRename = asyncHandler(async (req, res) =>
+  ok(res, { passkey: await renamePasskey(req.user.id, Number(req.params.id), req.body.name) }, "Đã đổi tên passkey")
+);
+
+export const passkeyDelete = asyncHandler(async (req, res) =>
+  ok(res, await deletePasskey(req.user.id, Number(req.params.id), { ipAddress: req.ip }), "Đã xóa passkey")
+);

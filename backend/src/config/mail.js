@@ -1,13 +1,21 @@
 import nodemailer from "nodemailer";
 import env from "./env.js";
+import { logger } from "../utils/logger.js";
 
 let transporter = null;
+let override = null;
+
+/** Chi dung trong test: thay SMTP that bang transport gia (ghi lai thu da gui) */
+export const setTransporterForTesting = (fake) => {
+  override = fake;
+};
 
 export const getTransporter = () => {
+  if (override) return override;
   if (transporter) return transporter;
 
   if (!env.MAIL_USER || !env.MAIL_PASS) {
-    console.warn("Chưa cấu hình MAIL_USER/MAIL_PASS, không thể gửi OTP qua email");
+    logger.warn("Chưa cấu hình MAIL_USER/MAIL_PASS, không thể gửi email");
     return null;
   }
 

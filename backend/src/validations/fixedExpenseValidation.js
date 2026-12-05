@@ -23,3 +23,15 @@ export const updateFixedExpenseSchema = updateSchemaOf(createFixedExpenseSchema)
   .extend({
     isActive: boolish().optional(),
   });
+
+export const dismissSuggestionSchema = z.object({ key: z.string().min(3).max(191) });
+
+export const acceptSuggestionSchema = z.object({
+  key: z.string().min(3).max(191),
+  walletId: z.coerce.number().int().positive().optional(),
+  categoryId: z.coerce.number().int().positive().nullable().optional(),
+  name: z.string().trim().min(1).max(150).optional(),
+  amount: money().optional(),
+  autoDeduct: boolish().optional(),
+  remindDaysBefore: z.coerce.number().int().min(0).max(30).optional(),
+});

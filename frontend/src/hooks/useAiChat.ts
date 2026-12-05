@@ -20,6 +20,7 @@ import {
   type AiStatus,
   type AiStreamEvent,
 } from "@/services/aiService";
+import { toastError } from "@/lib/notify";
 
 export interface AiToolStep {
   id: string;
@@ -204,7 +205,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
             patchAssistant(assistantId, (m) => ({
               ...m,
               steps: (m.steps || []).map((s) =>
-                s.id === e.id ? { ...s, status: e.ok ? "done" : "error", summary: e.ok ? undefined : e.summary } : s
+                s.id === e.id ? { ...s, status: e.ok ? "done" : "error", summary: e.summary } : s
               ),
             }));
             break;
@@ -254,7 +255,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
       setMessages((prev) => updateActionIn(prev, action));
       toast.success("Đã thực hiện");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Không thực hiện được"));
+      toastError(err, "Không thực hiện được");
       // lay lai trang thai moi nhat (vd het han / da xu ly o tab khac)
       setMessages((prev) =>
         prev.map((m) =>
@@ -271,7 +272,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
       const action = await aiService.cancelAction(id);
       setMessages((prev) => updateActionIn(prev, action));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Không hủy được"));
+      toastError(err, "Không hủy được");
     }
   }, []);
 
@@ -290,7 +291,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
         setSessionId(id);
         setMessages([welcome, ...sessionToMessages(detail)]);
       } catch (err) {
-        toast.error(getErrorMessage(err, "Không tải được phiên chat"));
+        toastError(err, "Không tải được phiên chat");
       }
     },
     [welcome]
