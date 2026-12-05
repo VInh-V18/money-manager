@@ -34,6 +34,8 @@ export interface User {
   baseCurrency?: string;
   timezone: string;
   twoFactorEnabled?: boolean;
+  /** da yeu cau xoa tai khoan: thoi diem xoa vinh vien (huy duoc truoc do) */
+  deletionScheduledAt?: string | null;
   createdAt: string;
 }
 

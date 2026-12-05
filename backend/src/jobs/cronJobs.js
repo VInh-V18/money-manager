@@ -4,6 +4,7 @@ import { Op } from "sequelize";
 import { generateDueFixedExpenses } from "../services/fixedExpenseService.js";
 import { calculateBudgetsSummary, performBudgetRollover } from "../services/budgetService.js";
 import { createNotification } from "../services/notificationService.js";
+import { purgeScheduledAccounts } from "../services/accountService.js";
 import {
   AiChatSession,
   AiPendingAction,
@@ -450,6 +451,7 @@ export const JOBS = [
   { name: "goal_status", schedule: "30 0 * * *", handler: goalStatusJob, maxAgeHours: 26, description: "Cập nhật mục tiêu quá hạn / sắp đạt" },
   { name: "debt_overdue", schedule: "0 1 * * *", handler: debtOverdueJob, maxAgeHours: 26, description: "Đánh dấu và nhắc nợ quá hạn" },
   { name: "security_cleanup", schedule: "0 2 * * *", handler: securityCleanupJob, maxAgeHours: 26, description: "Dọn OTP, phiên hết hạn, file mồ côi" },
+  { name: "account_purge", schedule: "20 3 * * *", handler: purgeScheduledAccounts, maxAgeHours: 26, description: "Xoá vĩnh viễn tài khoản đã hết 7 ngày chờ" },
   { name: "budget_warning", schedule: "0 9 * * *", handler: budgetWarningJob, maxAgeHours: 26, description: "Cảnh báo ngân sách sắp hết / vượt" },
   { name: "remind_log", schedule: "0 * * * *", handler: remindLogJob, maxAgeHours: 3, description: "Nhắc nhập giao dịch theo giờ người dùng chọn" },
   { name: "ai_session_cleanup", schedule: "0 3 1 * *", handler: aiSessionCleanupJob, maxAgeHours: 24 * 32, description: "Xóa phiên chat AI cũ hơn 90 ngày" },

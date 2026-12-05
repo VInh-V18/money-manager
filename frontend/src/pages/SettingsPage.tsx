@@ -18,6 +18,7 @@ import { PushSettings } from "@/components/settings/PushSettings";
 import { BankSyncCard } from "@/components/settings/BankSyncCard";
 import { ReceivingAccountsCard } from "@/components/settings/ReceivingAccountsCard";
 import { TelegramCard } from "@/components/settings/TelegramCard";
+import { PrivacyCard } from "@/components/settings/PrivacyCard";
 import { authService } from "@/services/authService";
 import { notificationService } from "@/services/moduleServices";
 import { getErrorMessage } from "@/lib/axios";
@@ -460,6 +461,7 @@ export default function SettingsPage() {
         <BankSyncCard />
         <ReceivingAccountsCard />
         <TelegramCard />
+        <PrivacyCard />
       </div>
 
       <div className="mt-6">

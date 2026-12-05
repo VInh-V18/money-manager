@@ -30,6 +30,7 @@ import categoryRuleRoute from "./routes/categoryRuleRoute.js";
 import { bankConnectionRouter, bankWebhookRouter } from "./routes/bankRoute.js";
 import { bankAccountRouter, billSplitRouter } from "./routes/vietQrRoute.js";
 import { telegramRouter, telegramWebhookRouter } from "./routes/telegramRoute.js";
+import accountRoute from "./routes/accountRoute.js";
 import { buildOpenApiDocument } from "./docs/openapiGenerator.js";
 import * as models from "./models/index.js";
 import { registerReportCacheHooks } from "./services/reportCache.js";
@@ -75,6 +76,7 @@ registerReportCacheHooks(models);
 /** [duong dan sau /api, router, tag tai lieu] - dung chung cho mount va sinh OpenAPI */
 export const API_ROUTES = [
   ["/auth", authRoute, "Auth"],
+  ["/account", accountRoute, "Privacy"],
   ["/wallets", walletRoute, "Wallets"],
   ["/categories", categoryRoute, "Categories"],
   ["/category-rules", categoryRuleRoute, "Category rules"],
