@@ -16,6 +16,7 @@ import { ReportEmailSettings } from "@/components/settings/ReportEmailSettings";
 import { SecurityCard } from "@/components/settings/SecurityCard";
 import { PushSettings } from "@/components/settings/PushSettings";
 import { BankSyncCard } from "@/components/settings/BankSyncCard";
+import { ReceivingAccountsCard } from "@/components/settings/ReceivingAccountsCard";
 import { authService } from "@/services/authService";
 import { notificationService } from "@/services/moduleServices";
 import { getErrorMessage } from "@/lib/axios";
@@ -454,8 +455,9 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <div className="mt-6">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <BankSyncCard />
+        <ReceivingAccountsCard />
       </div>
 
       <div className="mt-6">

@@ -28,6 +28,7 @@ import importRoute from "./routes/importRoute.js";
 import pushRoute from "./routes/pushRoute.js";
 import categoryRuleRoute from "./routes/categoryRuleRoute.js";
 import { bankConnectionRouter, bankWebhookRouter } from "./routes/bankRoute.js";
+import { bankAccountRouter, billSplitRouter } from "./routes/vietQrRoute.js";
 import { buildOpenApiDocument } from "./docs/openapiGenerator.js";
 import * as models from "./models/index.js";
 import { registerReportCacheHooks } from "./services/reportCache.js";
@@ -93,6 +94,8 @@ export const API_ROUTES = [
   ["/push", pushRoute, "Push"],
   ["/bank-connections", bankConnectionRouter, "Bank sync"],
   ["/bank-webhooks", bankWebhookRouter, "Bank sync"],
+  ["/bank-accounts", bankAccountRouter, "VietQR"],
+  ["/bill-splits", billSplitRouter, "Bill split"],
   ["/health", healthRoute, "System"],
 ];
 

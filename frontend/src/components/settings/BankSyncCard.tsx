@@ -302,7 +302,7 @@ export function BankSyncCard() {
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label>Dịch vụ</Label>
-                <Select value={form.provider} onValueChange={(v) => setForm((f) => ({ ...f, provider: v as BankProvider }))} disabled={!!editing}>
+                <Select value={form.provider} onValueChange={(v) => v && setForm((f) => ({ ...f, provider: v as BankProvider }))} disabled={!!editing}>
                   <SelectTrigger aria-label="Dịch vụ">
                     <SelectValue />
                   </SelectTrigger>
@@ -319,7 +319,7 @@ export function BankSyncCard() {
             </div>
             <div className="space-y-1">
               <Label>Ghi vào ví</Label>
-              <Select value={form.walletId} onValueChange={(v) => setForm((f) => ({ ...f, walletId: v }))}>
+              <Select value={form.walletId} onValueChange={(v) => v && setForm((f) => ({ ...f, walletId: v }))}>
                 <SelectTrigger aria-label="Ví mặc định">
                   <SelectValue />
                 </SelectTrigger>
@@ -356,7 +356,7 @@ export function BankSyncCard() {
                     onChange={(e) => setMapRow(i, { accountNumber: e.target.value })}
                     maxLength={40}
                   />
-                  <Select value={m.walletId} onValueChange={(v) => setMapRow(i, { walletId: v })}>
+                  <Select value={m.walletId} onValueChange={(v) => v && setMapRow(i, { walletId: v })}>
                     <SelectTrigger aria-label={`Ví cho tài khoản ${i + 1}`}>
                       <SelectValue placeholder="Ví" />
                     </SelectTrigger>

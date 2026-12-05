@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Pencil, Trash2, Users, CheckCircle2, AlertCircle, HandCoins } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, CheckCircle2, AlertCircle, HandCoins, QrCode, Split } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,10 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { debtService } from "@/services/moduleServices";
 import { walletService } from "@/services/walletService";
+import { vietQrService, type BillSplit, type VietQr } from "@/services/vietQrService";
+import { QrDialog } from "@/components/vietqr/QrDialog";
+import { BillSplitDialog } from "@/components/vietqr/BillSplitDialog";
+import { BillSplitList } from "@/components/vietqr/BillSplitList";
 import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, formatDate, toISODate } from "@/lib/utils";
 import type { Debt, Wallet } from "@/types";
@@ -52,6 +56,12 @@ export default function DebtPage() {
   const [payDate, setPayDate] = useState(toISODate(new Date()));
   const [paying, setPaying] = useState(false);
 
+  // VietQR + chia tien
+  const [splits, setSplits] = useState<BillSplit[]>([]);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [qr, setQr] = useState<{ data: VietQr; name: string } | null>(null);
+  const [qrLoading, setQrLoading] = useState<number | null>(null);
+
   const { register, handleSubmit, reset, control, watch, formState: { errors, isSubmitting } } = useForm<FormInput>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -72,7 +82,9 @@ export default function DebtPage() {
   const load = async () => {
     setLoading(true);
     try {
-      setItems(await debtService.list());
+      const [debts, splitList] = await Promise.all([debtService.list(), vietQrService.splits().catch(() => [] as BillSplit[])]);
+      setItems(debts);
+      setSplits(splitList);
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -83,6 +95,17 @@ export default function DebtPage() {
     load();
     walletService.list().then((w) => setWallets(w.wallets)).catch(() => {});
   }, []);
+
+  const showDebtQr = async (d: Debt) => {
+    setQrLoading(d.id);
+    try {
+      setQr({ data: await vietQrService.debtQr(d.id), name: d.personName });
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setQrLoading(null);
+    }
+  };
 
   const openForm = (d: Debt | null) => {
     setEditing(d);
@@ -180,7 +203,14 @@ export default function DebtPage() {
       <PageHeader
         title="Nợ"
         description="Theo dõi tiền vay và cho vay"
-        action={<Button onClick={() => openForm(null)}><Plus className="size-4" /> Thêm</Button>}
+        action={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setSplitOpen(true)}>
+              <Split className="size-4" /> Chia hoá đơn
+            </Button>
+            <Button onClick={() => openForm(null)}><Plus className="size-4" /> Thêm</Button>
+          </div>
+        }
       />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as "owed_by_me" | "owed_to_me")}>
@@ -269,6 +299,17 @@ export default function DebtPage() {
                         )}
                       </div>
 
+                      {d.status !== "paid" && d.type === "owed_to_me" && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="w-full mt-3"
+                          loading={qrLoading === d.id}
+                          onClick={() => showDebtQr(d)}
+                        >
+                          <QrCode className="size-4" /> Mã QR để {d.personName} chuyển trả
+                        </Button>
+                      )}
                       {d.status !== "paid" && (
                         <Button
                           variant="outline"
@@ -293,6 +334,17 @@ export default function DebtPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <BillSplitList splits={splits} onChanged={load} />
+      <BillSplitDialog
+        open={splitOpen}
+        onOpenChange={setSplitOpen}
+        onCreated={() => {
+          setTab("owed_to_me");
+          load();
+        }}
+      />
+      <QrDialog qr={qr?.data ?? null} title={qr ? `${qr.name} chuyển trả` : undefined} onClose={() => setQr(null)} />
 
       {/* Form */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>

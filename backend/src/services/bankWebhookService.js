@@ -21,6 +21,9 @@ import { createTransactionWithBalance } from "./transactionService.js";
 import { matchCategoryRule, recordRuleHits } from "./categoryRuleService.js";
 import { classifyByKeywords } from "./aiService.js";
 import { createNotification } from "./notificationService.js";
+import { recordDebtPayment } from "./debtService.js";
+import { findDebtByPaymentText } from "./vietQrService.js";
+import { getUserBaseCurrency } from "./currencyService.js";
 import { notifyWalletChanged } from "./sharedWalletService.js";
 
 export const MAX_CONNECTIONS_PER_USER = 10;
@@ -222,7 +225,13 @@ const processEvent = async (connection, ev, existing = null) => {
     return { status: "failed", eventId: event.id };
   }
 
-  if (connection.matchManual) {
+  // tien vao co ma doi soat VietQR cua khoan "nguoi khac no minh" -> gach no (khong vuot so con lai)
+  /** @type {any} */
+  const debt = ev.type === "income" ? await findDebtByPaymentText(userId, ev.description) : null;
+  const payDebt =
+    debt && ev.amount <= Number(debt.amount) - Number(debt.paidAmount || 0) + 0.001 && (await getUserBaseCurrency(userId)) === "VND";
+
+  if (!payDebt && connection.matchManual) {
     const twin = await findManualTwin(userId, ev, walletId);
     if (twin) {
       const event = await saveEvent({ status: "matched", transactionId: twin.id, error: null });
@@ -230,50 +239,73 @@ const processEvent = async (connection, ev, existing = null) => {
     }
   }
 
-  const category = connection.autoCategorize ? await pickCategory(userId, ev, walletId) : null;
+  const category = !payDebt && connection.autoCategorize ? await pickCategory(userId, ev, walletId) : null;
+  const bankMeta = (/** @type {number} */ eventId) => ({
+    provider: connection.provider,
+    bankEventId: eventId,
+    ...(ev.reference ? { importRef: ev.reference } : {}),
+  });
+  const idempotencyKey = `bank:${connection.provider}:${ev.externalId}`.slice(0, 100);
   try {
     const result = await withTransaction(async (/** @type {any} */ dbTx) => {
-      const event = await saveEvent({ status: "imported", error: null }, dbTx);
-      const tx = await createTransactionWithBalance(
-        userId,
-        {
-          walletId,
-          categoryId: category?.categoryId ?? null,
-          type: ev.type,
-          subType: "regular",
-          amount: ev.amount,
-          description: ev.description || (ev.type === "income" ? "Tiền vào tài khoản" : "Tiền ra tài khoản"),
-          transactionDate: ev.occurredDate,
-          transactionTime: ev.occurredTime,
-          idempotencyKey: `bank:${connection.provider}:${ev.externalId}`.slice(0, 100),
-          metadata: {
-            source: "bank_webhook",
-            provider: connection.provider,
-            bankEventId: event.id,
-            ...(ev.reference ? { importRef: ev.reference } : {}),
+      const event = await saveEvent({ status: "imported", error: null, debtId: payDebt ? debt.id : null }, dbTx);
+      let tx;
+      /** @type {{ title: string, message: string }} */
+      let note;
+      if (payDebt) {
+        const paid = await recordDebtPayment(
+          userId,
+          debt.id,
+          { amount: ev.amount, walletId, payDate: ev.occurredDate, note: ev.description },
+          dbTx,
+          { idempotencyKey, transactionTime: ev.occurredTime, metadata: bankMeta(event.id) }
+        );
+        tx = paid.transaction;
+        const left = Number(paid.debt.amount) - Number(paid.debt.paidAmount || 0);
+        note = {
+          title: `${debt.personName} đã trả ${formatMoney(ev.amount, "VND")}`,
+          message: [debt.note || "Khoản nợ", left > 0.001 ? `còn ${formatMoney(left, "VND")}` : "đã trả đủ", `Ví ${wallet.get("name")}`].join(" · "),
+        };
+      } else {
+        tx = await createTransactionWithBalance(
+          userId,
+          {
+            walletId,
+            categoryId: category?.categoryId ?? null,
+            type: ev.type,
+            subType: "regular",
+            amount: ev.amount,
+            description: ev.description || (ev.type === "income" ? "Tiền vào tài khoản" : "Tiền ra tài khoản"),
+            transactionDate: ev.occurredDate,
+            transactionTime: ev.occurredTime,
+            idempotencyKey,
+            metadata: { source: "bank_webhook", ...bankMeta(event.id) },
           },
-        },
-        dbTx,
-        // so lieu that tu ngan hang: khong chan vi am / ngan sach
-        { allowNegative: true, enforceBudget: false }
-      );
-      await event.update({ transactionId: tx.id }, { transaction: dbTx });
-      if (connection.notify) {
+          dbTx,
+          // so lieu that tu ngan hang: khong chan vi am / ngan sach
+          { allowNegative: true, enforceBudget: false }
+        );
         const sign = ev.type === "income" ? "+" : "−";
         const categoryName = category ? (await Category.findByPk(category.categoryId, { attributes: ["name"], transaction: dbTx }))?.get("name") : null;
+        note = {
+          title: `${ev.bankName || "Ngân hàng"}: ${sign}${formatMoney(ev.amount, "VND")}`,
+          message: [ev.description || "(không có nội dung)", `Ví ${wallet.get("name")}`, categoryName || "Chưa phân loại"].join(" · "),
+        };
+      }
+      await event.update({ transactionId: tx.id }, { transaction: dbTx });
+      if (connection.notify) {
         await createNotification(
           userId,
           /** @type {any} */ ({
             type: "bank_transaction",
-            title: `${ev.bankName || "Ngân hàng"}: ${sign}${formatMoney(ev.amount, "VND")}`,
-            message: [ev.description || "(không có nội dung)", `Ví ${wallet.get("name")}`, categoryName || "Chưa phân loại"].join(" · "),
+            ...note,
             severity: ev.type === "income" ? "success" : "info",
-            relatedEntity: { type: "transaction", id: tx.id },
+            relatedEntity: payDebt ? { type: "debt", id: debt.id } : { type: "transaction", id: tx.id },
           }),
           dbTx
         );
       }
-      return { status: "imported", eventId: event.id, transactionId: tx.id };
+      return { status: "imported", eventId: event.id, transactionId: tx.id, ...(payDebt ? { debtId: debt.id } : {}) };
     });
     if (category?.ruleId) await recordRuleHits(new Map([[category.ruleId, 1]]));
     await notifyWalletChanged([walletId], { entity: "transaction", action: "create", ids: [result.transactionId] });
@@ -281,7 +313,7 @@ const processEvent = async (connection, ev, existing = null) => {
   } catch (err) {
     if (/** @type {any} */ (err)?.name === "SequelizeUniqueConstraintError") throw err; // trung -> xu ly o tren
     existing = existing ? await existing.reload() : await BankEvent.findOne({ where: { userId, provider: connection.provider, externalId: ev.externalId } });
-    const event = await saveEvent({ status: "failed", error: String(/** @type {any} */ (err)?.message || err).slice(0, 255), transactionId: null });
+    const event = await saveEvent({ status: "failed", error: String(/** @type {any} */ (err)?.message || err).slice(0, 255), transactionId: null, debtId: null });
     return { status: "failed", eventId: event.id };
   }
 };

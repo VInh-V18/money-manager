@@ -373,7 +373,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
             <div className="grid grid-cols-[auto_1fr] items-end gap-2">
               <div className="space-y-1">
                 <Label>Mô tả</Label>
-                <Select value={form.matchType} onValueChange={(v) => setForm((f) => ({ ...f, matchType: v as RuleMatchType }))}>
+                <Select value={form.matchType} onValueChange={(v) => v && setForm((f) => ({ ...f, matchType: v as RuleMatchType }))}>
                   <SelectTrigger className="w-36" aria-label="Cách so khớp">
                     <SelectValue />
                   </SelectTrigger>
@@ -401,7 +401,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
             </div>
             <div className="space-y-1">
               <Label>Gán vào danh mục</Label>
-              <Select value={form.categoryId} onValueChange={(v) => setForm((f) => ({ ...f, categoryId: v }))}>
+              <Select value={form.categoryId} onValueChange={(v) => v && setForm((f) => ({ ...f, categoryId: v }))}>
                 <SelectTrigger aria-label="Danh mục">
                   <SelectValue placeholder="Chọn danh mục" />
                 </SelectTrigger>
@@ -427,7 +427,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label>Chỉ ở ví</Label>
-                <Select value={form.walletId} onValueChange={(v) => setForm((f) => ({ ...f, walletId: v }))}>
+                <Select value={form.walletId} onValueChange={(v) => v && setForm((f) => ({ ...f, walletId: v }))}>
                   <SelectTrigger aria-label="Chỉ áp dụng ở ví">
                     <SelectValue />
                   </SelectTrigger>

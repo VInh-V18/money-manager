@@ -29,6 +29,8 @@ export default (sequelize) =>
       status: { type: DataTypes.ENUM(...BANK_EVENT_STATUSES), allowNull: false },
       walletId: { type: DataTypes.INTEGER, allowNull: true },
       transactionId: { type: DataTypes.INTEGER, allowNull: true },
+      // tien vao co ma QR cua khoan no -> da gach no nay
+      debtId: { type: DataTypes.INTEGER, allowNull: true },
       error: { type: DataTypes.STRING(255), allowNull: true },
     },
     {

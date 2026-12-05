@@ -37,6 +37,8 @@ import PushSubscriptionModel from "./PushSubscription.js";
 import CategoryRuleModel from "./CategoryRule.js";
 import BankConnectionModel from "./BankConnection.js";
 import BankEventModel from "./BankEvent.js";
+import BankAccountModel from "./BankAccount.js";
+import BillSplitModel from "./BillSplit.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -74,6 +76,8 @@ const PushSubscription = PushSubscriptionModel(sequelize);
 const CategoryRule = CategoryRuleModel(sequelize);
 const BankConnection = BankConnectionModel(sequelize);
 const BankEvent = BankEventModel(sequelize);
+const BankAccount = BankAccountModel(sequelize);
+const BillSplit = BillSplitModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -142,6 +146,12 @@ BankConnection.belongsTo(User, { foreignKey: "userId" });
 BankConnection.hasMany(BankEvent, { foreignKey: "connectionId", onDelete: "CASCADE" });
 BankEvent.belongsTo(BankConnection, { foreignKey: "connectionId" });
 BankEvent.belongsTo(Transaction, { foreignKey: "transactionId", constraints: false });
+User.hasMany(BankAccount, { foreignKey: "userId", onDelete: "CASCADE" });
+BankAccount.belongsTo(User, { foreignKey: "userId" });
+User.hasMany(BillSplit, { foreignKey: "userId", onDelete: "CASCADE" });
+BillSplit.belongsTo(User, { foreignKey: "userId" });
+BillSplit.hasMany(Debt, { foreignKey: "billSplitId", as: "participants", constraints: false });
+Debt.belongsTo(BillSplit, { foreignKey: "billSplitId", constraints: false });
 PushSubscription.belongsTo(User, { foreignKey: "userId" });
 Passkey.belongsTo(User, { foreignKey: "userId" });
 
@@ -287,6 +297,8 @@ export {
   CategoryRule,
   BankConnection,
   BankEvent,
+  BankAccount,
+  BillSplit,
 };
 
 export default {
@@ -326,4 +338,6 @@ export default {
   CategoryRule,
   BankConnection,
   BankEvent,
+  BankAccount,
+  BillSplit,
 };
