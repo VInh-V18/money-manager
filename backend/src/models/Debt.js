@@ -48,8 +48,8 @@ export default (sequelize) => {
         { fields: ["userId", "status"] },
         { fields: ["userId", "status", "dueDate"] },
         { fields: ["dueDate"] },
-        { name: "idx_debts_payment_code", fields: ["userId", "paymentCode"] },
-        { fields: ["billSplitId"] },
+        // KHONG khai bao index cho cot them bang migration (paymentCode, billSplitId): sync() chay
+        // TRUOC migration va tu them index con thieu -> loi vi cot chua co. Tao trong ensureIndexes().
       ],
     }
   );

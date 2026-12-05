@@ -259,6 +259,9 @@ const ensureIndexes = async () => {
     ensureIndex("notifications",    "idx_notifications_user_read",   ["`userId`", "`isRead`"]),
     ensureIndex("ai_chat_sessions", "idx_ai_sessions_user_updated",  ["`userId`", "`updatedAt`"]),
     ensureIndex("transactions",     "idx_tx_user_date_type",         ["`userId`", "`transactionDate`", "`type`"]),
+    // cot them o migration 012 -> index tao SAU migration
+    ensureIndex("debts",            "idx_debts_payment_code",        ["`userId`", "`paymentCode`"]),
+    ensureIndex("debts",            "idx_debts_bill_split",          ["`billSplitId`"]),
   ]);
 };
 
