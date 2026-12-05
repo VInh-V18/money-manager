@@ -42,6 +42,10 @@ Một request đi qua: `routes/` (rate limit, `protectedRoute`, `validate(schema
 - **Rate limit**: `createRateLimiter({ name, windowMs, limit, key, message })` trong `middlewares/rateLimiters.js`. Webhook đối tác (nhiều khách dùng chung IP) đếm theo token, không theo IP. Mặc định tắt khi `NODE_ENV=test`.
 - **Log**: `logger` (winston, có `requestId/userId` tự động). Không `console.log` (ESLint chặn).
 - **Comment** trong code viết tiếng Việt không dấu; chuỗi hiển thị cho người dùng có dấu.
+  - Mỗi file mở đầu bằng chú thích: file làm gì, dùng ở đâu, luồng chính. Hàm / component / hook có 1 dòng mô tả mục đích; dòng khó hiểu (điều kiện đặc biệt, lý do chọn cách làm) có chú thích riêng. Dòng hiển nhiên (import, return…) không cần.
+  - Route: 1 dòng tóm tắt (lấy từ `src/docs/routeSummaries.js`); handler controller: `/** METHOD /api/...: mô tả */`; file test: nhóm kiểm thử + lệnh chạy.
+  - Sửa code thì sửa luôn chú thích liên quan; chú thích sai còn hại hơn không có.
+  - JSX: giữa các phần tử dùng `{/* ... */}` (`// ...` sẽ hiện thành chữ trên trang). CSS chỉ có `/* ... */`.
 - **Ngày giờ**: dùng `utils/date.js` (`today()`, `formatDate()`, `parseDateOnly()`) — tính theo `APP_TIMEZONE`. **Không** dùng `toISOString().slice(0, 10)` cho ngày lịch: đó là UTC, lệch 1 ngày ở múi giờ +7.
 
 ### Nguyên tắc tiền và dữ liệu
