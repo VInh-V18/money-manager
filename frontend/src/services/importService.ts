@@ -1,6 +1,12 @@
+/**
+ * Goi API /api/imports: nhap sao ke ngan hang (xem truoc roi ghi).
+ * Moi ham tra ve phan `data` cua response; sau khi ghi thanh cong thi phat su kien de cac trang khac tai lai (lib/realtime.ts).
+ */
+
 import api from "@/lib/axios";
 import { notifyTransactionsChanged, notifyWalletsChanged } from "@/lib/realtime";
 
+/** 1 dong sao ke sau khi doc; duplicateOfId = trung voi giao dich da co; selected = co nhap dong nay khong */
 export interface StatementRow {
   line: number;
   date: string;
@@ -15,6 +21,7 @@ export interface StatementRow {
   selected: boolean;
 }
 
+/** Ket qua doc file sao ke (chua ghi gi): ngan hang nhan dien duoc, cac dong, dong loi, thong ke */
 export interface StatementPreview {
   bank: string;
   bankLabel: string;
@@ -35,6 +42,7 @@ export const importService = {
       .then((r) => r.data.data as StatementPreview);
   },
 
+  // POST /api/imports/statement/commit: Nhap cac dong sao ke da chon
   commitStatement: (walletId: number, bank: string, rows: StatementRow[]) =>
     api
       .post("/imports/statement/commit", {

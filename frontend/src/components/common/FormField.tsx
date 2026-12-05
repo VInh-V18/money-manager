@@ -1,3 +1,5 @@
+/** Truong form dung chung (nhan + o nhap + goi y + loi) tu gan cac thuoc tinh ho tro trinh doc man hinh. */
+
 import * as React from "react";
 import { Label } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -36,10 +38,12 @@ interface FormFieldProps {
  *   </FormField>
  */
 export function FormField({ label, error, hint, className, children }: FormFieldProps) {
+  // id duy nhat cho o nhap; goi y / loi co id rieng de noi bang aria-describedby
   const id = React.useId();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(" ");
+  // Props gan vao o nhap: aria-invalid khi co loi, aria-describedby tro toi goi y / loi
   const control: FieldControlProps = {
     id,
     ...(error ? { "aria-invalid": true as const } : {}),

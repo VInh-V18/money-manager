@@ -1,3 +1,9 @@
+/**
+ * Trang Danh muc (/categories): 2 tab chi / thu; them / sua / xoa danh muc (ten, icon, mau).
+ * Danh muc he thong khong xoa duoc; danh muc da co giao dich hoac danh muc con cung khong xoa duoc (backend kiem tra).
+ * Ben duoi la muc "Quy tac tu phan loai" (CategoryRulesSection) cua tab dang chon.
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -22,6 +28,7 @@ import { ColorPicker, IconPicker } from "@/components/common/Pickers";
 import { FieldGroup, FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 
+/** Du lieu form danh muc (loai thu / chi chi chon khi tao moi) */
 const schema = z.object({
   name: z.string().min(1),
   type: z.enum(["income", "expense"]),
@@ -45,6 +52,7 @@ export default function CategoryPage() {
     defaultValues: { name: "", type: "expense", icon: "folder", color: PICKER_COLORS[0] },
   });
 
+  // Tai moi danh muc (ca thu lan chi; loc theo tab o phia trinh duyet)
   const load = async () => {
     setLoading(true);
     try {
@@ -59,6 +67,7 @@ export default function CategoryPage() {
 
   useEffect(() => { load(); }, []);
 
+  // Mo form: cat = null -> tao moi theo tab dang xem; co cat -> sua
   const openForm = (cat: Category | null) => {
     setEditing(cat);
     if (cat) {
@@ -102,6 +111,7 @@ export default function CategoryPage() {
     }
   };
 
+  // Danh muc cua tab dang chon
   const filtered = categories.filter((c) => c.type === activeTab);
 
   return (

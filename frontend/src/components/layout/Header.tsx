@@ -1,3 +1,9 @@
+/**
+ * Thanh tren cung cua app: nut mo menu (dien thoai), trang thai mat mang / cho dong bo,
+ * ghi nhanh bang giong noi / anh hoa don, chuong thong bao (so chua doc cap nhat realtime qua socket),
+ * doi giao dien sang / toi, menu tai khoan (cai dat, dang xuat).
+ */
+
 import { useEffect, useState } from "react";
 import { Menu, Moon, Sun, LogOut, User as UserIcon, Bell, Mic } from "lucide-react";
 import { useSearchParams, useNavigate } from "react-router";
@@ -43,15 +49,18 @@ export function Header({ onToggleSidebar }: HeaderProps) {
   const fetchUnreadCount = useNotificationStore((s) => s.fetchUnreadCount);
   const listenSocket = useNotificationStore((s) => s.listenSocket);
 
+  // So thong bao chua doc khi mo app
   useEffect(() => {
     fetchUnreadCount();
   }, [fetchUnreadCount]);
 
+  // Nghe socket: co thong bao moi thi tang so tren chuong; ham tra ve se go listener (dang xuat / doi tai khoan)
   useEffect(() => {
     if (!user) return;
     return listenSocket();
   }, [user, listenSocket]);
 
+  // Chu cai dau cua ten (toi da 2 chu) hien khi chua co anh dai dien
   const initials = (user?.displayName || user?.username || "?")
     .split(" ")
     .map((s) => s[0])
@@ -78,11 +87,13 @@ export function Header({ onToggleSidebar }: HeaderProps) {
 
       <div className="flex-1" />
 
+      {/* Chi hien khi mat mang hoac con giao dich cho dong bo */}
       <OfflineIndicator />
 
       <Button variant="ghost" size="icon" onClick={() => setQuickAddOpen(true)} aria-label="Ghi nhanh bằng giọng nói hoặc hóa đơn" title="Ghi nhanh (giọng nói / hóa đơn)">
         <Mic className="size-5" />
       </Button>
+      {/* Hop thoai ghi nhanh: noi / go 1 cau hoac chup hoa don -> AI soan giao dich de nguoi dung xac nhan */}
       <QuickAddDialog open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
 
       <Button

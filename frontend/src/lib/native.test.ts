@@ -1,3 +1,8 @@
+/**
+ * Kiem thu don vi (Vitest + jsdom): deep link cua app dien thoai.
+ * Chay: cd frontend && npx vitest run src/lib/native.test.ts
+ */
+
 import { describe, expect, it } from "vitest";
 import { routeForDeepLink } from "./native";
 

@@ -1,3 +1,8 @@
+/**
+ * Kiem thu don vi (Vitest + jsdom): useSavedFilters.
+ * Chay: cd frontend && npx vitest run src/hooks/useSavedFilters.test.ts
+ */
+
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSavedFilters } from "./useSavedFilters";

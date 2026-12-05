@@ -1,3 +1,8 @@
+/**
+ * Trang Thong bao (/notifications): 50 thong bao moi nhat (tab tat ca / chua doc), danh dau da doc tung cai / tat ca,
+ * xoa tung cai / xoa moi thong bao da doc. Mau vien va icon theo muc do (nguy hiem / canh bao / thanh cong / thong tin).
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Bell, Check, Trash2, AlertCircle, AlertTriangle, Info, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,8 +23,10 @@ export default function NotificationPage() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [loading, setLoading] = useState(true);
+  // Cap nhat so chua doc tren chuong o Header cho khop voi trang nay
   const setGlobalUnread = useNotificationStore((s) => s.setUnreadCount);
 
+  // Tai danh sach theo tab dang chon + so chua doc
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -36,6 +43,7 @@ export default function NotificationPage() {
   }, [filter, setGlobalUnread]);
   useEffect(() => { load(); }, [load]);
 
+  // Cac thao tac duoi day xong deu tai lai danh sach (de so chua doc dung)
   const markRead = async (id: number) => {
     try {
       await notificationService.markRead(id);
@@ -74,6 +82,7 @@ export default function NotificationPage() {
     }
   };
 
+  // Icon theo muc do thong bao
   const severityIcon = (s: Notification["severity"]) => {
     if (s === "danger") return <AlertCircle className="size-5 text-destructive" />;
     if (s === "warning") return <AlertTriangle className="size-5 text-warning" />;
@@ -81,6 +90,7 @@ export default function NotificationPage() {
     return <Info className="size-5 text-primary" />;
   };
 
+  // Vien trai mau theo muc do
   const severityBg = (s: Notification["severity"]) => {
     if (s === "danger") return "border-l-2 border-l-destructive";
     if (s === "warning") return "border-l-2 border-l-warning";

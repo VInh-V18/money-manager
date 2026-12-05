@@ -1,3 +1,8 @@
+/**
+ * The "Tinh trang he thong" trong trang Admin (an voi vai tro SUPPORT): DB, migration, Redis, job nen
+ * va lich su chay tung job. Nut "Chay" (chay job ngay) chi hien voi SUPER_ADMIN (canRun).
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Play, RefreshCw, Server } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +12,7 @@ import { adminService, type JobHealth, type SystemHealth } from "@/services/admi
 import { cn, formatDateTime } from "@/lib/utils";
 import { toastError } from "@/lib/notify";
 
+/** Mau nhan theo trang thai he thong / lan chay job */
 const STATUS_STYLE: Record<string, string> = {
   ok: "bg-emerald-500/15 text-emerald-600",
   success: "bg-emerald-500/15 text-emerald-600",
@@ -27,6 +33,7 @@ const STATUS_LABEL: Record<string, string> = {
   running: "Đang chạy",
 };
 
+/** Nhan trang thai (ban rieng cua file nay, khac Badge trong ui/avatar.tsx) */
 const Badge = ({ status }: { status: string }) => (
   <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", STATUS_STYLE[status] || "bg-muted text-muted-foreground")}>
     {STATUS_LABEL[status] || status}
@@ -57,6 +64,7 @@ export function SystemHealthCard({ canRun }: { canRun: boolean }) {
     void load();
   }, [load]);
 
+  // Chay 1 job ngay. ran = false: job dang chay o may chu khac (khoa job) nen lan nay bo qua
   const runNow = async (name: string) => {
     setRunning(name);
     try {
@@ -126,6 +134,7 @@ export function SystemHealthCard({ canRun }: { canRun: boolean }) {
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <Badge status={job.lastRun.status} />
+                          {/* Qua lau khong co lan chay thanh cong (vd may chu ngu) -> canh bao */}
                           {job.stale && <Badge status="degraded" />}
                         </div>
                         <div className="text-xs text-muted-foreground">

@@ -1,3 +1,8 @@
+/**
+ * Trang Gop y & bao loi (/feedback): gui gop y / bao loi / de xuat chuc nang, xem 20 phan hoi da gui va trang thai
+ * (quan tri vien xu ly o trang Admin).
+ */
+
 import { useEffect, useState } from "react";
 import { MessageSquarePlus } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +18,7 @@ import type { Feedback } from "@/types";
 import { FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 
+/** Nhan tieng Viet cua loai phan hoi */
 const TYPE_LABELS: Record<Feedback["type"], string> = {
   feedback: "Góp ý",
   bug: "Báo lỗi",
@@ -45,6 +51,7 @@ export default function FeedbackPage() {
     void load();
   }, []);
 
+  // Gui phan hoi; them ngay len dau danh sach, xoa form
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSubmitting(true);

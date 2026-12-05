@@ -1,3 +1,8 @@
+/**
+ * Client HTTP chung (axios) goi backend: tu gan access token, gap 401 thi tu lam moi token (1 lan dung chung
+ * cho moi request dang cho) roi gui lai; khong lam moi duoc thi dang xuat va ve trang dang nhap.
+ */
+
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { API_BASE_URL } from "@/lib/env";
@@ -16,6 +21,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+/** _retried: request nay da thu refresh token 1 lan (tranh lap vo han khi refresh cung 401) */
 type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 // Shared promise so concurrent 401 responses share a single refresh call
@@ -85,9 +91,11 @@ api.interceptors.response.use(
 export const getErrorCode = (err: unknown): string | undefined =>
   err instanceof AxiosError ? (err.response?.data as { code?: string })?.code : undefined;
 
+/** Phan data kem theo loi tu backend (vd thong tin bo sung cua loi nghiep vu) */
 export const getErrorData = <T = unknown>(err: unknown): T | undefined =>
   err instanceof AxiosError ? (err.response?.data as { data?: T })?.data : undefined;
 
+/** Thong bao loi tieng Viet de hien cho nguoi dung (tu backend neu co); loi 5xx kem 8 ky tu dau cua ma request */
 export const getErrorMessage = (err: unknown, fallback = "Có lỗi xảy ra"): string => {
   if (err instanceof AxiosError) {
     const data = err.response?.data as { message?: string; errors?: unknown; requestId?: string };

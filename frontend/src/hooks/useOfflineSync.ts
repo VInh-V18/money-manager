@@ -1,3 +1,5 @@
+/** Hook dong bo giao dich nhap luc mat mang (goi 1 lan trong AppLayout). */
+
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { offlineQueue } from "@/lib/offlineQueue";

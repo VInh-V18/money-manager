@@ -1,3 +1,8 @@
+/**
+ * Cau noi voi app di dong (Capacitor): nhan biet dang chay trong app, deep link tu widget / phim tat,
+ * nut Back cua Android, mo lien ket ngoai.
+ */
+
 import { Capacitor } from "@capacitor/core";
 
 /** Dang chay trong app Android/iOS (Capacitor) thay vi trinh duyet */

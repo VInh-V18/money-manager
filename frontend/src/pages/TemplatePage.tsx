@@ -1,3 +1,8 @@
+/**
+ * Trang Mau chi nhanh (/templates): mau giao dich hay dung (ca phe, gui xe...) gom vi, danh muc, so tien mac dinh,
+ * icon, mau; bam "Dung" la tao ngay 1 giao dich hom nay theo mau (backend dem so lan dung). Mau ghim hien dau tien.
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,6 +29,7 @@ import { FieldGroup, FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 import { useReferenceData } from "@/hooks/useReferenceData";
 
+/** Du lieu form mau; so tien mac dinh 0 = khong dat (luu null) */
 const schema = z.object({
   walletId: z.number().int().positive(),
   categoryId: z.number().int().positive().nullable().optional(),
@@ -61,6 +67,7 @@ export default function TemplatePage() {
     },
   });
 
+  // Loai thu / chi dang chon: loc danh sach danh muc
   const txType = watch("type");
 
   const load = async () => {
@@ -77,6 +84,7 @@ export default function TemplatePage() {
     load();
   }, []);
 
+  // Mo form: t = null -> tao moi (chon san vi dau tien); co t -> sua
   const openForm = (t: ExpenseTemplate | null) => {
     setEditing(t);
     if (t) {
@@ -141,6 +149,7 @@ export default function TemplatePage() {
     }
   };
 
+  // "Dung": tao giao dich tu mau (so tien = so tien mac dinh; mau khong co so tien thi backend bao loi)
   const applyTemplate = async (t: ExpenseTemplate) => {
     setUsingId(t.id);
     try {

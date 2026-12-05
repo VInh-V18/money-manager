@@ -1,3 +1,5 @@
+/** Thong bao loi dang toast (sonner) dung chung cho moi trang. */
+
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/axios";
 

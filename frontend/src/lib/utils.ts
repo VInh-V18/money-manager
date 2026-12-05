@@ -1,6 +1,9 @@
+/** Tien ich hien thi dung chung: gop class CSS, dinh dang tien / ngay / thoi gian tuong doi, doi ngay <-> chuoi. */
+
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
+/** Gop class Tailwind: bo class falsy va giai quyet class xung dot (vd "p-2 p-4" -> "p-4") */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
@@ -11,10 +14,12 @@ export function cn(...inputs: ClassValue[]) {
  * truyen currency cua vi.
  */
 let defaultCurrency = "VND";
+/** Doi tien te mac dinh (goi khi biet tien te chinh cua nguoi dung) */
 export const setDefaultCurrency = (currency?: string | null) => {
   defaultCurrency = (currency || "VND").toUpperCase();
 };
 
+/** So tien -> chuoi hien thi: VND "1.250.000 d", ngoai te theo chuan Intl ("12,50 US$") */
 export function formatCurrency(
   amount: number | string | null | undefined,
   currency: string | null | undefined = defaultCurrency
@@ -40,7 +45,6 @@ function toLocalDate(d: string | Date): Date {
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? parseISODate(d) : new Date(d);
 }
 
-/** Format số tiền ngắn gọn cho card thống kê: 1.5tr, 250k */
 /** 1 chu so thap phan kieu Viet Nam, bo ",0": 1.5 -> "1,5", 2.0 -> "2" */
 const oneDecimal = (n: number) => n.toFixed(1).replace(/\.0$/, "").replace(".", ",");
 

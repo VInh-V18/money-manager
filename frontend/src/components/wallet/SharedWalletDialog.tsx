@@ -1,3 +1,8 @@
+/**
+ * Hop thoai xem vi nguoi khac chia se cho minh (mo tu trang Vi): so du, 50 giao dich gan nhat (ai ghi);
+ * quyen "editor" duoc them / sua giao dich (mo TransactionFormDialog o che do vi chia se), "viewer" chi xem.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,12 +32,14 @@ export function SharedWalletDialog({ wallet, onClose }: { wallet: SharedWallet |
   useEffect(() => {
     void load();
   }, [load]);
+  // Co giao dich moi / sua / xoa (o tab nay hoac thiet bi khac qua socket) -> tai lai; ham tra ve se go listener
   useEffect(() => onTransactionsChanged(() => void load()), [load]);
 
   const canEdit = wallet?.sharedRole === "editor";
 
   return (
     <>
+      {/* An hop thoai nay trong luc mo form giao dich (tranh 2 dialog chong nhau) */}
       <Dialog open={!!wallet && !formOpen} onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>

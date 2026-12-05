@@ -40,6 +40,7 @@ const ENTITY_LABELS: Record<string, string> = {
 
 const GENERIC_ACTIONS = new Set(["create", "update", "delete", "restore"]);
 
+/** Cac truong toi thieu de mo ta 1 hoat dong (ActivityLog hoac du lieu tuong tu) */
 type ActivityLike = { action: string; entityType: string; entityId?: number | null };
 
 /**

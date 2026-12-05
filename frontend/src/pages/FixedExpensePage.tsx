@@ -1,3 +1,9 @@
+/**
+ * Trang Chi co dinh (/fixed-expenses): hoa don / khoan chi dinh ky (tien nha, Netflix...). Den han, job nen
+ * tu tao giao dich tru vi (neu "tu tru vi") hoac chi nhac truoc vai ngay; nut "Chay ngay" chay viec do ngay lap tuc.
+ * Dau trang co goi y khoan lap lai phat hien tu lich su (RecurringSuggestions).
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -22,6 +28,7 @@ import { FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 import { useReferenceData } from "@/hooks/useReferenceData";
 
+/** Du lieu form. autoDeduct chua co o nhap: tao tay = tu tru vi; goi y duoc chap nhan = chi nhac (backend dat) */
 const schema = z.object({
   walletId: z.number().int().positive(),
   categoryId: z.number().int().positive().nullable().optional(),
@@ -37,6 +44,7 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
+/** Nhan tieng Viet cua tan suat */
 const FREQ_LABELS: Record<BudgetPeriod, string> = {
   daily: "Hàng ngày",
   weekly: "Hàng tuần",
@@ -72,6 +80,7 @@ export default function FixedExpensePage() {
     },
   });
 
+  // Tan suat dang chon: hang thang moi hien o "ngay trong thang"
   const freq = watch("frequency");
 
   const load = async () => {
@@ -90,6 +99,7 @@ export default function FixedExpensePage() {
     load();
   }, []);
 
+  // Mo form: e = null -> tao moi (vi dau tien, hang thang ngay 1, nhac truoc 2 ngay); co e -> sua
   const openForm = (e: FixedExpense | null) => {
     setEditing(e);
     if (e) {
@@ -156,6 +166,7 @@ export default function FixedExpensePage() {
     }
   };
 
+  // "Chay ngay": tao giao dich cho cac khoan da den han + gui nhac (binh thuong job nen tu chay)
   const runGenerate = async () => {
     setGenerating(true);
     try {

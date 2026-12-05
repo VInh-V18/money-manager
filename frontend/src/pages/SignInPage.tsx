@@ -1,3 +1,9 @@
+/**
+ * Trang dang nhap (/signin): mat khau (username hoac email), passkey, Google / Facebook / GitHub.
+ * Tai khoan bat 2FA -> buoc nhap ma TOTP hoac ma du phong (ca khi dang nhap bang OAuth, /oauth/callback chuyen sang day).
+ * Dang nhap xong quay ve trang dinh mo (from), chi chap nhan duong dan noi bo de tranh chuyen huong ra trang la.
+ */
+
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
@@ -36,6 +42,7 @@ function TwoFactorStep({
     e.preventDefault();
     const value = code.trim();
     if (!value) return;
+    // Sai ma -> xoa o nhap de nhap lai (store da hien loi)
     const ok = await verify2FA(twoFactorToken, value, useBackup);
     if (ok) onDone();
     else setCode("");
@@ -60,6 +67,7 @@ function TwoFactorStep({
           inputMode={useBackup ? "text" : "numeric"}
           maxLength={useBackup ? 20 : 6}
           value={code}
+          // Ma TOTP chi gom so; ma du phong giu nguyen
           onChange={(e) => setCode(useBackup ? e.target.value : e.target.value.replace(/\D/g, ""))}
           placeholder={useBackup ? "vd: 3f9a1c2b7e" : "123456"}
           className="text-center text-lg tracking-[0.3em]"
@@ -111,8 +119,10 @@ export default function SignInPage() {
     defaultValues: { identifier: "", password: "" },
   });
 
+  // Da dang nhap (vd mo lai /signin) -> vao thang trang dich
   if (accessToken) return <Navigate to={redirectTo} replace />;
 
+  // Dang nhap bang mat khau: thanh cong / can 2FA / chua xac minh email (chuyen sang trang xac minh)
   const onSubmit = async (data: FormData) => {
     const result = await signIn(data.identifier, data.password);
     if (result.status === "success") navigate(redirectTo, { replace: true });
@@ -120,6 +130,7 @@ export default function SignInPage() {
     else if (result.status === "unverified") navigate(`/verify-email?email=${encodeURIComponent(result.email)}`);
   };
 
+  /** OAuth: ca trang chuyen sang backend -> nha cung cap -> quay ve /oauth/callback */
   const handleOAuthLogin = (provider: OAuthProvider) => {
     // Pass `from` so the OAuth flow returns the user to the right page after login
     const params = redirectTo !== "/" ? `?from=${encodeURIComponent(redirectTo)}` : "";
@@ -198,6 +209,7 @@ export default function SignInPage() {
             <div className="h-px flex-1 bg-border" />
           </div>
 
+          {/* Nut passkey chi hien khi trinh duyet ho tro WebAuthn */}
           {passkeySupported() && (
             <Button
               type="button"

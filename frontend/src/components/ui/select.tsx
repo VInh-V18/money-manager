@@ -1,3 +1,5 @@
+/** O chon (Radix Select) dung chung: SelectTrigger (o hien gia tri), SelectContent (danh sach tha xuong), SelectItem (1 lua chon). */
+
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
@@ -67,6 +69,7 @@ export const SelectScrollDownButton = React.forwardRef<
 ));
 SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayName;
 
+/** Danh sach lua chon: mac dinh position "popper" -> nam ngay duoi o chon, rong bang o chon */
 export const SelectContent = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
@@ -107,6 +110,7 @@ export const SelectLabel = React.forwardRef<
 ));
 SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
+/** 1 lua chon: dau tich ben trai khi dang duoc chon */
 export const SelectItem = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>

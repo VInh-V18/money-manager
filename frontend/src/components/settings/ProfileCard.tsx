@@ -1,3 +1,5 @@
+/** The "Ho so" trong Cai dat: anh dai dien (toi da 5MB), ho ten, so dien thoai, gioi thieu. */
+
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -34,6 +36,7 @@ export function ProfileCard({ user }: { user: User }) {
     defaultValues: { displayName: "", bio: "", phone: "" },
   });
 
+  // Dien form tu ho so hien tai (va khi ho so doi o noi khac)
   useEffect(() => {
     profileForm.reset({
       displayName: user.displayName,
@@ -52,6 +55,7 @@ export function ProfileCard({ user }: { user: User }) {
     }
   };
 
+  // Tai anh dai dien len ngay khi chon file; kiem tra dung luong truoc de khong gui file qua lon
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -68,10 +72,12 @@ export function ProfileCard({ user }: { user: User }) {
       toastError(err);
     } finally {
       setUploading(false);
+      // Xoa gia tri o chon file: chon lai cung anh van kich hoat onChange
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
+  // Chu cai dau cua ten khi chua co anh
   const initials = (user.displayName || user.username)
     .split(" ")
     .map((s) => s[0])

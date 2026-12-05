@@ -1,3 +1,8 @@
+/**
+ * Passkey (dang nhap bang van tay / khuon mat / PIN thiet bi) phia trinh duyet, dung @simplewebauthn/browser:
+ * lay challenge tu backend -> trinh duyet ky -> gui ket qua ve backend xac minh.
+ */
+
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { authService } from "@/services/authService";
 import { getErrorMessage } from "@/lib/axios";

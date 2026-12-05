@@ -1,3 +1,5 @@
+/** Doi tien te chinh trong Cai dat. Can xac nhan vi backend quy doi lai moi giao dich theo ty gia ngay giao dich. */
+
 import { useEffect, useState } from "react";
 import { Coins } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +23,7 @@ export function BaseCurrencyCard() {
 
   useEffect(() => {
     currencyService
+      // true = bo qua cache de lay ty gia moi nhat
       .list(true)
       .then((data) => {
         setList(data);
@@ -29,14 +32,17 @@ export function BaseCurrencyCard() {
       .catch(() => setList(null));
   }, []);
 
+  // Tien te chinh dang dung (nut "Doi" chi bat khi chon tien khac)
   const current = list?.baseCurrency || user?.baseCurrency || "VND";
 
+  // Doi tien te chinh -> cap nhat ho so trong store, tai lai ty gia
   const apply = async () => {
     setSaving(true);
     try {
       const result = await currencyService.setBase(selected);
       if (user) setUser({ ...user, baseCurrency: result.baseCurrency });
       setList(await currencyService.list(true));
+      // Bao cac trang dang mo tai lai so du / tong tien (da quy doi theo tien moi)
       notifyWalletsChanged({ action: "update" });
       toast.success(result.message);
       setConfirming(false);

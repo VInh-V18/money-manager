@@ -1,3 +1,5 @@
+/** Hop thoai ghi nhanh (mo tu nut micro tren Header, hoac duong dan /?quickAdd=voice tu phim tat app). */
+
 import { useEffect, useRef, useState } from "react";
 import { Camera, Keyboard, Mic, MicOff } from "lucide-react";
 import { toast } from "sonner";
@@ -23,11 +25,13 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 type SpeechCtor = new () => SpeechRecognitionLike;
+/** Lop nhan giong noi cua trinh duyet (Chrome / Safari dung ten co tien to webkit); null = khong ho tro (vd Firefox) */
 const getSpeechCtor = (): SpeechCtor | null => {
   const w = window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 };
 
+/** Cach nhap: noi / go / anh hoa don */
 type Mode = "voice" | "text" | "receipt";
 
 /**
@@ -46,6 +50,7 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
   const recognition = useRef<SpeechRecognitionLike | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Moi lan mo: ve trang thai ban dau; trinh duyet khong nghe duoc thi chuyen sang go
   useEffect(() => {
     if (!open) return;
     setMode(initialMode === "voice" && !speechSupported ? "text" : initialMode);
@@ -54,8 +59,10 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
     setDraft(null);
   }, [open, initialMode, speechSupported]);
 
+  // Go component thi tat micro
   useEffect(() => () => recognition.current?.stop(), []);
 
+  // Gui cau mo ta cho AI soan giao dich (chua ghi gi vao so)
   const submitText = async (value: string) => {
     if (value.trim().length < 2) return;
     setBusy(true);
@@ -70,11 +77,13 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
     }
   };
 
+  // Bat dau nghe (tieng Viet); noi xong (onend) thi tu gui doan da nghe duoc cho AI
   const startListening = () => {
     const Ctor = getSpeechCtor();
     if (!Ctor) return;
     const rec = new Ctor();
     rec.lang = "vi-VN";
+    // Hien chu ngay trong luc dang noi; continuous = false: dung lai khi nguoi dung ngung noi
     rec.interimResults = true;
     rec.continuous = false;
     let finalText = "";
@@ -98,6 +107,7 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
     rec.start();
   };
 
+  // Gui anh hoa don cho AI doc. Xoa gia tri o chon file de chon lai cung 1 anh van kich hoat onChange
   const onReceipt = async (file?: File) => {
     if (!file) return;
     setBusy(true);
@@ -113,6 +123,7 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
     }
   };
 
+  // Xac nhan de xuat -> luc nay backend moi tao giao dich; dong hop thoai sau 0,6 giay
   const confirm = async (id: number) => {
     const done = await aiService.confirmAction(id);
     setAction(done);
@@ -120,6 +131,7 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
     setTimeout(onClose, 600);
   };
 
+  // Huy de xuat (khong ghi gi)
   const cancel = async (id: number) => {
     setAction(await aiService.cancelAction(id));
   };
@@ -255,6 +267,7 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
           )}
         </DialogContent>
       </Dialog>
+      {/* Form giao dich day du, dien san tu ban nhap cua AI (thay cho hop thoai ghi nhanh) */}
       {editing && (
         <TransactionFormDialog
           open={!!editing}

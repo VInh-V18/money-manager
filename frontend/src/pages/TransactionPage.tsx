@@ -1,3 +1,10 @@
+/**
+ * Trang Giao dich (/transactions): danh sach giao dich phan trang kieu cursor (cuon toi cuoi tu tai them),
+ * tim kiem, bang loc + bo loc da luu tren may, chon nhieu de xoa, thung rac (khoi phuc), nhap sao ke,
+ * them / sua / xoa giao dich. /transactions?new=1 mo san form them moi (nut o Tong quan, phim tat app).
+ * Tu tai lai ngam khi giao dich doi o tab nay hoac thiet bi khac.
+ */
+
 import { useRef, useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "react-router";
 import { Plus, Pencil, Trash2, Filter, Search, ListOrdered, ArrowUpRight, ArrowDownRight, RotateCcw, Receipt, FileSpreadsheet } from "lucide-react";
@@ -23,6 +30,7 @@ import { useSavedFilters } from "@/hooks/useSavedFilters";
 import { TransactionFilterPanel } from "@/components/transaction/TransactionFilterPanel";
 import { TransactionTrashCard } from "@/components/transaction/TransactionTrashCard";
 
+// Khoa localStorage luu cac bo loc da dat ten
 const SAVED_FILTERS_KEY = "money-manager:saved-transaction-filters";
 
 export default function TransactionPage() {
@@ -32,10 +40,13 @@ export default function TransactionPage() {
   const [total, setTotal] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  // So dong dang hien (doc trong load ma khong can them dependency)
   const itemsCountRef = useRef(0);
   // doi bo loc khi trang cu chua tai xong -> bo ket qua cu (khong tron danh sach)
   const requestIdRef = useRef(0);
+  // Phan tu cuoi danh sach: lot vao man hinh thi tai them
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  // Vi + danh muc cho bang loc
   const { wallets, categories } = useReferenceData();
   const [loading, setLoading] = useState(true);
   const [showFilter, setShowFilter] = useState(false);
@@ -56,10 +67,12 @@ export default function TransactionPage() {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [delLoading, setDelLoading] = useState(false);
+  // Cac giao dich dang duoc chon de xoa hang loat
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
 
+  // Tai trang dau theo bo loc hien tai. silent = tai lai ngam: giu so dong dang hien va giu cac dong dang chon con ton tai
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     const requestId = ++requestIdRef.current;
     if (!silent) setLoading(true);
@@ -81,6 +94,7 @@ export default function TransactionPage() {
     }
   }, [filter]);
 
+  // Tai trang tiep theo bang nextCursor, bo dong trung (giao dich moi them co the day dong cu xuong trang sau)
   const loadMore = useCallback(async () => {
     if (!nextCursor || loadingMore) return;
     const requestId = requestIdRef.current;
@@ -130,6 +144,7 @@ export default function TransactionPage() {
     }
   }, [params, setParams]);
 
+  // Xoa 1 giao dich (vao thung rac); backend hoan lai so du vi
   const handleDelete = async () => {
     if (!deleting) return;
     setDelLoading(true);
@@ -145,6 +160,7 @@ export default function TransactionPage() {
     }
   };
 
+  // Xoa cac giao dich dang chon
   const handleBulkDelete = async () => {
     const ids = Array.from(selectedIds);
     if (ids.length === 0) return;
@@ -176,6 +192,7 @@ export default function TransactionPage() {
   const allCurrentPageSelected =
     items.length > 0 && items.every((tx) => selectedIds.has(tx.id));
 
+  // Chon / bo chon tat ca dong dang hien
   const toggleCurrentPage = () => {
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -188,6 +205,7 @@ export default function TransactionPage() {
     });
   };
 
+  // Doi bo loc -> ve trang 1 (load moi vi filter doi)
   const updateFilter = (patch: Partial<ListTxQuery>) => {
     setFilter((f) => ({ ...f, ...patch, page: patch.page ?? 1 }));
   };
@@ -196,6 +214,7 @@ export default function TransactionPage() {
     setFilter({ page: 1, limit: 20, sortBy: "transactionDate", sortDir: "desc" });
   };
 
+  // Luu bo loc hien tai voi ten nguoi dung nhap
   const saveCurrentFilter = () => {
     const name = window.prompt("Nhập tên bộ lọc");
     if (!name?.trim()) return;
@@ -214,6 +233,7 @@ export default function TransactionPage() {
     setFilter({ ...item.filter, page: 1 });
   };
 
+  // So bo loc dang bat (hien tren nut "Bo loc")
   const activeFilterCount = [
     filter.type,
     filter.walletId,
@@ -383,6 +403,7 @@ export default function TransactionPage() {
                       {tx.type === "income" ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
                       {formatCurrency(tx.amount, tx.Wallet?.currency)}
                     </p>
+                    {/* Nut sua / xoa: ban dien thoai nam canh so tien, ban may tinh o cot rieng ben phai */}
                     <div className="flex shrink-0 gap-1 sm:hidden">
                       <Button size="icon-sm" variant="ghost" onClick={() => { setEditing(tx); setFormOpen(true); }} aria-label={`Sửa giao dịch ${tx.description || ""}`.trim()}>
                         <Pencil className="size-4" />

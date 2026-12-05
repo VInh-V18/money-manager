@@ -1,3 +1,5 @@
+/** Banner canh bao o dau moi trang (gan trong AppLayout) khi tai khoan dang cho xoa vinh vien. */
+
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -14,6 +16,7 @@ export function DeletionBanner() {
   const [busy, setBusy] = useState(false);
   if (!scheduledAt) return null;
 
+  // Huy yeu cau xoa roi tai lai thong tin tai khoan -> banner tu an
   const cancel = async () => {
     setBusy(true);
     try {

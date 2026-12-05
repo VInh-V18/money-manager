@@ -1,3 +1,5 @@
+/** O nhap so tien dung chung cho moi form co so tien (giao dich, vi, ngan sach, no, muc tieu...). */
+
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { normalizePastedAmount } from "@/lib/pastedAmount";
@@ -35,6 +37,8 @@ const formatValue = (value: Props["value"], decimals: number) => {
  */
 export function CurrencyInput({ value, onChange, decimals = 0, allowNegative = false, ...props }: Props) {
   const [text, setText] = React.useState(() => formatValue(value, decimals));
+  // Gia tri vua bao ra ngoai qua onChange: de phan biet value doi do chinh o nay (khong dinh dang lai)
+  // voi value doi tu ben ngoai (dinh dang lai chuoi hien thi)
   const lastEmitted = React.useRef<number | null>(value === undefined || value === null || value === "" ? null : Number(value));
 
   // dong bo khi gia tri doi tu ben ngoai (reset form, chon mau...)
@@ -46,6 +50,7 @@ export function CurrencyInput({ value, onChange, decimals = 0, allowNegative = f
     }
   }, [value, decimals]);
 
+  // Chuoi nguoi dung vua go / dan -> chuoi hien thi da dinh dang + so tra ve qua onChange
   const handleChange = (raw: string) => {
     const negative = allowNegative && raw.trim().startsWith("-");
     let body = raw;
@@ -65,6 +70,7 @@ export function CurrencyInput({ value, onChange, decimals = 0, allowNegative = f
         body = raw.slice(0, dotAt) + "," + raw.slice(dotAt + 1);
       }
     }
+    // Chi giu chu so va dau phay thap phan (dau cham nhom hang nghin se duoc chen lai)
     body = body.replace(/[^\d,]/g, "");
     let intPart = body;
     let fracPart: string | null = null;
@@ -75,12 +81,14 @@ export function CurrencyInput({ value, onChange, decimals = 0, allowNegative = f
         fracPart = body.slice(sepAt + 1).replace(/\D/g, "").slice(0, decimals);
       }
     }
+    // Bo so 0 o dau, gioi han so chu so phan nguyen
     intPart = intPart.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, MAX_INTEGER_DIGITS);
     body = groupThousands(intPart) + (fracPart !== null ? `,${fracPart}` : "");
 
     const display = (negative ? "-" : "") + body;
     setText(display);
 
+    // Doi sang so: "1234" + "5" -> 1234.5; o trong -> 0
     const numeric = intPart === "" && !fracPart ? 0 : Number(`${intPart || "0"}.${fracPart || "0"}`);
     const result = negative ? -numeric : numeric;
     lastEmitted.current = result;

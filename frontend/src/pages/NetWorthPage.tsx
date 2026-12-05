@@ -1,3 +1,10 @@
+/**
+ * Trang Tai san rong (/net-worth): tai san rong = so du vi + tai san ngoai vi (nha, xe, vang...) + khoan cho vay
+ * chua thu - khoan vay ngoai vi - no chua tra trong muc No. Hien so hien tai va thay doi so voi thang truoc,
+ * bieu do theo thang, co cau theo nhom, them / sua / xoa tai san va khoan vay; nhac muc lau khong cap nhat gia tri.
+ * So lieu tinh o backend theo tien te chinh (loai tien chua co ty gia thi chua tinh duoc, co canh bao).
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Landmark, Plus, Pencil, Trash2, AlertTriangle } from "lucide-react";
@@ -24,6 +31,7 @@ import {
 import { cn, formatCurrency, formatDate, formatCompact } from "@/lib/utils";
 import { toastError } from "@/lib/notify";
 
+/** Du lieu form them / sua 1 tai san / khoan vay */
 interface FormState {
   kind: NetWorthKind;
   category: NetWorthCategory;
@@ -33,6 +41,7 @@ interface FormState {
   note: string;
 }
 
+// Gia tri khong cap nhat qua 90 ngay -> nhac cap nhat lai
 const STALE_DAYS = 90;
 
 /** Tai san rong: tong quan, bieu do theo thang, tai san / khoan vay ngoai vi */
@@ -60,12 +69,14 @@ export default function NetWorthPage() {
   const currency = data?.current.currency ?? "VND";
   const assets = useMemo(() => (data?.items ?? []).filter((i) => i.kind === "asset"), [data]);
   const liabilities = useMemo(() => (data?.items ?? []).filter((i) => i.kind === "liability"), [data]);
+  // Chenh lech tai san rong giua 2 thang gan nhat (can it nhat 2 diem lich su)
   const change = useMemo(() => {
     const h = data?.history ?? [];
     if (h.length < 2) return null;
     return h[h.length - 1].netWorth - h[h.length - 2].netWorth;
   }, [data]);
 
+  // Mo form: item = null -> them moi (nhom mac dinh: bat dong san / vay mua nha), co item -> sua
   const openForm = (kind: NetWorthKind, item: NetWorthItem | null = null) => {
     setEditing(item);
     setForm(
@@ -108,9 +119,11 @@ export default function NetWorthPage() {
     }
   };
 
+  // Muc dang dung ma gia tri da cu
   const stale = (item: NetWorthItem) =>
     item.isActive && item.valueUpdatedAt && Date.now() - new Date(item.valueUpdatedAt).getTime() > STALE_DAYS * 86400_000;
 
+  // The danh sach tai san hoac khoan vay (dung chung cho 2 cot)
   const renderItems = (list: NetWorthItem[], kind: NetWorthKind) => (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">

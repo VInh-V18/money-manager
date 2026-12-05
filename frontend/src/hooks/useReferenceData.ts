@@ -1,8 +1,11 @@
+/** Hook dung chung: tai danh sach vi + danh muc cho form va bo loc (trang Giao dich, Chi co dinh, Mau chi nhanh...). */
+
 import { useCallback, useEffect, useState } from "react";
 import { categoryService, walletService } from "@/services/walletService";
 import { toastError } from "@/lib/notify";
 import type { Category, Wallet } from "@/types";
 
+/** Tuy chon cua useReferenceData */
 interface Options {
   /** Chi lay danh muc thu hoac chi */
   categoryType?: "income" | "expense";

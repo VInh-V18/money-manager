@@ -1,3 +1,9 @@
+/**
+ * Hop thoai chuyen tien giua 2 vi cua minh (trang Vi). Vi nguon bi tru (so tien + phi), vi nhan duoc cong so tien;
+ * backend khong tao giao dich thu / chi (khong lam sai bao cao). Khac loai tien: nhap so tien vi nhan thuc nhan
+ * (goi y san theo ty gia, nguoi dung sua duoc).
+ */
+
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,6 +23,7 @@ import type { Wallet } from "@/types";
 import { FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 
+/** Kiem tra form; refine: vi nguon va vi nhan phai khac nhau (loi hien o o vi nhan) */
 const schema = z
   .object({
     fromWalletId: z.number().int().positive("Chọn ví nguồn"),
@@ -74,11 +81,14 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
   const toWallet = activeWallets.find((wallet) => wallet.id === toWalletId);
   const fromCurrency = fromWallet?.currency || "VND";
   const toCurrency = toWallet?.currency || "VND";
+  // 2 vi khac loai tien -> can so tien ben nhan (toAmount)
   const crossCurrency = Boolean(fromWallet && toWallet && fromCurrency !== toCurrency);
   const [currencies, setCurrencies] = useState<CurrencyList | null>(null);
+  // Nguoi dung da tu sua so tien nhan -> thoi tu dien theo ty gia
   const [toAmountTouched, setToAmountTouched] = useState(false);
   const rate = crossCurrency && currencies ? currencyService.rate(currencies, fromCurrency, toCurrency) : null;
 
+  // Chi tai bang ty gia khi can (khac loai tien) va chua co
   useEffect(() => {
     if (!open || !crossCurrency || currencies) return;
     currencyService.list().then(setCurrencies).catch(() => setCurrencies(null));
@@ -97,6 +107,7 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
     }
   }, [crossCurrency, rate, amount, toCurrency, toAmountTouched, setValue]);
 
+  // Moi lan mo: chon san 2 vi dau tien khac nhau
   useEffect(() => {
     if (!open) return;
     reset({
@@ -113,6 +124,7 @@ export function WalletTransferDialog({ open, onClose, wallets, onSaved }: Props)
 
   const onSubmit = async (data: FormData) => {
     try {
+      // Cung loai tien: khong gui toAmount (backend dung chinh amount)
       await walletService.transfer({ ...data, toAmount: crossCurrency && data.toAmount ? data.toAmount : undefined });
       toast.success("Đã chuyển tiền giữa ví");
       onSaved();

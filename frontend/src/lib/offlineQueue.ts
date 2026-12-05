@@ -21,12 +21,14 @@ export interface QueuedOperation {
   lastError?: string;
 }
 
+// IndexedDB: 1 database, 1 bang "queue" (khoa = id thao tac); bao doi qua su kien window
 const DB_NAME = "money-manager-offline";
 const STORE = "queue";
 const CHANGE_EVENT = "money-manager:offline-queue";
 
 let memoryStore: Map<string, QueuedOperation> | null = null; // khi khong co IndexedDB
 
+/** Mo IndexedDB (tao bang lan dau); khong ho tro / loi -> null (dung bo nho tam thay the) */
 const openDb = (): Promise<IDBDatabase | null> =>
   new Promise((resolve) => {
     if (typeof indexedDB === "undefined") return resolve(null);
@@ -38,6 +40,7 @@ const openDb = (): Promise<IDBDatabase | null> =>
     req.onerror = () => resolve(null);
   });
 
+/** Chay 1 thao tac tren bang "queue" trong 1 transaction IndexedDB va doi ket qua */
 const withStore = async <T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
   const db = await openDb();
   if (!db) throw new Error("no-idb");
@@ -50,15 +53,19 @@ const withStore = async <T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore
   });
 };
 
+/** Kho tam trong RAM khi trinh duyet khong co IndexedDB (mat khi tai lai trang) */
 const memory = () => (memoryStore ??= new Map());
 
+/** Bao cho giao dien (so thao tac dang cho) cap nhat */
 const emitChange = () => {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGE_EVENT));
 };
 
 let counter = 0;
+/** So thu tu tang dan, khong trung ke ca khi tao nhieu muc trong cung 1 mili giay */
 const nextSeq = () => Date.now() * 1000 + (counter++ % 1000);
 
+/** Id thao tac (UUID) - cung la Idempotency-Key gui len server */
 const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()

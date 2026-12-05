@@ -1,3 +1,8 @@
+/**
+ * Hop thoai chia se vi (chu vi dung, mo tu trang Vi): moi thanh vien qua email (nguoi nhan phai chap nhan),
+ * doi quyen (duoc ghi chep / chi xem), xoa thanh vien. Giao dich thanh vien ghi van tinh vao so cua chu vi.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +14,7 @@ import { walletService, type WalletMemberInfo } from "@/services/walletService";
 import type { Wallet } from "@/types";
 import { toastError } from "@/lib/notify";
 
+/** Nhan quyen thanh vien */
 const ROLE_LABEL = { editor: "Được ghi chép", viewer: "Chỉ xem" } as const;
 
 /** Chu vi quan ly thanh vien: moi qua email, doi quyen, xoa */
@@ -27,6 +33,7 @@ export function WalletMembersDialog({ wallet, onClose }: { wallet: Wallet | null
     }
   }, [wallet]);
 
+  // Mo hop thoai (hoac doi vi): xoa o email, tai danh sach thanh vien
   useEffect(() => {
     if (wallet) {
       setEmail("");
@@ -34,6 +41,7 @@ export function WalletMembersDialog({ wallet, onClose }: { wallet: Wallet | null
     }
   }, [wallet, load]);
 
+  // Gui loi moi; thanh vien o trang thai cho toi khi nguoi nhan chap nhan
   const invite = async () => {
     if (!wallet || !email.trim()) return;
     setBusy(true);
@@ -49,6 +57,7 @@ export function WalletMembersDialog({ wallet, onClose }: { wallet: Wallet | null
     }
   };
 
+  // Doi quyen ngay khi chon (khong co nut Luu)
   const changeRole = async (m: WalletMemberInfo, next: "editor" | "viewer") => {
     if (!wallet) return;
     try {

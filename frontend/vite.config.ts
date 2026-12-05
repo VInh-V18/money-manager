@@ -1,3 +1,11 @@
+/**
+ * Cau hinh Vite (dev server, build production, vite preview cho E2E).
+ *  - PWA (vite-plugin-pwa): service worker tu cap nhat, cache API kieu NetworkFirst de mat mang van xem duoc du lieu gan nhat,
+ *    them push-sw.js de nhan thong bao day; manifest cho phep "cai app" tren dien thoai / may tinh.
+ *  - Alias "@" -> src (import "@/lib/utils").
+ *  - Tach thu vien lon thanh chunk rieng (manualChunks) de trinh duyet cache lau va trang dau tai nhanh hon.
+ */
+
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
@@ -10,9 +18,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      // Service worker moi tu kich hoat, khong hoi nguoi dung; trang dang mo dung ban moi tu lan tai lai sau
       registerType: "autoUpdate",
       injectRegister: "auto",
       workbox: {
+        // Cac file tinh duoc cache san de app mo duoc khi khong co mang
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         // xu ly thong bao day (push / notificationclick)
         importScripts: ["push-sw.js"],
@@ -31,9 +41,11 @@ export default defineConfig({
             },
           },
         ],
+        // SPA: moi duong dan trang deu tra index.html (React Router xu ly), tru /api
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
       },
+      // Thong tin "cai dat app" (ten, mau, icon, phim tat)
       manifest: {
         name: "Money Manager",
         short_name: "Money",
@@ -62,6 +74,7 @@ export default defineConfig({
       },
     }),
   ],
+  // "@/..." = "src/..." (khop voi "paths" trong tsconfig.app.json)
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

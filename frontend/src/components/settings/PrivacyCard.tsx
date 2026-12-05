@@ -1,3 +1,8 @@
+/**
+ * The "Quyen rieng tu" trong Cai dat: tai toan bo du lieu (1 file ZIP) va hen xoa tai khoan sau 7 ngay
+ * (trong thoi gian cho co the huy; banner DeletionBanner nhac o moi trang).
+ */
+
 import { useState } from "react";
 import { Download, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,6 +27,7 @@ export function PrivacyCard() {
   const [busy, setBusy] = useState(false);
   const scheduledAt = user?.deletionScheduledAt ?? null;
 
+  // Tai file ZIP (ten file do server dat qua Content-Disposition)
   const exportAll = async () => {
     setExporting(true);
     try {
@@ -35,11 +41,14 @@ export function PrivacyCard() {
     }
   };
 
+  // Hen xoa: phai go XOA + nhap mat khau. Tai khoan dang nhap bang Google / Facebook / GitHub khong co mat khau:
+  // dang nhap lai roi de trong o mat khau trong vong 10 phut
   const schedule = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
       await accountService.scheduleDeletion({ confirm, ...(password ? { password } : {}) });
+      // Tai lai ho so: user.deletionScheduledAt doi -> the nay va banner cap nhat
       await fetchMe();
       setOpen(false);
       setPassword("");
@@ -52,6 +61,7 @@ export function PrivacyCard() {
     }
   };
 
+  // Huy yeu cau xoa
   const cancel = async () => {
     setBusy(true);
     try {

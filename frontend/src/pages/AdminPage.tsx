@@ -1,3 +1,9 @@
+/**
+ * Trang quan tri (/admin), chi cho vai tro ADMIN / SUPER_ADMIN / SUPPORT / AUDITOR (nguoi khac bi chuyen ve "/";
+ * backend van kiem tra quyen o tung API): so lieu tong, nguoi dang ky moi theo ngay, tim / loc nguoi dung va doi vai tro,
+ * phan hoi nguoi dung (doi trang thai), tinh trang he thong + job nen (an voi SUPPORT), nhat ky he thong.
+ */
+
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { Activity, Shield } from "lucide-react";
@@ -14,16 +20,20 @@ import { formatDateTime } from "@/lib/utils";
 import type { ActivityLog, Feedback, User } from "@/types";
 import { toastError } from "@/lib/notify";
 
+// Vai tro duoc vao trang nay
 const ADMIN_ROLES = new Set(["ADMIN", "SUPER_ADMIN", "SUPPORT", "AUDITOR"]);
 // Khop voi phan cap o backend: ADMIN chi quan ly vai tro duoi ADMIN; SUPPORT/AUDITOR chi xem
 const BELOW_ADMIN = new Set(["USER", "PREMIUM_USER", "SUPPORT", "AUDITOR"]);
+/** Nguoi dang dang nhap (actor) co duoc gan vai tro nay khong */
 const canAssignRole = (actor: User["role"], role: User["role"]) =>
   actor === "SUPER_ADMIN" || (actor === "ADMIN" && BELOW_ADMIN.has(role));
+/** Nguoi dang dang nhap co duoc doi vai tro cua nguoi co vai tro targetRole khong */
 const canEditRole = (actor: User["role"], targetRole: User["role"]) =>
   actor === "SUPER_ADMIN" || (actor === "ADMIN" && BELOW_ADMIN.has(targetRole));
 const FEEDBACK_STATUSES: Feedback["status"][] = ["reviewing", "resolved", "closed"];
 const USER_ROLES: User["role"][] = ["USER", "PREMIUM_USER", "SUPPORT", "AUDITOR", "ADMIN", "SUPER_ADMIN"];
 
+/** Du lieu kem nhat ky -> chuoi JSON ngan (toi da 120 ky tu) de hien trong bang */
 const formatPayload = (payload: unknown) => {
   if (!payload || typeof payload !== "object") return "";
   try {
@@ -45,16 +55,19 @@ export default function AdminPage() {
   const [feedbackStatus, setFeedbackStatus] = useState<Feedback["status"] | "all">("all");
   const [loading, setLoading] = useState(true);
 
+  // Tim nguoi dung theo tu khoa + vai tro (12 ket qua dau)
   const loadUsers = async (q = userSearch, role = userRoleFilter) => {
     const data = await adminService.users(1, 12, q.trim(), role === "all" ? "" : role);
     setUsers(data.items);
   };
 
+  // 12 phan hoi moi nhat, loc trang thai o phia trinh duyet
   const loadFeedback = async (status = feedbackStatus) => {
     const data = await adminService.feedback(1, 12);
     setFeedback(status === "all" ? data.items : data.items.filter((item) => item.status === status));
   };
 
+  // Vao trang (dung vai tro): tai moi phan cung luc
   useEffect(() => {
     if (!user || !ADMIN_ROLES.has(user.role)) return;
     setLoading(true);
@@ -96,6 +109,7 @@ export default function AdminPage() {
     }
   };
 
+  // Khong du quyen -> ve trang chu (dat sau cac hook de khong vi pham luat hook)
   if (!user || !ADMIN_ROLES.has(user.role)) {
     return <Navigate to="/" replace />;
   }

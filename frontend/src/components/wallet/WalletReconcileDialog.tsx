@@ -1,3 +1,9 @@
+/**
+ * Hop thoai doi soat so du vi (trang Vi): nhap so du thuc te -> xem chenh lech -> chi dieu chinh so du
+ * (khong tinh vao bao cao thu chi) hoac ghi chenh lech thanh 1 khoan thu / chi (co the chon danh muc).
+ * Khop san thi chi ghi nhan lan doi soat. Hien 5 lan doi soat gan nhat.
+ */
+
 import { useEffect, useState } from "react";
 import { Scale } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +24,7 @@ interface Props {
   onSaved: () => void;
 }
 
+/** Nhan cach xu ly cua cac lan doi soat cu */
 const MODE_LABEL: Record<WalletReconciliation["mode"], string> = {
   matched: "Khớp",
   adjust: "Điều chỉnh số dư",
@@ -39,10 +46,12 @@ export function WalletReconcileDialog({ open, onClose, wallet, onSaved }: Props)
   const [saving, setSaving] = useState(false);
 
   const current = Number(wallet?.balance || 0);
+  // Chenh lech lam tron 2 chu so le (tranh sai so so thuc); duong -> ghi thu, am -> ghi chi
   const diff = Math.round((actual - current) * 100) / 100;
   const diffType = diff > 0 ? "income" : "expense";
   const decimals = currencyDecimals(wallet?.currency);
 
+  // Moi lan mo: so du thuc te mac dinh = so du tren app, tai lich su doi soat
   useEffect(() => {
     if (!open || !wallet) return;
     setActual(Number(wallet.balance || 0));
@@ -56,6 +65,7 @@ export function WalletReconcileDialog({ open, onClose, wallet, onSaved }: Props)
       .catch(() => setHistory([]));
   }, [open, wallet]);
 
+  // Chon "ghi thanh giao dich": tai danh muc dung loai (thu neu thieu tien tren app, chi neu du)
   useEffect(() => {
     if (!open || mode !== "transaction" || diff === 0) return;
     categoryService
@@ -89,6 +99,7 @@ export function WalletReconcileDialog({ open, onClose, wallet, onSaved }: Props)
     }
   };
 
+  // Chua chon vi -> khong ve gi (hook o tren van chay du, dung luat hook)
   if (!wallet) return null;
 
   return (
@@ -125,6 +136,7 @@ export function WalletReconcileDialog({ open, onClose, wallet, onSaved }: Props)
               value={actual}
               onChange={setActual}
               decimals={decimals}
+              // Vi the tin dung / vi no co the am
               allowNegative
               className="text-lg font-semibold"
             />

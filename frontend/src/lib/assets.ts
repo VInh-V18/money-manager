@@ -1,3 +1,5 @@
+/** Hien thi file rieng tu cua nguoi dung (anh dai dien, anh hoa don): tai qua API kem access token roi dung object URL. */
+
 import { useEffect, useState } from "react";
 import api from "@/lib/axios";
 
@@ -9,9 +11,11 @@ import api from "@/lib/axios";
 export const isPrivateAsset = (url?: string | null): url is string =>
   !!url && (url.startsWith("/api/files/") || url.startsWith("/uploads/"));
 
+/** Duong dan file -> duong dan API (file cu /uploads/<ten> di qua /files/legacy/...) */
 const toApiPath = (url: string) =>
   url.startsWith("/uploads/") ? `/files/legacy/${encodeURIComponent(url.slice("/uploads/".length))}` : url.replace(/^\/api/, "");
 
+/** Tai file thanh blob, tra object URL (nho revoke khi khong dung de giai phong bo nho) */
 export const fetchAssetObjectUrl = async (url: string): Promise<string> => {
   const res = await api.get(toApiPath(url), { responseType: "blob" });
   return URL.createObjectURL(res.data as Blob);
@@ -23,6 +27,7 @@ export function useAssetUrl(url?: string | null): string | undefined {
 
   useEffect(() => {
     if (!isPrivateAsset(url)) return;
+    // Component da unmount / url doi truoc khi tai xong -> bo ket qua va giai phong object URL
     let cancelled = false;
     let created: string | null = null;
     fetchAssetObjectUrl(url)

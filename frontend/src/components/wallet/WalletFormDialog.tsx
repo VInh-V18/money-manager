@@ -1,3 +1,8 @@
+/**
+ * Hop thoai tao / sua vi (trang Vi): ten, loai tien, loai vi, so du ban dau, mau, ghi chu, nguong canh bao so du thap.
+ * Sua vi: khong doi duoc so du (so du tinh tu giao dich); chi doi duoc loai tien khi vi chua co giao dich (backend kiem tra).
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,6 +34,7 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
+/** Nhan tieng Viet cua loai vi */
 const TYPE_LABELS: Record<WalletType, string> = {
   cash: "Tiền mặt",
   bank: "Ngân hàng",
@@ -48,8 +54,10 @@ interface Props {
 
 export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
   const isEdit = !!wallet;
+  // Tien te chinh cua nguoi dung: loai tien mac dinh cho vi moi
   const baseCurrency = useAuthStore((state) => state.user?.baseCurrency) || "VND";
   const [currencies, setCurrencies] = useState<CurrencyInfo[]>([]);
+  // Danh sach loai tien (cache 5 phut trong currencyService)
   useEffect(() => {
     if (!open) return;
     currencyService
@@ -71,8 +79,10 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
     },
   });
   const selectedCurrency = watch("currency");
+  // So chu so thap phan cua loai tien dang chon (dung cho o so du ban dau)
   const decimals = currencies.find((c) => c.code === selectedCurrency)?.decimals ?? (selectedCurrency === "VND" ? 0 : 2);
 
+  // Dien form: sua -> tu vi dang sua; tao moi -> gia tri mac dinh
   useEffect(() => {
     if (wallet) {
       reset({
@@ -199,6 +209,7 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
             <Controller
               control={control}
               name="color"
+              // Mau vi (icon giu mac dinh / gia tri cu)
               render={({ field }) => <ColorPicker options={PICKER_COLORS} value={field.value} onChange={field.onChange} />}
             />
           </FieldGroup>
@@ -213,6 +224,7 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
                 control={control}
                 name="lowBalanceThreshold"
                 render={({ field }) => (
+                  // 0 = khong canh bao (luu null)
                   <CurrencyInput {...p} value={field.value || 0} onChange={(value) => field.onChange(value > 0 ? value : null)} placeholder="0" />
                 )}
               />

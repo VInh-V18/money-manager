@@ -1,3 +1,8 @@
+/**
+ * Trang xac minh email (/verify-email?email=...): nhap OTP 6 so gui qua email sau khi dang ky; gui lai OTP.
+ * Xac minh xong ve trang dang nhap.
+ */
+
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { TrendingUp } from "lucide-react";
@@ -30,6 +35,7 @@ export default function VerifyEmailPage() {
     }
   };
 
+  // Gui lai OTP (backend gioi han so lan gui)
   const handleResend = async () => {
     if (!email) return toast.error("Vui lòng nhập email");
     setResending(true);
@@ -74,6 +80,7 @@ export default function VerifyEmailPage() {
               <Input
                 id="code"
                 value={code}
+                // Chi giu toi da 6 chu so
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="123456"
                 maxLength={6}

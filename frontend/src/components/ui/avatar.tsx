@@ -1,3 +1,8 @@
+/**
+ * Cac khoi giao dien nho dung chung (kieu shadcn/ui: Radix + Tailwind), gom trong 1 file:
+ * Avatar (anh dai dien, tu hien chu cai khi anh loi), Badge (nhan nho theo mau), Separator (duong ke), Skeleton (khung cho tai).
+ */
+
 import * as React from "react";
 import * as AvatarPrimitive from "@radix-ui/react-avatar";
 import * as SeparatorPrimitive from "@radix-ui/react-separator";
@@ -38,6 +43,7 @@ export const AvatarFallback = React.forwardRef<
 AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName;
 
 // ===== Badge =====
+/** Kieu mau cua Badge (cva: chon chuoi class theo prop variant) */
 const badgeVariants = cva(
   "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-colors",
   {
@@ -65,6 +71,7 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(({ className, 
 Badge.displayName = "Badge";
 
 // ===== Separator =====
+/** Duong ke ngang / doc; decorative = true: trinh doc man hinh bo qua */
 export const Separator = React.forwardRef<
   React.ComponentRef<typeof SeparatorPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof SeparatorPrimitive.Root>
@@ -84,6 +91,7 @@ export const Separator = React.forwardRef<
 Separator.displayName = SeparatorPrimitive.Root.displayName;
 
 // ===== Skeleton =====
+/** Khoi xam nhap nhay thay cho noi dung dang tai */
 export const Skeleton = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn("animate-pulse rounded-md bg-muted", className)} {...props} />
 );

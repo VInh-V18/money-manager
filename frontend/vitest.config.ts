@@ -13,7 +13,9 @@ export default defineConfig({
     globals: false,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
+    // Moi test tu khoi phuc vi.spyOn ve ban goc -> test khong anh huong lan nhau
     restoreMocks: true,
+    // Chi do do phu cho phan logic dung chung (lib, store, hook, component co ban)
     coverage: {
       provider: "v8",
       include: ["src/lib/**", "src/stores/**", "src/components/common/**", "src/hooks/**"],

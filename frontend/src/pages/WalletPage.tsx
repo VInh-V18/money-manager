@@ -1,3 +1,10 @@
+/**
+ * Trang Vi (/wallets): danh sach vi va tong so du (quy doi ve tien te chinh; ghi chu loai tien chua co ty gia),
+ * them / sua / xoa vi (chi xoa duoc vi chua co giao dich), chuyen tien giua vi, doi soat, xem bien dong so du,
+ * chia se vi (moi thanh vien), loi moi tham gia vi cua nguoi khac, cac vi nguoi khac chia se cho minh.
+ * Cac hop thoai nam trong components/wallet/.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRightLeft, Check, History, LogOut, Plus, Pencil, Scale, Share2, Trash2, Users, Wallet as WalletIcon, X } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +28,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import type { SharedWallet, Wallet } from "@/types";
 import { toastError } from "@/lib/notify";
 
+/** Nhan tieng Viet cua loai vi */
 const TYPE_LABELS: Record<string, string> = {
   cash: "Tiền mặt",
   bank: "Ngân hàng",
@@ -40,6 +48,7 @@ export default function WalletPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [editing, setEditing] = useState<Wallet | null>(null);
+  // Moi hop thoai mo theo 1 vi: null = dang dong
   const [historyWallet, setHistoryWallet] = useState<Wallet | null>(null);
   const [reconcileWallet, setReconcileWallet] = useState<Wallet | null>(null);
   const [sharingWallet, setSharingWallet] = useState<Wallet | null>(null);
@@ -49,6 +58,7 @@ export default function WalletPage() {
   const [deleting, setDeleting] = useState<Wallet | null>(null);
   const [delLoading, setDelLoading] = useState(false);
 
+  // Tai danh sach vi + tong so du. silent = tai lai ngam (khong hien khung cho), dung sau moi thao tac
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     if (!silent) setLoading(true);
     try {
@@ -56,6 +66,7 @@ export default function WalletPage() {
         await walletService.list();
       setWallets(wallets);
       setSharedWallets(sharedWallets);
+      // Loi moi tai rieng, khong chan danh sach vi
       walletService.invitations().then(setInvitations).catch(() => setInvitations([]));
       setTotalBalance(totalBalance);
       setBaseCurrency(baseCurrency);
@@ -71,6 +82,7 @@ export default function WalletPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // Giao dich / vi doi (o day hoac thiet bi khac) -> tai lai ngam de so du luon dung
   useEffect(() => onTransactionsChanged(() => {
     void load({ silent: true });
   }), [load]);
@@ -79,6 +91,7 @@ export default function WalletPage() {
     void load({ silent: true });
   }), [load]);
 
+  // Xoa vi: backend tu choi neu vi da co giao dich
   const handleDelete = async () => {
     if (!deleting) return;
     setDelLoading(true);
@@ -125,6 +138,7 @@ export default function WalletPage() {
                   size="sm"
                   onClick={async () => {
                     try {
+                      // Chap nhan loi moi -> vi xuat hien o muc "Vi duoc chia se voi ban"
                       await walletService.respondInvitation(inv.id, true);
                       toast.success(`Đã tham gia ví "${inv.wallet.name}"`);
                       void load({ silent: true });
@@ -159,6 +173,7 @@ export default function WalletPage() {
         <Button
           variant="outline"
           onClick={() => setTransferOpen(true)}
+          // Can it nhat 2 vi dang hoat dong moi chuyen tien duoc
           disabled={wallets.filter((wallet) => wallet.isActive).length < 2}
           className="w-full sm:w-auto"
         >
@@ -294,6 +309,7 @@ export default function WalletPage() {
                       aria-label={`Rời ví ${w.name}`}
                       onClick={async () => {
                         try {
+                          // Roi vi chung = xoa chinh minh khoi danh sach thanh vien
                           await walletService.removeMember(w.id, w.membershipId);
                           toast.success("Đã rời ví");
                           void load({ silent: true });

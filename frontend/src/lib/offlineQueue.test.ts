@@ -1,3 +1,8 @@
+/**
+ * Kiem thu don vi (Vitest + jsdom): offlineQueue (IndexedDB), dong bo hang doi, transactionService.create khi mat mang.
+ * Chay: cd frontend && npx vitest run src/lib/offlineQueue.test.ts
+ */
+
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

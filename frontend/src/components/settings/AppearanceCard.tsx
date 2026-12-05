@@ -1,3 +1,5 @@
+/** Chon giao dien sang / toi trong Cai dat (cung store voi nut doi giao dien tren Header, luu trong localStorage). */
+
 import { Moon, Sun } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";

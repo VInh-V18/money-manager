@@ -1,16 +1,20 @@
+/** Dong bo hang doi offline len server khi co mang (goi tu useOfflineSync). */
+
 import api from "@/lib/axios";
 import { notifyTransactionsChanged, notifyWalletsChanged } from "@/lib/realtime";
 import { offlineQueue, isNetworkError, type QueuedOperation } from "@/lib/offlineQueue";
 import { useAuthStore } from "@/stores/useAuthStore";
 
-let running: Promise<SyncResult> | null = null;
+let running: Promise<SyncResult> | null = null;  // dang dong bo -> lan goi khac dung chung, khong gui trung
 
+/** Ket qua 1 lan dong bo: so giao dich da gui / gui loi (loi du lieu, khong thu lai) / con trong hang doi */
 export interface SyncResult {
   sent: number;
   failed: number;
   remaining: number;
 }
 
+/** Gui lai 1 thao tac dung nhu luc tao, kem Idempotency-Key = id thao tac */
 const send = (op: QueuedOperation) =>
   api.request({ method: op.method, url: op.url, data: op.body, headers: { "Idempotency-Key": op.id } });
 

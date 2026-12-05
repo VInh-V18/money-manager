@@ -1,3 +1,12 @@
+/**
+ * Muc "Quy tac tu phan loai" trong trang Danh muc (theo tab thu / chi dang chon):
+ *  - quy tac cua nguoi dung: mo ta chua / bat dau bang / trung tu khoa (+ khoang tien, vi) -> gan danh muc
+ *  - quy tac tu hoc: he thong nho moi lan nguoi dung chon danh muc cho 1 mo ta (an sau nut "Tu hoc")
+ *  - o "Thu mot mo ta" de xem mo ta se duoc gan danh muc nao
+ *  - "Phan loai giao dich cu": xem truoc so giao dich chua co danh muc se duoc gan, xac nhan moi ghi
+ * Backend dung cung bo quy tac cho nhap tay, nhap sao ke, nhap nhanh bang AI va giao dich ngan hang tu do ve.
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Pencil, Trash2, Wand2, Sparkles, FlaskConical, Pin, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +30,7 @@ interface Props {
   categories: Category[];
 }
 
+/** Du lieu form them / sua quy tac. Select chi nhan chuoi: categoryId / walletId de dang chuoi, "any" = moi vi */
 interface RuleForm {
   pattern: string;
   matchType: RuleMatchType;
@@ -31,6 +41,7 @@ interface RuleForm {
   priority: number;
 }
 
+/** Form trong: mac dinh "chua", moi vi, uu tien 100 */
 const emptyForm = (categoryId = ""): RuleForm => ({
   pattern: "",
   matchType: "contains",
@@ -65,7 +76,9 @@ export function CategoryRulesSection({ type, categories }: Props) {
   const [showLearned, setShowLearned] = useState(false);
   const [testText, setTestText] = useState("");
   const [testAmount, setTestAmount] = useState<number | null>(null);
+  // Ket qua thu: undefined = chua thu, null = khong khop quy tac nao
   const [testResult, setTestResult] = useState<RuleMatch | null | undefined>(undefined);
+  // Ket qua xem truoc "phan loai giao dich cu" (co gia tri = dang mo hop xac nhan)
   const [applyPreview, setApplyPreview] = useState<{ scanned: number; updated: number } | null>(null);
 
   const load = useCallback(async () => {
@@ -86,9 +99,11 @@ export function CategoryRulesSection({ type, categories }: Props) {
   }, [load]);
 
   const typeCategories = useMemo(() => categories.filter((c) => c.type === type), [categories, type]);
+  // Tach danh sach theo loai thu / chi va theo nguon (tu dat / tu hoc)
   const userRules = rules.filter((r) => r.type === type && r.source === "user");
   const learnedRules = rules.filter((r) => r.type === type && r.source === "learned");
 
+  // Mo form: rule = null -> them moi (chon san danh muc dau tien), co rule -> sua
   const openForm = (rule: CategoryRule | null) => {
     setEditing(rule);
     setForm(
@@ -108,6 +123,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
     setFormOpen(true);
   };
 
+  // Luu form (them / sua). Sua 1 quy tac tu hoc -> backend chuyen no thanh quy tac cua nguoi dung
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.categoryId) return toast.error("Chọn danh mục");
@@ -116,6 +132,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
       pattern: form.pattern.trim(),
       matchType: form.matchType,
       categoryId: Number(form.categoryId),
+      // 0 = khong gioi han
       minAmount: form.minAmount || null,
       maxAmount: form.maxAmount || null,
       walletId: form.walletId === "any" ? null : Number(form.walletId),
@@ -134,6 +151,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
     }
   };
 
+  // Bat / tat tam 1 quy tac (cap nhat ngay trong danh sach, khong tai lai)
   const toggleActive = async (rule: CategoryRule) => {
     try {
       await categoryRuleService.update(rule.id, { isActive: !rule.isActive });
@@ -146,6 +164,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
   /** Giu quy tac tu hoc lai thanh quy tac cua minh (khong bi thay the khi danh muc doi) */
   const pin = async (rule: CategoryRule) => {
     try {
+      // Quy tac tu hoc co priority 1000: dua ve 100 nhu quy tac tu dat; cap nhat bat ky -> backend doi nguon thanh "user"
       await categoryRuleService.update(rule.id, { priority: rule.priority > 500 ? 100 : rule.priority });
       toast.success("Đã giữ thành quy tắc của bạn");
       load();
@@ -168,6 +187,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
     }
   };
 
+  // Xoa moi quy tac tu hoc (quy tac tu dat giu nguyen)
   const clearLearned = async () => {
     setBusy(true);
     try {
@@ -182,6 +202,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
     }
   };
 
+  // Thu 1 mo ta (va so tien neu co) xem khop quy tac nao; khong ghi gi
   const runTest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!testText.trim()) return;
@@ -192,6 +213,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
     }
   };
 
+  // Buoc 1 "phan loai giao dich cu": chay thu (dryRun) de dem; khong co gi khop thi chi bao, khong mo hop xac nhan
   const previewApply = async () => {
     setBusy(true);
     try {
@@ -205,6 +227,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
     }
   };
 
+  // Buoc 2: ghi that sau khi nguoi dung xac nhan
   const confirmApply = async () => {
     setBusy(true);
     try {
@@ -219,6 +242,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
     }
   };
 
+  // 1 dong quy tac: dieu kien, danh muc dich, so lan da dung va cac nut (giu lai / bat tat, sua, xoa)
   const renderRule = (rule: CategoryRule) => {
     const conditions = describeConditions(rule, wallets);
     return (
@@ -340,6 +364,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
         </CardContent>
       </Card>
 
+      {/* Quy tac tu hoc: an sau nut de danh sach chinh gon */}
       {learnedRules.length > 0 && (
         <div className="mt-3">
           <div className="flex items-center justify-between">
@@ -363,6 +388,7 @@ export function CategoryRulesSection({ type, categories }: Props) {
         </div>
       )}
 
+      {/* Form them / sua quy tac */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent>
           <DialogHeader>

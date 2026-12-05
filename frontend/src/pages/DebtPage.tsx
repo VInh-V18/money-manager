@@ -1,3 +1,9 @@
+/**
+ * Trang No (/debts), 2 tab: minh no nguoi khac / nguoi khac no minh. Ghi khoan no (lai suat don / kep tuy chon,
+ * han tra), tra / thu tung phan (chon vi thi tao giao dich tru / cong tien, khong chon thi chi ghi so da tra),
+ * ma VietQR de nguoi no chuyen tra (tab "no minh"), chia hoa don nhom (moi nguoi = 1 khoan cho vay).
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,6 +33,7 @@ import type { Debt, Wallet } from "@/types";
 import { FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 
+/** Du lieu form khoan no; lai suat chi dung khi chon kieu lai khac "none" */
 const schema = z.object({
   type: z.enum(["owed_by_me", "owed_to_me"]),
   personName: z.string().min(1),
@@ -51,6 +58,7 @@ export default function DebtPage() {
   const [delLoading, setDelLoading] = useState(false);
 
   // pay debt modal
+  // Hop thoai tra / thu no: khoan dang tra, so tien, vi (null = khong cap nhat vi), ngay
   const [payingDebt, setPayingDebt] = useState<Debt | null>(null);
   const [payAmount, setPayAmount] = useState(0);
   const [payWalletId, setPayWalletId] = useState<number | null>(null);
@@ -78,8 +86,10 @@ export default function DebtPage() {
     },
   });
 
+  // Kieu lai dang chon: "none" thi an o lai suat
   const watchedInterestType = watch("interestType");
 
+  // Tai cac khoan no + cac lan chia hoa don (loi phan chia tien khong chan danh sach no)
   const load = async () => {
     setLoading(true);
     try {
@@ -97,6 +107,7 @@ export default function DebtPage() {
     walletService.list().then((w) => setWallets(w.wallets)).catch(() => {});
   }, []);
 
+  // Tao ma VietQR cho so tien con lai cua khoan no
   const showDebtQr = async (d: Debt) => {
     setQrLoading(d.id);
     try {
@@ -108,6 +119,7 @@ export default function DebtPage() {
     }
   };
 
+  // Mo form: d = null -> tao moi theo tab dang xem; co d -> sua
   const openForm = (d: Debt | null) => {
     setEditing(d);
     if (d) {
@@ -145,6 +157,7 @@ export default function DebtPage() {
         ...data,
         interestType,
         dueDate: data.dueDate || null,
+        // Khong tinh lai -> xoa lai suat
         interestRate: interestType === "none" ? null : (data.interestRate ?? null),
       };
       if (editing) {
@@ -176,6 +189,7 @@ export default function DebtPage() {
     }
   };
 
+  // Ghi 1 lan tra / thu no; du so tien thi khoan no chuyen "da tra"
   const handlePay = async () => {
     if (!payingDebt || payAmount <= 0) return;
     setPaying(true);
@@ -197,6 +211,7 @@ export default function DebtPage() {
     }
   };
 
+  // Khoan no cua tab dang chon
   const filtered = items.filter((d) => d.type === tab);
 
   return (

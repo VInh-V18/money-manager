@@ -1,3 +1,8 @@
+/**
+ * Kiem thu giao dien (Vitest + jsdom + Testing Library, API bi gia lap): CategoryRulesSection.
+ * Chay: cd frontend && npx vitest run src/components/category/CategoryRulesSection.test.tsx
+ */
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

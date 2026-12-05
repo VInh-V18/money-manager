@@ -1,7 +1,14 @@
+/**
+ * Goi API /api/net-worth: tai san rong, tai san / khoan vay ngoai vi.
+ * Moi ham tra ve phan `data` cua response; sau khi ghi thanh cong thi phat su kien de cac trang khac tai lai (lib/realtime.ts).
+ */
+
 import api from "@/lib/axios";
 import type { ApiBody } from "@/types/api";
 
+/** Tai san hay khoan no */
 export type NetWorthKind = "asset" | "liability";
+/** Nhom tai san / no (nhan tieng Viet: CATEGORY_LABEL ben duoi) */
 export type NetWorthCategory =
   | "real_estate"
   | "vehicle"
@@ -14,6 +21,7 @@ export type NetWorthCategory =
   | "credit_card"
   | "other_liability";
 
+/** 1 tai san / khoan no ngoai vi (nha, xe, vang...); valueUpdatedAt de nhac cap nhat gia tri */
 export interface NetWorthItem {
   id: number;
   kind: NetWorthKind;
@@ -27,6 +35,10 @@ export interface NetWorthItem {
   createdAt: string;
 }
 
+/**
+ * Tai san rong hien tai (theo tien te chinh): vi + tai san + cho vay chua thu - no khac - no chua tra trong muc No.
+ * unconverted = loai tien chua co ty gia nen chua tinh duoc
+ */
 export interface NetWorthCurrent {
   currency: string;
   wallets: number;
@@ -42,6 +54,7 @@ export interface NetWorthCurrent {
   ratesAsOf: string | null;
 }
 
+/** Trang tai san rong: so lieu hien tai, danh sach muc, lich su theo thang */
 export interface NetWorthOverview {
   current: NetWorthCurrent;
   items: NetWorthItem[];
@@ -65,9 +78,13 @@ export const ASSET_CATEGORIES: NetWorthCategory[] = ["real_estate", "vehicle", "
 export const LIABILITY_CATEGORIES: NetWorthCategory[] = ["mortgage", "loan", "credit_card", "other_liability"];
 
 export const netWorthService = {
+  // GET /api/net-worth: Tai san rong hien tai (vi + tai san + phai thu − khoan vay − no) + lich su 24 thang
   overview: () => api.get("/net-worth").then((r) => r.data.data as NetWorthOverview),
+  // POST /api/net-worth/items: Them tai san / khoan vay ngoai vi (nha, xe, vang, co phieu, vay mua nha...)
   create: (data: ApiBody<"/net-worth/items", "post">) => api.post("/net-worth/items", data).then((r) => r.data.data.item as NetWorthItem),
+  // PUT /api/net-worth/items/{id}: Cap nhat gia tri / thong tin
   update: (id: number, data: ApiBody<"/net-worth/items/{id}", "put">) =>
     api.put(`/net-worth/items/${id}`, data).then((r) => r.data.data.item as NetWorthItem),
+  // DELETE /api/net-worth/items/{id}: Xoa tai san / khoan vay
   remove: (id: number) => api.delete(`/net-worth/items/${id}`).then(() => undefined),
 };

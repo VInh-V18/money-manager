@@ -1,3 +1,9 @@
+/**
+ * The "Du bao dong tien" trong trang Bao cao: chon 30 / 60 / 90 ngay -> so du hien tai, diem thap nhat, so du cuoi ky,
+ * canh bao ngay tong so du co the am / vi nao thieu tien cho khoan sap den, bieu do va danh sach khoan sap toi.
+ * So lieu theo tien te chinh cua nguoi dung (backend da quy doi).
+ */
+
 import { useEffect, useState } from "react";
 import { AlertTriangle, TrendingUp } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -5,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { reportService, type CashflowForecast } from "@/services/reportService";
 import { cn, formatCurrency, formatDate, formatCompact } from "@/lib/utils";
 
+/** Nhan loai khoan sap den */
 const KIND_LABEL: Record<string, string> = {
   fixed: "Chi cố định",
   debt: "Trả nợ",
@@ -20,6 +27,7 @@ export function CashflowForecastCard() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Doi so ngay lien tuc: bo ket qua cua lan goi cu ve muon (tranh hien sai khoang)
     let alive = true;
     reportService
       .cashflowForecast(days)
@@ -31,6 +39,7 @@ export function CashflowForecastCard() {
   }, [days]);
 
   const currency = data?.baseCurrency;
+  // Diem dau bieu do = so du hien tai, roi cac diem du bao
   const chart = data ? [{ date: data.horizon.from, balance: data.startBalance }, ...data.points] : [];
   const hasNegative = chart.some((p) => p.balance < 0);
 
@@ -107,6 +116,7 @@ export function CashflowForecastCard() {
                     formatter={(v: number) => [formatCurrency(v, currency), "Số dư dự kiến"]}
                     labelFormatter={(d: string) => formatDate(d)}
                   />
+                  {/* Co luc am tien -> ve them duong 0 mau do */}
                   {hasNegative && <ReferenceLine y={0} stroke="#ef4444" strokeDasharray="4 4" />}
                   <Area type="monotone" dataKey="balance" stroke="#2563eb" fill="url(#forecastFill)" strokeWidth={2} />
                 </AreaChart>

@@ -1,3 +1,8 @@
+/**
+ * Cac the bao mat trong Cai dat: thiet bi dang dang nhap (dang xuat tung thiet bi / moi thiet bi khac),
+ * 8 lan dang nhap gan nhat (loc theo trang thai), 8 hoat dong gan nhat (nhan tieng Viet tu lib/activityLabels.ts).
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { History, LogOut, MonitorSmartphone, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +24,7 @@ export function AccountActivityCards() {
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [securityLoading, setSecurityLoading] = useState(false);
 
+  // Tai ca 3 danh sach cung luc; doi bo loc trang thai -> ham moi -> useEffect tai lai
   const loadSecurity = useCallback(async () => {
     try {
       setSecurityLoading(true);
@@ -45,6 +51,7 @@ export function AccountActivityCards() {
     try {
       const data = await authService.revokeSession(session.id);
       toast.success("Đã đăng xuất thiết bị");
+      // Vua dang xuat chinh phien dang dung -> dang xuat luon tren may nay
       if (data.revokedCurrent) {
         await useAuthStore.getState().signOut();
         return;
@@ -55,6 +62,7 @@ export function AccountActivityCards() {
     }
   };
 
+  // Dang xuat moi thiet bi khac, giu phien hien tai
   const revokeOthers = async () => {
     try {
       const data = await authService.revokeOtherSessions();

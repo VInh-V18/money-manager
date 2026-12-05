@@ -1,3 +1,8 @@
+/**
+ * Hop thoai hien ma VietQR (dung chung: nhan tien, thu no, chia hoa don): anh QR, thong tin tai khoan,
+ * tai anh, chia se (Web Share API: Zalo, Messenger...) hoac sao chep thong tin chuyen khoan.
+ */
+
 import { Copy, Download, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -22,6 +27,7 @@ const dataUrlToFile = (dataUrl: string, name: string) => {
 /** Ma VietQR: quet bang app ngan hang bat ky; tai anh / chia se de gui qua Zalo, Messenger... */
 export function QrDialog({ qr, title = "Mã VietQR", onClose }: Props) {
   const fileName = `vietqr-${qr?.amount ?? "nhan-tien"}.png`;
+  // Thong tin chuyen khoan dang chu (de chia se / sao chep khi khong gui duoc anh)
   const summary = qr
     ? [
         `${qr.account.bankName} · ${qr.account.accountNumber}${qr.account.accountName ? ` · ${qr.account.accountName}` : ""}`,
@@ -32,6 +38,7 @@ export function QrDialog({ qr, title = "Mã VietQR", onClose }: Props) {
         .join("\n")
     : "";
 
+  // Chia se: uu tien gui kem anh QR; trinh duyet khong ho tro thi chi gui chu; khong co Web Share thi sao chep
   const share = async () => {
     if (!qr) return;
     try {
@@ -47,6 +54,7 @@ export function QrDialog({ qr, title = "Mã VietQR", onClose }: Props) {
       await navigator.clipboard?.writeText(summary);
       toast.success("Đã sao chép thông tin chuyển khoản");
     } catch (err) {
+      // AbortError = nguoi dung tu dong bang chia se, khong phai loi
       if ((err as Error)?.name !== "AbortError") toast.error("Không chia sẻ được — hãy tải ảnh xuống");
     }
   };
@@ -67,6 +75,7 @@ export function QrDialog({ qr, title = "Mã VietQR", onClose }: Props) {
               <p className="font-mono">{qr.account.accountNumber}</p>
               {qr.account.accountName && <p className="text-muted-foreground">{qr.account.accountName}</p>}
               {qr.message && <p className="text-muted-foreground">Nội dung: {qr.message}</p>}
+              {/* Co ma doi chieu: khi tien ve qua ket noi ngan hang, app tu gach no theo noi dung chuyen khoan */}
               {qr.paymentCode && (
                 <p className="text-xs text-muted-foreground">Giữ nguyên nội dung để ứng dụng tự gạch nợ khi tiền về (cần kết nối ngân hàng).</p>
               )}

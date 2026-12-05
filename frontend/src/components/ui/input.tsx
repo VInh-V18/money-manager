@@ -1,3 +1,5 @@
+/** O nhap 1 dong (Input), nhieu dong (Textarea) va nhan (Label, Radix: bam nhan thi focus o nhap) dung chung. */
+
 import * as React from "react";
 import * as LabelPrimitive from "@radix-ui/react-label";
 import { cn } from "@/lib/utils";

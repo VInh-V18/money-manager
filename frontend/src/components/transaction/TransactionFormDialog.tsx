@@ -1,3 +1,12 @@
+/**
+ * Hop thoai them / sua giao dich, dung o: trang Giao dich, ghi vao vi duoc chia se (SharedWalletDialog),
+ * sua chi tiet ban nhap cua AI (QuickAddDialog). Ho tro:
+ *  - so tien theo loai tien cua vi (VND khong co so le), ngay + gio, ghi chu, tag (cach nhau dau phay)
+ *  - goi y danh muc: theo quy tac / lan truoc khi roi o mo ta (khong goi AI), hoac bam "AI phan loai"
+ *  - anh hoa don (toi da 5MB): "Scan AI" doc so tien / mo ta / ngay tu anh
+ *  - mat mang khi tao moi: giao dich vao hang doi offline, tu gui khi co mang
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,6 +28,7 @@ import type { Transaction, Wallet, Category, SharedWallet } from "@/types";
 import { FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 
+/** Kiem tra form truoc khi gui (backend van kiem tra lai) */
 const schema = z.object({
   type: z.enum(["income", "expense"]),
   walletId: z.number().int().positive("Chọn ví"),
@@ -70,12 +80,15 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     },
   });
 
+  // Lay rieng de gan them onBlur (goi y danh muc) ma van giu onBlur cua react-hook-form
   const descriptionField = register("description");
   const txType = watch("type");
   const selectedWalletId = watch("walletId");
+  // Loai tien cua vi dang chon: quyet dinh so chu so thap phan cua o so tien
   const walletCurrency = wallets.find((w) => w.id === selectedWalletId)?.currency || "VND";
   const description = watch("description");
 
+  // Mo hop thoai: tai vi + danh muc. Vi chia se: chi vi do, danh muc lay theo chu vi
   useEffect(() => {
     if (!open) return;
     if (sharedWallet) {
@@ -95,6 +108,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
   }, [open, sharedWallet]);
 
   useEffect(() => {
+    // Dien form: sua -> tu giao dich (anh hoa don rieng tu phai tai qua API co token); tao moi -> tu prefill hoac gia tri mac dinh
     setRuleHint(null);
     if (transaction) {
       reset({
@@ -145,6 +159,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     if (!getValues("walletId")) setValue("walletId", wallets[0].id);
   }, [open, transaction, wallets, getValues, setValue]);
 
+  // Luu: tai anh hoa don (neu co) truoc, doi chuoi tag thanh mang, giu cac metadata khac cua giao dich
   const onSubmit = async (data: FormData) => {
     try {
       let receiptUrl = data.receiptUrl || null;
@@ -170,6 +185,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
         toast.success("Đã cập nhật giao dịch");
       } else {
         const created = await transactionService.create(payload);
+        // Mat mang: transactionService da xep vao hang doi offline
         if (created.offline) toast.info("Đang mất mạng: đã lưu giao dịch, sẽ tự đồng bộ khi có mạng");
         else toast.success("Đã thêm giao dịch");
       }
@@ -180,6 +196,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     }
   };
 
+  // Chon anh hoa don: chi nhan anh <= 5MB, hien xem truoc ngay (chua tai len cho toi khi bam Luu)
   const handleReceiptChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -195,6 +212,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     setReceiptPreview(URL.createObjectURL(file));
   };
 
+  // Go anh: xoa ca file vua chon lan anh da luu (receiptUrl = null khi luu)
   const removeReceipt = () => {
     setReceiptFile(null);
     setReceiptPreview(undefined);
@@ -221,6 +239,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     }
   };
 
+  // Nut "AI phan loai": AI chon loai thu / chi va danh muc tu mo ta (kem so tien, vi de chinh xac hon)
   const classifyCategory = async () => {
     const text = (description || "").trim();
     if (!text) {
@@ -246,6 +265,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     }
   };
 
+  // Nut "Scan AI": AI doc anh hoa don va dien cac o con trong; danh muc khop theo ten (5 ky tu dau)
   const scanReceipt = async () => {
     if (!receiptFile) return;
     setScanning(true);
@@ -270,6 +290,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     }
   };
 
+  // Chi hien danh muc cung loai thu / chi dang chon
   const filteredCats = categories.filter((c) => c.type === txType);
 
   return (

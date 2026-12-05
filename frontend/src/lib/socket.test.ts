@@ -1,3 +1,8 @@
+/**
+ * Kiem thu don vi (Vitest + jsdom): socket client.
+ * Chay: cd frontend && npx vitest run src/lib/socket.test.ts
+ */
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type FakeSocket = {

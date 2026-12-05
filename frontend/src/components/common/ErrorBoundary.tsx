@@ -1,3 +1,8 @@
+/**
+ * Bat loi xay ra khi render cac component con (bao quanh toan bo route trong App.tsx):
+ * hien thong bao + nut "Thu lai" thay vi trang trang, va gui loi len Sentry (neu da bat).
+ */
+
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,15 +21,18 @@ interface State {
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false, error: null };
 
+  // React goi khi component con nem loi: chuyen sang hien man hinh loi
   static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
   }
 
+  // Ghi log va gui Sentry kem stack component de biet loi o dau
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[ErrorBoundary]", error, info.componentStack);
     reportError(error, { componentStack: info.componentStack });
   }
 
+  /** Thu lai: xoa trang thai loi de render lai cac component con */
   reset = () => this.setState({ hasError: false, error: null });
 
   render() {

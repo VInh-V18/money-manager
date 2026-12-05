@@ -1,3 +1,8 @@
+/**
+ * Nut chat AI noi o goc man hinh (moi trang tru /ai): keo tha duoc, bam de mo khung chat nho.
+ * Logic chat (stream, xac nhan de xuat, lich su, gioi han luot) nam trong hook useAiChat; file nay chi lo giao dien.
+ */
+
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Clock, History, MessageCircle, Send, Sparkles, Square, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +14,7 @@ import { aiService, type AiChatSession, type AiMode } from "@/services/aiService
 import { AI_PRESETS, useAiChat, type AiChatUiMessage } from "@/hooks/useAiChat";
 import { AssistantMessageBody, CopyButton } from "@/components/ai/AiChatParts";
 
+/** Loi chao hien san (chi o phia trinh duyet, khong gui len server) */
 const WELCOME_MESSAGE: AiChatUiMessage = {
   id: "welcome",
   role: "assistant",
@@ -18,6 +24,7 @@ const WELCOME_MESSAGE: AiChatUiMessage = {
   timestamp: new Date(),
 };
 
+/** Cac che do tro ly, nhan ngan cho khung chat nho */
 const MODES: Array<{ id: AiMode; label: string }> = [
   { id: "advisor", label: "Cố vấn" },
   { id: "forecast", label: "Dự báo" },
@@ -26,9 +33,14 @@ const MODES: Array<{ id: AiMode; label: string }> = [
   { id: "transaction_parser", label: "Ghi GD" },
 ];
 
+// Kich thuoc nut tron (px) va khoang cach toi thieu toi mep man hinh khi keo
 const BUBBLE_SIZE = 56;
 const BUBBLE_PADDING = 8;
 
+/**
+ * 1 tin nhan: cua nguoi dung (chu thuong) hoac cua AI (markdown + the xac nhan).
+ * memo: dang stream tin moi thi cac tin cu khong ve lai
+ */
 const MessageBubble = memo(function MessageBubble({
   message,
   onConfirm,
@@ -58,6 +70,7 @@ const MessageBubble = memo(function MessageBubble({
   );
 });
 
+/** Nut + bang 15 cuoc tro chuyen gan nhat: bam 1 dong de mo lai, nut thung rac de xoa */
 function SessionHistory({ onLoad }: { onLoad: (sessionId: number) => void }) {
   const [open, setOpen] = useState(false);
   const [sessions, setSessions] = useState<AiChatSession[]>([]);
@@ -75,6 +88,7 @@ function SessionHistory({ onLoad }: { onLoad: (sessionId: number) => void }) {
     }
   }, []);
 
+  // Moi lan mo bang thi tai lai danh sach
   const toggle = useCallback(() => {
     setOpen((v) => {
       if (!v) load();
@@ -83,6 +97,7 @@ function SessionHistory({ onLoad }: { onLoad: (sessionId: number) => void }) {
   }, [load]);
 
   const handleDelete = useCallback(async (e: React.MouseEvent, id: number) => {
+    // Khong de cu bam lan len dong cha (se mo lai cuoc tro chuyen vua xoa)
     e.stopPropagation();
     try {
       await aiService.deleteSession(id);
@@ -152,10 +167,13 @@ export function FloatingAiChatbot() {
   const chat = useAiChat({ welcome: WELCOME_MESSAGE, maxMessages: 60 });
   const { messages, mode, setMode, loading, status, send, stop, confirmAction, cancelAction, reset, loadSession } = chat;
 
+  // Vi tri nut chat: ref de doc trong luc keo (khong cho re-render), state de ve lai
   const bubblePosRef = useRef({ top: 0, left: 0 });
+  // Diem bat dau keo; moved = da keo qua 5px (khi do tha tay khong tinh la bam mo chat)
   const dragRef = useRef({ startPX: 0, startPY: 0, startTop: 0, startLeft: 0, moved: false });
   const listRef = useRef<HTMLDivElement>(null);
 
+  // Vi tri ban dau: goc phai duoi; man hinh nho chua cho thanh menu duoi
   useEffect(() => {
     const W = window.innerWidth;
     const H = window.innerHeight;
@@ -165,11 +183,13 @@ export function FloatingAiChatbot() {
     setBubblePos({ top, left });
   }, []);
 
+  // Co tin moi / dang stream -> cuon xuong cuoi danh sach
   useEffect(() => {
     if (!open) return;
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, open]);
 
+  // Keo tha bang Pointer Events (chuot + cam ung); setPointerCapture: van nhan su kien khi con tro ra ngoai nut
   const handleBubblePointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
@@ -186,16 +206,19 @@ export function FloatingAiChatbot() {
     const dy = e.clientY - dragRef.current.startPY;
     if (!dragRef.current.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) dragRef.current.moved = true;
     if (!dragRef.current.moved) return;
+    // Giu nut nam trong man hinh
     const newTop = Math.max(BUBBLE_PADDING, Math.min(window.innerHeight - BUBBLE_SIZE - BUBBLE_PADDING, dragRef.current.startTop + dy));
     const newLeft = Math.max(BUBBLE_PADDING, Math.min(window.innerWidth - BUBBLE_SIZE - BUBBLE_PADDING, dragRef.current.startLeft + dx));
     bubblePosRef.current = { top: newTop, left: newLeft };
     setBubblePos({ top: newTop, left: newLeft });
   }, []);
 
+  // Tha tay ma chua keo -> coi la bam: mo khung chat
   const handleBubblePointerUp = useCallback(() => {
     if (!dragRef.current.moved) setOpen(true);
   }, []);
 
+  // Gui cau hoi (o nhap hoac goi y co san) theo che do dang chon; dang tra loi thi bo qua
   const submit = useCallback(
     (text = input, selectedMode: AiMode = mode) => {
       if (!text.trim() || loading) return;
@@ -205,6 +228,7 @@ export function FloatingAiChatbot() {
     [input, mode, loading, send]
   );
 
+  // May chu chua cau hinh AI -> khoa o nhap
   const disabled = status ? !status.enabled : false;
 
   return (
@@ -284,6 +308,7 @@ export function FloatingAiChatbot() {
             </div>
 
             <div className="border-t px-3 pt-2.5">
+              {/* Goi y cau hoi nhanh khi chua co tin nao (chi co loi chao) */}
               {messages.length <= 1 && (
                 <div className="mb-2 flex flex-wrap gap-1.5">
                   {AI_PRESETS.slice(0, 5).map((p) => (
@@ -310,6 +335,7 @@ export function FloatingAiChatbot() {
                   placeholder="Hỏi 'tháng này ăn uống hết bao nhiêu?' hoặc nhập 'cà phê 35k'..."
                   className="max-h-32 min-h-[52px] resize-none"
                   onKeyDown={(e) => {
+                    // Enter = gui, Shift+Enter = xuong dong
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       submit();

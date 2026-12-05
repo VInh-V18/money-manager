@@ -1,3 +1,9 @@
+/**
+ * Hop thoai "Chia hoa don" (trang No): minh tra ca hoa don tu 1 vi (ghi 1 giao dich chi),
+ * moi nguoi cung chia thanh 1 khoan cho vay trong muc No, kem ma VietQR de ho chuyen tra.
+ * Chia deu (phan le minh chiu) hoac tu nhap tung phan (tong cac phan phai bang hoa don).
+ */
+
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,10 +29,12 @@ interface Person {
   amount: number | null;
 }
 
+// Gia tri "chua phan loai" cho Select (Radix khong cho gia tri rong)
 const NO_CATEGORY = "none";
 
 /** Chia deu theo dong (VND): phan le nguoi tra hoa don chiu - giong backend */
 const previewEqual = (total: number, people: number, includeMe: boolean) => {
+  // So phan = so nguoi cung chia (+1 neu tinh ca minh); moi nguoi lay phan nguyen, phan du minh chiu
   const n = people + (includeMe ? 1 : 0);
   if (!total || !n) return { each: 0, mine: 0 };
   const each = Math.floor(total / n);
@@ -47,6 +55,7 @@ export function BillSplitDialog({ open, onOpenChange, onCreated }: Props) {
   const [people, setPeople] = useState<Person[]>([{ name: "", amount: null }]);
   const [saving, setSaving] = useState(false);
 
+  // Moi lan mo: xoa form, tai vi dang hoat dong + danh muc chi (giu vi da chon lan truoc)
   useEffect(() => {
     if (!open) return;
     setTitle("");
@@ -67,12 +76,15 @@ export function BillSplitDialog({ open, onOpenChange, onCreated }: Props) {
       .catch((err) => toastError(err));
   }, [open]);
 
+  // Chi tinh dong da nhap ten; equal = xem truoc chia deu; customSum = tong khi tu nhap
   const named = people.filter((p) => p.name.trim());
   const equal = useMemo(() => previewEqual(total || 0, named.length, includeMe), [total, named.length, includeMe]);
   const customSum = named.reduce((s, p) => s + (p.amount || 0), 0) + (includeMe ? myShare || 0 : 0);
 
+  // Sua 1 dong nguoi cung chia
   const setPerson = (i: number, patch: Partial<Person>) => setPeople((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
 
+  // Kiem tra (co tong, co nguoi, tu nhap thi tong phai khop) roi gui; backend tao giao dich chi + cac khoan no
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!total) return toast.error("Nhập tổng hoá đơn");
@@ -88,6 +100,7 @@ export function BillSplitDialog({ open, onOpenChange, onCreated }: Props) {
         splitDate: date,
         mode,
         includeMe,
+        // Chia deu: backend tu tinh phan cua minh
         myShare: mode === "custom" && includeMe ? myShare || 0 : null,
         participants: named.map((p) => ({ name: p.name.trim(), ...(mode === "custom" ? { amount: p.amount || 0 } : {}) })),
       });

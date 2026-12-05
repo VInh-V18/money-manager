@@ -1,11 +1,15 @@
+/** Hook luu bo loc da dat ten tren thiet bi (localStorage), dung cho trang Giao dich. */
+
 import { useCallback, useState } from "react";
 
+/** 1 bo loc da luu: ten nguoi dung dat + gia tri bo loc */
 export interface SavedFilter<T> {
   id: string;
   name: string;
   filter: T;
 }
 
+/** Doc danh sach da luu; chua co / du lieu hong -> mang rong */
 const read = <T,>(key: string): SavedFilter<T>[] => {
   try {
     const raw = localStorage.getItem(key);

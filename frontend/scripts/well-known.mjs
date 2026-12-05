@@ -19,6 +19,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "public", ".well-known");
 const env = process.env;
 
+// Doc va kiem tra bien moi truong; sai dinh dang -> dung build (exit 1) thay vi sinh file sai
 const pkg = (env.ANDROID_PACKAGE_NAME || "vn.moneymanager.app").trim();
 const certs = (env.ANDROID_CERT_SHA256 || "")
   .split(",")
@@ -36,16 +37,19 @@ if (teamId && !/^[A-Z0-9]{10}$/.test(teamId)) {
 }
 const bundleId = (env.IOS_BUNDLE_ID || "vn.moneymanager.app").trim();
 
+/** Ghi file JSON vao public/.well-known (tao thu muc neu chua co) */
 const write = (name, data) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, name), `${JSON.stringify(data, null, 2)}\n`);
   console.log(`[well-known] Đã tạo public/.well-known/${name}`);
 };
+/** Xoa file da sinh o lan truoc (khi bien moi truong bi go) */
 const remove = (name) => {
   const file = join(dir, name);
   if (existsSync(file)) rmSync(file);
 };
 
+// Android: cho phep app mo link cua ten mien nay va dung chung passkey / mat khau da luu
 if (certs.length) {
   write("assetlinks.json", [
     {
@@ -55,6 +59,7 @@ if (certs.length) {
   ]);
 } else remove("assetlinks.json");
 
+// iOS: Universal Links (moi duong dan) + chia se passkey (webcredentials)
 if (teamId) {
   const appId = `${teamId}.${bundleId}`;
   write("apple-app-site-association", {

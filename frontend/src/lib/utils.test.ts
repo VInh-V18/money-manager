@@ -1,3 +1,8 @@
+/**
+ * Kiem thu don vi (Vitest + jsdom): formatCurrency, formatDate, formatCompact.
+ * Chay: cd frontend && npx vitest run src/lib/utils.test.ts
+ */
+
 import { afterEach, describe, expect, it } from "vitest";
 import { formatCompact, formatCurrency, formatDate } from "./utils";
 

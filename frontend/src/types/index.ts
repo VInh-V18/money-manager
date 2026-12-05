@@ -6,6 +6,7 @@ export interface ApiResponse<T> {
   errors?: Array<{ field: string; message: string }>;
 }
 
+/** Thong tin phan trang backend tra kem danh sach */
 export interface Pagination {
   page: number;
   limit: number;
@@ -13,6 +14,7 @@ export interface Pagination {
   totalPages: number;
 }
 
+/** Danh sach co phan trang: items + pagination */
 export interface PaginatedResult<T> {
   items: T[];
   pagination: Pagination;
@@ -39,6 +41,7 @@ export interface User {
   createdAt: string;
 }
 
+/** Passkey da dang ky (Cai dat -> Bao mat) */
 export interface PasskeyInfo {
   id: number;
   name: string;
@@ -48,6 +51,7 @@ export interface PasskeyInfo {
   lastUsedAt: string | null;
 }
 
+/** 1 phien dang nhap / thiet bi (Cai dat -> Thiet bi) */
 export interface AuthSession {
   id: number;
   deviceName: string | null;
@@ -60,6 +64,7 @@ export interface AuthSession {
   isCurrent: boolean;
 }
 
+/** 1 lan dang nhap thanh cong / that bai */
 export interface LoginHistory {
   id: number;
   userId: number | null;
@@ -83,6 +88,7 @@ export interface LoginHistory {
   createdAt: string;
 }
 
+/** 1 dong nhat ky hoat dong (nhan tieng Viet: lib/activityLabels.ts) */
 export interface ActivityLog {
   id: number;
   userId: number;
@@ -95,6 +101,7 @@ export interface ActivityLog {
   User?: Pick<User, "id" | "email" | "displayName">;
 }
 
+/** Gop y / bao loi nguoi dung gui */
 export interface Feedback {
   id: number;
   userId: number;
@@ -114,6 +121,7 @@ export type WalletType =
   | "investment"
   | "other";
 
+/** Vi (bang wallets). balance la so du hien tai theo loai tien cua vi; DECIMAL co the ve dang chuoi */
 export interface Wallet {
   id: number;
   userId: number;
@@ -141,10 +149,12 @@ export interface SharedWallet extends Wallet {
   owner: { id: number; displayName: string } | null;
 }
 
+/** Vi kem danh sach giao dich (trang chi tiet vi) */
 export interface WalletWithTransactions extends Wallet {
   Transactions?: Transaction[];
 }
 
+/** 1 lan so du vi thay doi (truoc / thay doi / sau / ly do) */
 export interface WalletBalanceHistory {
   id: number;
   userId: number;
@@ -161,6 +171,7 @@ export interface WalletBalanceHistory {
 // ===== Category =====
 export type CategoryType = "income" | "expense";
 
+/** Danh muc thu / chi, co the co danh muc con */
 export interface Category {
   id: number;
   userId: number;
@@ -189,6 +200,7 @@ export type TransactionSubType =
   | "transfer_fee"
   | "other";
 
+/** Giao dich thu / chi. amount theo tien cua vi; baseAmount da quy doi ve tien te chinh */
 export interface Transaction {
   id: number;
   userId: number;
@@ -218,6 +230,7 @@ export interface Transaction {
 // ===== Budget =====
 export type BudgetPeriod = "daily" | "weekly" | "monthly" | "yearly" | "custom";
 
+/** Ngan sach kem so lieu tinh san (da chi, con lai, % da dung, canh bao / vuot) */
 export interface Budget {
   id: number;
   userId: number;
@@ -242,6 +255,7 @@ export interface Budget {
   Category?: Category;
 }
 
+/** Tong hop moi ngan sach (trang Ngan sach) */
 export interface BudgetSummary {
   totalLimit: number;
   totalSpent: number;
@@ -351,6 +365,7 @@ export type NotificationType =
   | "system"
   | "bank_transaction";
 
+/** Thong bao trong app (chuong) */
 export interface Notification {
   id: number;
   userId: number;
@@ -364,6 +379,7 @@ export interface Notification {
   createdAt: string;
 }
 
+/** Cai dat thong bao cua nguoi dung */
 export interface NotificationPreference {
   id: number;
   userId: number;
@@ -381,6 +397,7 @@ export interface NotificationPreference {
   updatedAt: string;
 }
 
+/** Tan suat bao cao email: tat / hang tuan / hang thang / ca hai */
 export type ReportEmailFrequency = "off" | "weekly" | "monthly" | "both";
 
 // ===== Report =====
@@ -397,6 +414,7 @@ export interface FinancialHealth {
   suggestions: string[];
 }
 
+/** Du lieu trang tong quan (dashboard) */
 export interface OverviewData {
   totalBalance: number;
   baseCurrency?: string;
@@ -414,6 +432,7 @@ export interface OverviewData {
   recentTransactions: Transaction[];
 }
 
+/** Bao cao theo khoang ngay: tong thu chi, theo danh muc, khoan chi lon nhat, suc khoe tai chinh */
 export interface RangeReport {
   range: { from: string; to: string };
   summary: {
@@ -446,12 +465,14 @@ export interface RangeReport {
   topTransactions: Transaction[];
 }
 
+/** Thu / chi cua 1 ngay (bieu do) */
 export interface DailyStat {
   date: string;
   income: number;
   expense: number;
 }
 
+/** Thu / chi cua 1 tuan (thu 2 - CN) */
 export interface WeeklyStat {
   weekStart: string;
   weekEnd: string;
@@ -460,6 +481,7 @@ export interface WeeklyStat {
   net: number;
 }
 
+/** So sanh thang nay voi thang truoc */
 export interface MonthlyComparison {
   current: {
     income: number;
@@ -477,6 +499,7 @@ export interface MonthlyComparison {
   };
 }
 
+/** Du bao chi tieu cuoi thang */
 export interface ForecastData {
   monthExpenseSoFar: number;
   monthIncomeSoFar: number;

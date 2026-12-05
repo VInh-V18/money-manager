@@ -1,3 +1,5 @@
+/** Bat / tat / kiem tra thong bao day tren thiet bi dang dung (Web Push hoac FCM), dung o Cai dat -> Thong bao. */
+
 import { Capacitor } from "@capacitor/core";
 import { pushService } from "@/services/pushService";
 
@@ -8,19 +10,23 @@ import { pushService } from "@/services/pushService";
  */
 export type PushState = "unsupported" | "denied" | "off" | "on";
 
-const NATIVE_TOKEN_KEY = "mm:pushToken";
+const NATIVE_TOKEN_KEY = "mm:pushToken";  // token FCM cua app luu tai may (de biet dang bat va huy khi tat)
 
+/** Khoa VAPID dang base64url -> Uint8Array (dinh dang PushManager.subscribe can) */
 const urlBase64ToUint8Array = (base64: string) => {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
   const raw = atob((base64 + padding).replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 };
 
+/** Trinh duyet co du service worker + Push API + Notification */
 const webSupported = () =>
   typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
+/** Thiet bi nay nhan duoc thong bao day khong (app di dong luon duoc) */
 export const pushSupported = () => Capacitor.isNativePlatform() || webSupported();
 
+/** Trang thai tren thiet bi nay: khong ho tro / bi chan quyen / tat / dang bat */
 export const getPushState = async (): Promise<PushState> => {
   if (Capacitor.isNativePlatform()) {
     const { PushNotifications } = await import("@capacitor/push-notifications");
@@ -35,6 +41,7 @@ export const getPushState = async (): Promise<PushState> => {
   return subscription ? "on" : "off";
 };
 
+/** App di dong: xin quyen, dang ky FCM lay token roi gui token len server */
 const enableNative = async () => {
   const { PushNotifications } = await import("@capacitor/push-notifications");
   const permission = await PushNotifications.requestPermissions();
@@ -48,6 +55,7 @@ const enableNative = async () => {
   localStorage.setItem(NATIVE_TOKEN_KEY, token);
 };
 
+/** Bat thong bao day: xin quyen, dang ky Web Push voi khoa VAPID cua server, gui subscription len server */
 export const enablePush = async () => {
   if (Capacitor.isNativePlatform()) return enableNative();
   if (!webSupported()) throw new Error("Trình duyệt này chưa hỗ trợ thông báo đẩy");
@@ -65,6 +73,7 @@ export const enablePush = async () => {
   await pushService.subscribeWeb(subscription.toJSON());
 };
 
+/** Tat thong bao day: huy tren server truoc roi huy tren thiet bi */
 export const disablePush = async () => {
   if (Capacitor.isNativePlatform()) {
     const token = localStorage.getItem(NATIVE_TOKEN_KEY);

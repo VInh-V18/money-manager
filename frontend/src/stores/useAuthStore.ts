@@ -1,3 +1,8 @@
+/**
+ * Trang thai dang nhap toan app (Zustand): nguoi dung, access token, cac thao tac dang ky / dang nhap (mat khau,
+ * 2FA, passkey) / dang xuat, khoi phuc phien khi mo app (refresh cookie) va che do offline.
+ */
+
 import { create } from "zustand";
 import { toast } from "sonner";
 import { authService } from "@/services/authService";
@@ -13,6 +18,7 @@ import { toastError } from "@/lib/notify";
  * van nhap duoc giao dich (vao hang doi offline) roi tu dong bo khi co mang.
  */
 const CACHED_USER_KEY = "mm:lastUser";
+/** Luu / xoa ho so toi thieu trong localStorage (khong email, khong token) */
 const cacheUser = (user: User | null) => {
   try {
     if (!user) localStorage.removeItem(CACHED_USER_KEY);
@@ -24,6 +30,7 @@ const cacheUser = (user: User | null) => {
     /* ignore */
   }
 };
+/** Doc ho so da luu (null neu chua co / hong) */
 const readCachedUser = (): User | null => {
   try {
     const raw = localStorage.getItem(CACHED_USER_KEY);
@@ -33,7 +40,9 @@ const readCachedUser = (): User | null => {
   }
 };
 
+/** Ket qua tra ve trang dang ky / dang nhap de biet chuyen sang buoc nao (OTP, 2FA...) */
 export type SignUpOutcome = { ok: false } | { ok: true; verificationRequired: boolean; email: string };
+/** Ket qua dang nhap: thanh cong / can nhap ma 2FA / email chua xac minh / loi (store da hien thong bao) */
 export type SignInOutcome =
   | { status: "success" }
   | { status: "2fa"; twoFactorToken: string }
@@ -47,6 +56,7 @@ try {
   /* ignore */
 }
 
+/** State va cac ham cua store dang nhap */
 interface AuthState {
   accessToken: string | null;
   user: User | null;
@@ -95,6 +105,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   setUser: (user) => set({ user }),
   clearState: () => set({ accessToken: null, user: null }),
 
+  // Moi thao tac: bat loading, goi API, thong bao bang toast, tra ket qua cho trang
   signUp: async (data) => {
     try {
       set({ loading: true });
@@ -124,6 +135,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       toast.success(`Chào ${result.user.displayName}`);
       return { status: "success" };
     } catch (error) {
+      // Email chua xac thuc -> trang dang nhap chuyen sang buoc nhap OTP
       if (getErrorCode(error) === "EMAIL_NOT_VERIFIED") {
         const email = getErrorData<{ email: string }>(error)?.email || identifier;
         toast.info("Email chưa được xác thực. Hãy nhập mã OTP.");
@@ -207,6 +219,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
+  // Mo app / tai lai trang: lay access token moi bang refresh cookie roi tai ho so; mat mang thi vao che do offline
   initAuth: async () => {
     const { accessToken } = get();
     if (accessToken) {
@@ -229,6 +242,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ initialized: true });
   },
 
+  // Co mang tro lai sau khi mo app offline: lam moi phien va ket noi socket
   resumeSession: async () => {
     if (!get().offline) return;
     try {

@@ -1,3 +1,9 @@
+/**
+ * The goi y o dau trang Chi co dinh: backend do lich su giao dich tim khoan lap lai deu dan
+ * (cung mo ta, >= 3 lan, deu dan theo tuan / 2 tuan / thang, so tien on dinh) -> "Theo doi" de tao khoan chi co dinh, hoac bo qua.
+ * Khong co goi y nao thi khong hien gi.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +25,7 @@ export function RecurringSuggestions({ onCreated }: { onCreated: () => void }) {
     fixedExpenseService
       .suggestions()
       .then(setItems)
+      // Goi y chi la phu: loi thi an the, khong bao loi
       .catch(() => setItems([]));
   }, []);
 
@@ -28,6 +35,7 @@ export function RecurringSuggestions({ onCreated }: { onCreated: () => void }) {
 
   if (!items.length) return null;
 
+  // Tao khoan chi co dinh tu goi y roi bao trang cha tai lai danh sach
   const accept = async (s: RecurringSuggestion) => {
     setBusy(s.key);
     try {
@@ -42,6 +50,7 @@ export function RecurringSuggestions({ onCreated }: { onCreated: () => void }) {
     }
   };
 
+  // Bo qua: backend ghi nho de khong goi y lai khoan nay
   const dismiss = async (s: RecurringSuggestion) => {
     setBusy(s.key);
     try {
@@ -62,6 +71,7 @@ export function RecurringSuggestions({ onCreated }: { onCreated: () => void }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
+        {/* Toi da 5 goi y; nut "Theo doi" khoa khi chua xac dinh duoc vi */}
         {items.slice(0, 5).map((s) => (
           <div key={s.key} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background p-3">
             <div className="min-w-0">

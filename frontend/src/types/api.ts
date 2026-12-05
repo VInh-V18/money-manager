@@ -5,7 +5,9 @@
  */
 import type { paths } from "./api.gen";
 
+/** Phuong thuc HTTP co trong tai lieu OpenAPI */
 type Method = "get" | "post" | "put" | "patch" | "delete";
+/** Mo ta 1 endpoint (duong dan + phuong thuc) trong api.gen.ts */
 type Operation<P extends keyof paths, M extends Method> = NonNullable<paths[P][M]>;
 
 /** Body JSON ma endpoint chap nhan */

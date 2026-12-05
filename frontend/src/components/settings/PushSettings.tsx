@@ -1,3 +1,9 @@
+/**
+ * Muc "Thong bao day" trong the Cai dat thong bao. Co 2 cong tac doc lap:
+ *  - cua tai khoan (luu tren server): tat -> khong gui push toi thiet bi nao
+ *  - cua thiet bi dang dung: dang ky / huy dang ky nhan push (Web Push tren trinh duyet, FCM tren app)
+ */
+
 import { useEffect, useState } from "react";
 import { BellRing, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +19,7 @@ interface Props {
   onAccountChange: (enabled: boolean) => void;
 }
 
+/** Mo ta trang thai push cua thiet bi nay */
 const STATE_TEXT: Record<PushState, string> = {
   unsupported: "Trình duyệt này chưa hỗ trợ thông báo đẩy.",
   denied: "Bạn đã chặn thông báo cho trang này — mở lại trong cài đặt trang của trình duyệt.",
@@ -30,9 +37,11 @@ export function PushSettings({ accountEnabled, disabled, onAccountChange }: Prop
       setState("unsupported");
       return;
     }
+    // Trang thai thuc te: trinh duyet da cho phep chua, da dang ky chua
     void getPushState().then(setState).catch(() => setState("off"));
   }, []);
 
+  // Bat / tat tren thiet bi nay; bat thiet bi ma cong tac tai khoan dang tat -> bat luon cong tac tai khoan
   const toggleDevice = async () => {
     setBusy(true);
     try {
@@ -48,12 +57,14 @@ export function PushSettings({ accountEnabled, disabled, onAccountChange }: Prop
       }
     } catch (err) {
       toastError(err, "Không bật được thông báo đẩy");
+      // Loi (vd nguoi dung chan quyen) -> doc lai trang thai thuc te
       setState(await getPushState().catch(() => "off" as PushState));
     } finally {
       setBusy(false);
     }
   };
 
+  // Gui 1 thong bao thu toi cac thiet bi da dang ky
   const sendTest = async () => {
     setBusy(true);
     try {

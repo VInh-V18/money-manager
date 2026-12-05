@@ -1,3 +1,8 @@
+/**
+ * Kiem thu giao dien (Vitest + jsdom + Testing Library, API bi gia lap): BankSyncCard.
+ * Chay: cd frontend && npx vitest run src/components/settings/BankSyncCard.test.tsx
+ */
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

@@ -1,3 +1,9 @@
+/**
+ * The "Telegram" trong Cai dat: lien ket tai khoan voi bot Telegram de ghi giao dich bang tin nhan / anh hoa don
+ * va nhan thong bao. Lien ket bang deep link: bam "Ket noi" -> mo Telegram -> bam Start; trang tu hoi trang thai
+ * moi 3 giay (toi da 10 phut, bang thoi han ma lien ket) de biet da lien ket xong.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Send, Link2Off, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +14,7 @@ import { telegramService, type TelegramStatus } from "@/services/telegramService
 import { openExternal } from "@/lib/native";
 import { toastError } from "@/lib/notify";
 
+// Hoi trang thai lien ket moi 3 giay, toi da 10 phut
 const POLL_MS = 3000;
 const POLL_FOR_MS = 10 * 60 * 1000;
 
@@ -17,6 +24,7 @@ export function TelegramCard() {
   const [deepLink, setDeepLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
+  // Bo dem hoi trang thai dang chay (de dung khi xong / go component)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopPolling = () => {
@@ -37,9 +45,11 @@ export function TelegramCard() {
 
   useEffect(() => {
     load();
+    // Roi trang -> dung hoi trang thai
     return stopPolling;
   }, [load]);
 
+  // Tao deep link (chua ma lien ket 1 lan) va mo Telegram
   const connect = async () => {
     setBusy(true);
     try {
@@ -65,6 +75,7 @@ export function TelegramCard() {
     }
   };
 
+  // Bat / tat gui thong bao qua Telegram
   const toggleNotify = async () => {
     if (!status) return;
     try {
@@ -74,6 +85,7 @@ export function TelegramCard() {
     }
   };
 
+  // Ngat ket noi: bot khong ghi giao dich / gui thong bao cho chat nay nua
   const unlink = async () => {
     setBusy(true);
     try {

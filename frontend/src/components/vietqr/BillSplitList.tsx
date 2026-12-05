@@ -1,3 +1,8 @@
+/**
+ * Danh sach "Chia tien gan day" trong trang No: tien do thu tien tung lan chia, tung nguoi da tra chua,
+ * nut QR (ma VietQR rieng cho tung khoan no de nguoi do chuyen tra). Khong co lan chia nao thi khong hien gi.
+ */
+
 import { useState } from "react";
 import { QrCode, Trash2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,6 +27,7 @@ export function BillSplitList({ splits, onChanged }: Props) {
   const [deleting, setDeleting] = useState<BillSplit | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Tao ma VietQR cho khoan no cua 1 nguoi (so tien con lai + ma noi dung de doi chieu)
   const showQr = async (p: BillSplitParticipant) => {
     setLoadingQr(p.debtId);
     try {
@@ -33,6 +39,7 @@ export function BillSplitList({ splits, onChanged }: Props) {
     }
   };
 
+  // Xoa ca lan chia (giao dich chi + cac khoan no); chi cho phep khi chua thu duoc dong nao
   const remove = async () => {
     if (!deleting) return;
     setBusy(true);
@@ -66,6 +73,7 @@ export function BillSplitList({ splits, onChanged }: Props) {
                     {s.myShare ? ` · phần tôi ${formatCurrency(s.myShare)}` : ""}
                   </p>
                 </div>
+                {/* Da thu du -> nhan "Da thu du"; chua ai tra -> cho xoa; da thu 1 phan -> khong cho xoa */}
                 {s.settled ? (
                   <Badge variant="success" className="gap-1">
                     <CheckCircle2 className="size-3" /> Đã thu đủ

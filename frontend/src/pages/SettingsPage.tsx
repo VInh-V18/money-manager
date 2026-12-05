@@ -1,3 +1,5 @@
+/** Trang Cai dat (/settings). */
+
 import { PageHeader } from "@/components/common/PageHeader";
 import { AccountActivityCards } from "@/components/settings/AccountActivityCards";
 import { AiMemoryCard } from "@/components/settings/AiMemoryCard";
@@ -19,6 +21,7 @@ import { useAuthStore } from "@/stores/useAuthStore";
  */
 export default function SettingsPage() {
   const user = useAuthStore((s) => s.user);
+  // ProtectedRoute dam bao da dang nhap; phong khi ho so chua tai xong
   if (!user) return null;
 
   return (

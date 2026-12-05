@@ -1,3 +1,8 @@
+/**
+ * Kiem thu giao dien (Vitest + jsdom + Testing Library, API bi gia lap): CurrencyInput, CurrencyInput ngoai te / so am, CurrencyInput — dan so tien.
+ * Chay: cd frontend && npx vitest run src/components/common/CurrencyInput.test.tsx
+ */
+
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";

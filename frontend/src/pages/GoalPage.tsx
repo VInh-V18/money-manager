@@ -1,3 +1,9 @@
+/**
+ * Trang Muc tieu tiet kiem (/goals): tao / sua / xoa muc tieu (so tien can, han chot, icon, mau),
+ * tien do %, so ngay con lai + so tien nen de moi ngay, nap them / rut bot tien.
+ * Nap / rut chi cap nhat so tien cua muc tieu (khong tru / cong so du vi); dat du so tien -> muc tieu tu hoan thanh.
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,6 +29,7 @@ import { ColorPicker, IconPicker } from "@/components/common/Pickers";
 import { FieldGroup, FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 
+/** Du lieu form muc tieu (currentAmount: so tien da co san khi tao) */
 const schema = z.object({
   name: z.string().min(1),
   targetAmount: z.number().positive(),
@@ -76,6 +83,7 @@ export default function GoalPage() {
   };
   useEffect(() => { load(); }, []);
 
+  // Mo form: g = null -> tao moi; co g -> sua
   const openForm = (g: Goal | null) => {
     setEditing(g);
     if (g) {
@@ -104,6 +112,7 @@ export default function GoalPage() {
 
   const onSubmit = async (data: FormData) => {
     try {
+      // De trong han chot -> null (muc tieu khong thoi han)
       const payload = { ...data, targetDate: data.targetDate || null };
       if (editing) {
         await goalService.update(editing.id, payload);
@@ -134,6 +143,7 @@ export default function GoalPage() {
     }
   };
 
+  // Nap them tien vao muc tieu (backend thong bao khi dat moc 25 / 50 / 75 / 100%)
   const handleAddToGoal = async () => {
     if (!addingTo || addAmount <= 0) return;
     setAdding(true);
@@ -150,6 +160,7 @@ export default function GoalPage() {
     }
   };
 
+  // Rut bot tien khoi muc tieu; kiem tra truoc khong rut qua so dang co
   const handleWithdrawFromGoal = async () => {
     if (!withdrawingFrom || withdrawAmount <= 0) return;
     if (withdrawAmount > Number(withdrawingFrom.currentAmount)) {

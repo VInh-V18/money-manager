@@ -1,3 +1,8 @@
+/**
+ * Kiem thu don vi (Vitest + jsdom): useAuthStore, dang xuat tu xa.
+ * Chay: cd frontend && npx vitest run src/stores/useAuthStore.test.ts
+ */
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));

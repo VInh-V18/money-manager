@@ -1,3 +1,9 @@
+/**
+ * The "Cai dat thong bao" trong Cai dat: kenh (trong app, email), nhac nhap giao dich hang ngay, thong bao day
+ * (PushSettings), bao cao email dinh ky (ReportEmailSettings) va bat / tat tung loai thong bao.
+ * Moi thay doi luu ngay (khong co nut Luu).
+ */
+
 import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +15,7 @@ import { notificationService } from "@/services/moduleServices";
 import { toastError } from "@/lib/notify";
 import type { NotificationPreference, NotificationType } from "@/types";
 
+/** Nhan tieng Viet cua tung loai thong bao (bat / tat rieng o cuoi the) */
 const notificationLabels: Record<NotificationType, string> = {
   budget_warning: "Cảnh báo gần vượt ngân sách",
   budget_exceeded: "Vượt ngân sách",
@@ -35,11 +42,13 @@ export function NotificationSettingsCard({ className }: { className?: string }) 
       .catch((err) => toastError(err, "Không tải được cài đặt thông báo"));
   }, []);
 
+  // Doi giao dien truoc roi moi luu; API loi thi tra ve gia tri cu
   const updateNotificationPrefs = async (patch: Partial<NotificationPreference>) => {
     if (!notificationPrefs) return;
     const next = {
       ...notificationPrefs,
       ...patch,
+      // Gop rieng typePreferences: doi 1 loai khong lam mat cac loai khac
       typePreferences: {
         ...notificationPrefs.typePreferences,
         ...(patch.typePreferences || {}),
@@ -154,6 +163,7 @@ export function NotificationSettingsCard({ className }: { className?: string }) 
                   <input
                     type="checkbox"
                     className="size-4"
+                    // Chua co gia tri = dang bat
                     checked={notificationPrefs.typePreferences[type] !== false}
                     disabled={notificationSaving}
                     onChange={(event) =>

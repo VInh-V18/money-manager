@@ -1,3 +1,8 @@
+/**
+ * Kiem thu don vi (Vitest + jsdom): describeActivity.
+ * Chay: cd frontend && npx vitest run src/lib/activityLabels.test.ts
+ */
+
 import { describe, expect, it } from "vitest";
 import { describeActivity } from "./activityLabels";
 

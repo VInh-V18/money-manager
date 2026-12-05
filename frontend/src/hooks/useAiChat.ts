@@ -1,3 +1,8 @@
+/**
+ * Hook quan ly khung chat voi tro ly AI: danh sach tin nhan, gui cau hoi va nhan tra loi dang stream (SSE),
+ * hien buoc goi tool, the de xuat hanh dong (xac nhan / huy), dung giua chung, mo lai phien cu.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -22,6 +27,7 @@ import {
 } from "@/services/aiService";
 import { toastError } from "@/lib/notify";
 
+/** 1 buoc AI goi cong cu (hien "Dang tra cuu..." kem trang thai) */
 export interface AiToolStep {
   id: string;
   name: string;
@@ -30,6 +36,7 @@ export interface AiToolStep {
   summary?: string;
 }
 
+/** 1 tin nhan tren giao dien (khac ban luu DB: co them trang thai stream, buoc tool, the hanh dong) */
 export interface AiChatUiMessage {
   id: string;
   role: "user" | "assistant";
@@ -43,6 +50,7 @@ export interface AiChatUiMessage {
   timestamp: Date;
 }
 
+/** Nut "phan tich nhanh" tren trang AI */
 export interface AiPreset {
   id: string;
   label: string;
@@ -112,8 +120,10 @@ export const AI_PRESETS: AiPreset[] = [
   },
 ];
 
+/** Id tam cho tin nhan tren giao dien (chua co id DB) */
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
+/** Thay the hanh dong (theo id) bang trang thai moi trong moi tin nhan co chua no */
 const updateActionIn = (messages: AiChatUiMessage[], action: AiAction) =>
   messages.map((m) =>
     m.actions?.some((a) => a.id === action.id)
@@ -121,6 +131,7 @@ const updateActionIn = (messages: AiChatUiMessage[], action: AiAction) =>
       : m
   );
 
+/** Phien chat tu server -> tin nhan giao dien (gan lai the hanh dong theo id) */
 export const sessionToMessages = (detail: AiChatSessionDetail): AiChatUiMessage[] => {
   const actionsById = new Map(detail.actions.map((a) => [a.id, a]));
   return detail.messages.map((m) => ({
@@ -140,12 +151,14 @@ export const sessionToMessages = (detail: AiChatSessionDetail): AiChatUiMessage[
   }));
 };
 
+/** Tuy chon cua useAiChat (xem mo ta ngay duoi) */
 interface Options {
   welcome: AiChatUiMessage;
   maxMessages?: number;
   onSessionChanged?: (sessionId: number) => void;
 }
 
+/** welcome: tin nhan chao luon dung dau; maxMessages: gioi han so tin nhan giu tren giao dien */
 export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Options) {
   const [messages, setMessages] = useState<AiChatUiMessage[]>([welcome]);
   const [mode, setMode] = useState<AiMode>("advisor");
@@ -153,6 +166,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<AiStatus | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // Giu callback moi nhat trong ref: khong phai tao lai ham send moi khi component cha render
   const onSessionChangedRef = useRef(onSessionChanged);
   onSessionChangedRef.current = onSessionChanged;
 
@@ -165,6 +179,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
     return () => abortRef.current?.abort();
   }, [refreshStatus]);
 
+  // Sua 1 tin nhan theo id (dung de noi them chu / buoc tool vao cau tra loi dang stream)
   const patchAssistant = useCallback((id: string, fn: (m: AiChatUiMessage) => AiChatUiMessage) => {
     setMessages((prev) => prev.map((m) => (m.id === id ? fn(m) : m)));
   }, []);
@@ -181,12 +196,15 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
           { id: uid(), role: "user" as const, content: clean, mode: selectedMode, timestamp: new Date() },
           { id: assistantId, role: "assistant" as const, content: "", mode: selectedMode, steps: [], actions: [], streaming: true, timestamp: new Date() },
         ];
+        // Them cau hoi + 1 tin nhan AI rong (se duoc dien dan); qua gioi han thi bo tin cu, giu tin chao
         return next.length > maxMessages ? [welcome, ...next.slice(-(maxMessages - 1))] : next;
       });
       setLoading(true);
       const controller = new AbortController();
       abortRef.current = controller;
 
+      // Xu ly tung su kien stream: session -> nho id phien; text -> noi chu; tool_start / tool_end -> buoc tool;
+      // action -> them the xac nhan; done -> ket thuc; error -> hien loi trong tin nhan
       const onEvent = (e: AiStreamEvent) => {
         switch (e.type) {
           case "session":
@@ -247,6 +265,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
     [loading, mode, sessionId, maxMessages, welcome, patchAssistant, refreshStatus]
   );
 
+  // Nut "Dung": huy request dang stream
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
   const confirmAction = useCallback(async (id: number) => {
@@ -276,6 +295,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
     }
   }, []);
 
+  // Cuoc tro chuyen moi: huy request dang chay, xoa tin nhan, quay ve che do mac dinh
   const reset = useCallback(() => {
     abortRef.current?.abort();
     setMessages([welcome]);
@@ -283,6 +303,7 @@ export function useAiChat({ welcome, maxMessages = 80, onSessionChanged }: Optio
     setSessionId(null);
   }, [welcome]);
 
+  // Mo lai 1 phien cu tu lich su
   const loadSession = useCallback(
     async (id: number) => {
       abortRef.current?.abort();

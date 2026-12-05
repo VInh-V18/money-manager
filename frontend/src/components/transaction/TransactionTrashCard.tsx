@@ -1,3 +1,8 @@
+/**
+ * Thung rac giao dich (mo tu trang Giao dich): 20 giao dich da xoa gan nhat, khoi phuc tung cai
+ * (backend cong / tru lai so du vi ngay khi khoi phuc).
+ */
+
 import { useEffect, useState } from "react";
 import { RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +39,7 @@ export function TransactionTrashCard({ onClose, onRestored }: { onClose: () => v
     try {
       await transactionService.restore(id);
       toast.success("Đã khôi phục giao dịch");
+      // Tai lai ca danh sach giao dich cua trang cha va thung rac
       await Promise.all([onRestored(), loadTrash()]);
     } catch (err) {
       toastError(err);

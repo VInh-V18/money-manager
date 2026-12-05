@@ -1,3 +1,8 @@
+/**
+ * Bang loc trong trang Giao dich: bo loc da luu tren may (chon nhanh / xoa), loai, vi, danh muc, khoang ngay,
+ * tag, co / khong co anh hoa don. Chi hien thi; state bo loc va viec luu nam o TransactionPage (useSavedFilters).
+ */
+
 import { useId } from "react";
 import { Bookmark, Save, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,6 +38,7 @@ export function TransactionFilterPanel({
   onApplySaved,
   onRemoveSaved,
 }: Props) {
+  // Tien to id rieng cho tung o -> nhan (label) tro dung o, ke ca khi co 2 bang loc tren trang
   const id = useId();
 
   return (
@@ -41,6 +47,7 @@ export function TransactionFilterPanel({
         <div className="mb-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div className="space-y-2">
             <Label htmlFor={`${id}-saved`}>Bộ lọc đã lưu</Label>
+            {/* value rong: o nay chi de chon nhanh, chon xong van hien placeholder */}
             <Select value="" onValueChange={onApplySaved}>
               <SelectTrigger id={`${id}-saved`}>
                 <SelectValue placeholder={savedFilters.length ? "Chọn bộ lọc nhanh" : "Chưa có bộ lọc đã lưu"} />
@@ -86,6 +93,7 @@ export function TransactionFilterPanel({
           <div className="space-y-2">
             <Label htmlFor={`${id}-type`}>Loại</Label>
             <Select
+              // "all" = khong loc (Radix Select khong cho gia tri rong) -> doi thanh undefined khi gui len API
               value={filter.type || "all"}
               onValueChange={(v) => onChange({ type: v === "all" ? undefined : v as "income" | "expense" })}
             >

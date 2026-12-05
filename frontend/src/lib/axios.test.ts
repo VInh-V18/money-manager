@@ -1,3 +1,8 @@
+/**
+ * Kiem thu don vi (Vitest + jsdom): getErrorMessage.
+ * Chay: cd frontend && npx vitest run src/lib/axios.test.ts
+ */
+
 import { describe, expect, it } from "vitest";
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { getErrorMessage } from "./axios";

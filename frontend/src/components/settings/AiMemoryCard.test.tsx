@@ -1,3 +1,8 @@
+/**
+ * Kiem thu giao dien (Vitest + jsdom + Testing Library, API bi gia lap): AiMemoryCard.
+ * Chay: cd frontend && npx vitest run src/components/settings/AiMemoryCard.test.tsx
+ */
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

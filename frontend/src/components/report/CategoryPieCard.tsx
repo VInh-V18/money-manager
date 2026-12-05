@@ -1,3 +1,5 @@
+/** Bieu do tron co cau thu hoac chi theo danh muc (trang Bao cao); khong co du lieu thi hien EmptyState. */
+
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -29,6 +31,7 @@ export function CategoryPieCard({ title, emptyTitle, data, fallbackColor }: Prop
                 <Pie
                   data={data}
                   dataKey="total"
+                  // Giao dich chua phan loai (category null) gom vao "Khac"
                   nameKey={(d: CategorySlice) => d.category?.name || "Khác"}
                   cx="50%"
                   cy="46%"

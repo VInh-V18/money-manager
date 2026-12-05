@@ -1,3 +1,8 @@
+/**
+ * Cac mau giao dien dung chung cho chat AI (trang /ai, nut chat noi, hop thoai ghi nhanh):
+ * hien cau tra loi markdown, nut sao chep, chip cac buoc AI dang tra cuu du lieu, the xac nhan thao tac AI de xuat.
+ */
+
 import { memo, useCallback, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { AlertTriangle, ArrowRightLeft, BookmarkCheck, Check, CheckCircle2, CircleSlash, Clock, Copy, HandCoins, Loader2, Receipt, Search, Target, XCircle, Repeat } from "lucide-react";
@@ -7,6 +12,7 @@ import { cn } from "@/lib/utils";
 import type { AiAction } from "@/services/aiService";
 import type { AiChatUiMessage, AiToolStep } from "@/hooks/useAiChat";
 
+/** Ten cong cu (tool) AI o backend goi -> nhan tieng Viet tren chip; ten khong co o day -> dung label server gui */
 const TOOL_LABELS: Record<string, string> = {
   get_financial_overview: "Xem tổng quan tài chính",
   search_transactions: "Tra cứu giao dịch",
@@ -30,6 +36,10 @@ const TOOL_LABELS: Record<string, string> = {
 /** Cong cu bo nho: hien luon noi dung da nho/quen tren chip (nguoi dung thay AI vua luu gi) */
 const MEMORY_TOOLS = new Set(["remember", "forget"]);
 
+/**
+ * Hien cau tra loi dang markdown. react-markdown mac dinh KHONG hien HTML tho -> noi dung AI khong chen duoc the / script.
+ * Tieu de h1-h3 thu nho thanh doan in dam cho vua khung chat; memo: tin nhan khong doi thi khong ve lai.
+ */
 export const MarkdownContent = memo(function MarkdownContent({
   text,
   compact = false,
@@ -68,6 +78,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   );
 });
 
+/** Nut sao chep noi dung tin nhan; hien "Da sao chep" trong 1,5 giay */
 export function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   const copy = useCallback(() => {
@@ -89,6 +100,7 @@ export function CopyButton({ text }: { text: string }) {
   );
 }
 
+/** Chip cac buoc AI tra cuu (dang chay / xong / loi); cong cu ghi nho / quen hien luon noi dung vua luu */
 export function ToolSteps({ steps }: { steps: AiToolStep[] }) {
   if (!steps.length) return null;
   return (
@@ -122,6 +134,7 @@ export function ToolSteps({ steps }: { steps: AiToolStep[] }) {
   );
 }
 
+/** Icon theo loai thao tac AI de xuat */
 const KIND_ICON = {
   create_transaction: Receipt,
   transfer: ArrowRightLeft,
@@ -130,6 +143,7 @@ const KIND_ICON = {
   create_fixed_expense: Repeat,
 } as const;
 
+/** The xac nhan 1 thao tac AI de xuat (tao giao dich, chuyen vi, tra no...): backend chi thuc hien khi nguoi dung bam Xac nhan */
 export function ActionCard({
   action,
   onConfirm,
@@ -141,6 +155,7 @@ export function ActionCard({
 }) {
   const [busy, setBusy] = useState<"confirm" | "cancel" | null>(null);
   const Icon = KIND_ICON[action.kind] || Receipt;
+  // Qua han xac nhan nhung server chua doi trang thai -> hien nhu da het han
   const expired = action.status === "pending" && new Date(action.expiresAt) < new Date();
   const status = expired ? "expired" : action.status;
 
@@ -189,6 +204,7 @@ export function ActionCard({
         ))}
       </dl>
 
+      {/* Canh bao cua de xuat (vd vuot ngan sach) + loi cua lan bam Xac nhan truoc (neu con cho) */}
       {[...action.preview.warnings, ...(action.error && status === "pending" ? [action.error] : [])].map((w) => (
         <p key={w} className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-xs">
           <AlertTriangle className="mt-0.5 size-3 shrink-0 text-yellow-600" />
@@ -210,6 +226,7 @@ export function ActionCard({
   );
 }
 
+/** 3 cham nhap nhay khi AI dang tra loi */
 export function TypingDots({ label = "AI đang suy nghĩ..." }: { label?: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">

@@ -1,3 +1,8 @@
+/**
+ * Bieu tuong tren header khi mat mang hoac con giao dich chua gui duoc (nhap luc offline).
+ * Bam vao: xem danh sach, xoa giao dich loi, bam "Dong bo ngay".
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { CloudOff, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +13,7 @@ import { syncOfflineQueue } from "@/lib/offlineSync";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { cn, formatCurrency, formatDateTime } from "@/lib/utils";
 
+/** Trang thai co mang cua trinh duyet (theo su kien online / offline) */
 const useOnline = () => {
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   useEffect(() => {
@@ -34,16 +40,20 @@ export function OfflineIndicator() {
 
   const load = useCallback(async () => {
     const all = await offlineQueue.list();
+    // Chi hien giao dich cua tai khoan dang dang nhap (may dung chung nhieu tai khoan)
     setItems(all.filter((op) => !op.userId || op.userId === userId));
   }, [userId]);
 
   useEffect(() => {
     void load();
+    // Hang doi thay doi (them / gui xong / loi) -> tai lai; tra ve ham huy dang ky khi go component
     return offlineQueue.onChange(() => void load());
   }, [load]);
 
+  // Co mang, phien binh thuong, khong co gi cho -> khong hien gi
   if (online && !offlineSession && items.length === 0) return null;
 
+  // Gui ngay cac giao dich dang cho (thay vi doi lan dong bo tu dong)
   const syncNow = async () => {
     setSyncing(true);
     try {

@@ -1,3 +1,10 @@
+/**
+ * The "Bao mat dang nhap" trong Cai dat:
+ *  - Passkey (WebAuthn): dang nhap bang van tay / khuon mat / PIN thiet bi; them, xem, xoa
+ *  - Xac thuc 2 buoc (TOTP): quet QR bang ung dung Authenticator -> nhap ma 6 so de bat; tat va tao ma du phong moi can mat khau
+ *  - Ma du phong: chi hien 1 lan ngay sau khi bat 2FA / tao moi
+ */
+
 import { useEffect, useState } from "react";
 import { Copy, Fingerprint, KeyRound, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,12 +26,15 @@ export function SecurityCard() {
   const [passkeys, setPasskeys] = useState<PasskeyInfo[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<PasskeyInfo | null>(null);
+  // Trinh duyet co WebAuthn khong (khong co thi khoa nut them)
   const supported = passkeySupported();
 
   // 2FA
+  // Dang bat 2FA: khoa bi mat + anh QR server vua tao (chua bat cho toi khi nhap dung ma)
   const [setup, setSetup] = useState<{ secret: string; qrCodeDataUrl: string } | null>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
+  // Dang hoi mat khau cho thao tac nao: tat 2FA / tao ma du phong moi
   const [mode, setMode] = useState<"disable" | "regenerate" | null>(null);
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,6 +46,7 @@ export function SecurityCard() {
       .catch(() => setPasskeys([]));
   }, []);
 
+  // Tao passkey tren thiet bi (trinh duyet hien hop thoai van tay / PIN) roi luu len server
   const addPasskey = async () => {
     setAdding(true);
     try {
@@ -61,6 +72,7 @@ export function SecurityCard() {
     }
   };
 
+  // Buoc 1 bat 2FA: lay khoa + QR
   const startSetup = async () => {
     setBusy(true);
     try {
@@ -74,6 +86,7 @@ export function SecurityCard() {
     }
   };
 
+  // Buoc 2: nhap ma 6 so tu ung dung -> server bat 2FA va tra ma du phong
   const enable = async () => {
     setBusy(true);
     try {
@@ -89,6 +102,7 @@ export function SecurityCard() {
     }
   };
 
+  // Tat 2FA hoac tao ma du phong moi (ma cu het hieu luc), deu can mat khau
   const confirmPassword = async () => {
     setBusy(true);
     try {
@@ -204,6 +218,7 @@ export function SecurityCard() {
                     autoComplete="one-time-code"
                     maxLength={6}
                     value={code}
+                    // Chi giu chu so
                     onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                   />
                 </div>
@@ -264,7 +279,10 @@ export function SecurityCard() {
   );
 }
 
-/** Ten mac dinh: trinh duyet + he dieu hanh, vd "Chrome trên Windows" */
+/**
+ * Dung de nguoi dung phan biet cac passkey trong danh sach
+ * Ten mac dinh: trinh duyet + he dieu hanh, vd "Chrome trên Windows"
+ */
 const defaultPasskeyName = () => {
   const ua = navigator.userAgent;
   const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Trình duyệt";

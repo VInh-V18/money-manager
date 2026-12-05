@@ -1,3 +1,11 @@
+/**
+ * The "Tu ghi giao dich tu ngan hang" trong Cai dat. SePay / Casso doc bien dong so du tai khoan ngan hang
+ * va goi webhook ve backend -> moi khoan tien vao / ra thanh 1 giao dich (tu phan loai, khop giao dich da nhap tay).
+ *  - tao ket noi -> hien URL webhook + khoa DUY NHAT 1 lan de dan vao trang quan tri SePay / Casso
+ *  - doi URL (xoay khoa) khi nghi bi lo; tam tat; xoa
+ *  - lich su 50 bien dong gan nhat, ghi lai cac khoan loi / chua gan vi
+ */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Landmark, Plus, Trash2, Copy, RefreshCw, History, Pencil, AlertTriangle, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -22,6 +30,7 @@ import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import type { Wallet } from "@/types";
 import { toastError } from "@/lib/notify";
 
+/** Du lieu form ket noi. Select chi nhan chuoi: walletId de dang chuoi, NO_WALLET = khong co vi mac dinh */
 interface FormState {
   provider: BankProvider;
   name: string;
@@ -32,6 +41,7 @@ interface FormState {
   notify: boolean;
 }
 
+// Gia tri "khong chon vi" (Radix Select khong cho gia tri rong)
 const NO_WALLET = "none";
 
 const emptyForm = (walletId = NO_WALLET): FormState => ({
@@ -44,6 +54,7 @@ const emptyForm = (walletId = NO_WALLET): FormState => ({
   notify: true,
 });
 
+/** Nhan + mau cho trang thai tung bien dong */
 const STATUS: Record<BankEventStatus, { label: string; variant: "success" | "secondary" | "warning" | "destructive" }> = {
   imported: { label: "Đã ghi", variant: "success" },
   matched: { label: "Khớp giao dịch tay", variant: "secondary" },
@@ -51,6 +62,7 @@ const STATUS: Record<BankEventStatus, { label: string; variant: "success" | "sec
   failed: { label: "Lỗi", variant: "destructive" },
 };
 
+/** Huong dan dan webhook theo tung dich vu (hien cung URL sau khi tao) */
 const SETUP_STEPS: Record<BankProvider, string[]> = {
   sepay: [
     "Đăng nhập SePay, liên kết tài khoản ngân hàng của bạn (nếu chưa).",
@@ -66,6 +78,7 @@ const SETUP_STEPS: Record<BankProvider, string[]> = {
   ],
 };
 
+/** Sao chep vao clipboard, bao ket qua bang toast */
 const copy = (text: string, what: string) =>
   navigator.clipboard?.writeText(text).then(
     () => toast.success(`Đã sao chép ${what}`),
@@ -80,6 +93,7 @@ export function BankSyncCard() {
   const [editing, setEditing] = useState<BankConnection | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
+  // URL + khoa vua tao / vua doi: chi co trong bo nho, dong hop thoai la mat (server khong tra lai lan nua)
   const [secret, setSecret] = useState<BankSecret | null>(null);
   const [deleting, setDeleting] = useState<BankConnection | null>(null);
   const [rotating, setRotating] = useState<BankConnection | null>(null);
@@ -87,6 +101,7 @@ export function BankSyncCard() {
   const [historyOf, setHistoryOf] = useState<BankConnection | null>(null);
   const [events, setEvents] = useState<BankEvent[] | null>(null);
 
+  // Bien dong tai khoan ngan hang Viet Nam la VND -> chi cho ghi vao vi VND dang hoat dong
   const vndWallets = useMemo(() => wallets.filter((w) => w.isActive && (w.currency || "VND").toUpperCase() === "VND"), [wallets]);
   const walletName = (id: number | null) => wallets.find((w) => w.id === id)?.name ?? (id ? `#${id}` : "—");
 
@@ -106,6 +121,7 @@ export function BankSyncCard() {
     load();
   }, [load]);
 
+  // Mo form: conn = null -> tao moi (chon san vi VND dau tien), co conn -> sua
   const openForm = (conn: BankConnection | null) => {
     setEditing(conn);
     setForm(
@@ -126,6 +142,7 @@ export function BankSyncCard() {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Bo dong chua nhap du so tai khoan / vi
     const accountMap = form.accountMap
       .filter((m) => m.accountNumber.trim() && m.walletId)
       .map((m) => ({ accountNumber: m.accountNumber.trim(), walletId: Number(m.walletId) }));
@@ -141,6 +158,7 @@ export function BankSyncCard() {
       notify: form.notify,
     };
     try {
+      // Sua: chi luu cai dat. Tao moi: backend tra URL + khoa -> mo hop thoai hien 1 lan
       if (editing) {
         await bankService.update(editing.id, settings);
         toast.success("Đã lưu kết nối");
@@ -165,6 +183,7 @@ export function BankSyncCard() {
     }
   };
 
+  // Doi URL webhook: khoa cu het tac dung ngay, hien URL moi 1 lan
   const rotate = async () => {
     if (!rotating) return;
     setBusy(true);
@@ -194,6 +213,7 @@ export function BankSyncCard() {
     }
   };
 
+  // Mo hop thoai lich su: events = null (dang tai) roi tai 50 bien dong gan nhat
   const openHistory = async (conn: BankConnection) => {
     setHistoryOf(conn);
     setEvents(null);
@@ -205,6 +225,7 @@ export function BankSyncCard() {
     }
   };
 
+  // Ghi lai 1 bien dong loi / chua gan vi (vd sau khi da gan so tai khoan voi vi)
   const retry = async (event: BankEvent) => {
     if (!historyOf) return;
     try {
@@ -217,6 +238,7 @@ export function BankSyncCard() {
     }
   };
 
+  // Sua 1 dong "so tai khoan -> vi"
   const setMapRow = (i: number, patch: Partial<FormState["accountMap"][number]>) =>
     setForm((f) => ({ ...f, accountMap: f.accountMap.map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
 
@@ -341,6 +363,7 @@ export function BankSyncCard() {
                   size="sm"
                   variant="ghost"
                   onClick={() => setForm((f) => ({ ...f, accountMap: [...f.accountMap, { accountNumber: "", walletId: vndWallets[0] ? String(vndWallets[0].id) : "" }] }))}
+                  // Toi da 20 tai khoan gan vi rieng
                   disabled={form.accountMap.length >= 20}
                 >
                   <Plus className="size-4" /> Thêm

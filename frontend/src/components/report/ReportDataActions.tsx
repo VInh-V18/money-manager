@@ -1,3 +1,8 @@
+/**
+ * Hang nut du lieu trong trang Bao cao: xuat Excel / CSV / PDF theo khoang ngay dang xem, nhap giao dich tu CSV,
+ * sao luu toan bo du lieu ra JSON va khoi phuc tu file JSON (khoi phuc = nhap THEM vao tai khoan, khong xoa du lieu cu).
+ */
+
 import { useRef, useState } from "react";
 import { DatabaseBackup, FileDown, FileSpreadsheet, FileText, FileUp } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +12,7 @@ import { toastError } from "@/lib/notify";
 import { toISODate } from "@/lib/utils";
 
 export type ImportErrorItem = { line: number; reason: string };
+// Thao tac dang chay (hien vong quay tren dung nut)
 type Busy = "excel" | "csv" | "pdf" | "backup" | "restore" | "csv-import" | null;
 
 interface Props {
@@ -23,6 +29,7 @@ export function ReportDataActions({ range, onDataChanged, onImportErrors }: Prop
   const restoreInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
 
+  // Tai file bao cao ve may (ten file kem khoang ngay)
   const handleExport = async (kind: "excel" | "csv" | "pdf") => {
     setExporting(kind);
     try {
@@ -37,6 +44,7 @@ export function ReportDataActions({ range, onDataChanged, onImportErrors }: Prop
     }
   };
 
+  // Sao luu: tai toan bo du lieu tai khoan dang JSON
   const handleBackup = async () => {
     setExporting("backup");
     try {
@@ -49,6 +57,7 @@ export function ReportDataActions({ range, onDataChanged, onImportErrors }: Prop
     }
   };
 
+  // Khoi phuc tu file JSON sau khi nguoi dung dong y; xoa gia tri o chon file de chon lai cung file van chay
   const handleRestoreFile = async (file?: File) => {
     if (!file) return;
     if (!window.confirm("Restore sẽ nhập thêm dữ liệu từ file backup vào tài khoản hiện tại. Tiếp tục?")) {
@@ -68,6 +77,7 @@ export function ReportDataActions({ range, onDataChanged, onImportErrors }: Prop
     }
   };
 
+  // Nhap giao dich tu CSV: dong trung bi bo qua, dong loi bao len trang cha de hien chi tiet
   const handleCsvFile = async (file?: File) => {
     if (!file) return;
     setExporting("csv-import");
@@ -108,6 +118,7 @@ export function ReportDataActions({ range, onDataChanged, onImportErrors }: Prop
       <Button variant="outline" onClick={() => restoreInputRef.current?.click()} loading={exporting === "restore"}>
         <FileUp className="size-4" /> Restore
       </Button>
+      {/* O chon file an, bam nut "Import CSV" / "Restore" se mo */}
       <input
         ref={csvInputRef}
         type="file"

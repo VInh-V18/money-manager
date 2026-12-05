@@ -8,6 +8,7 @@
  * connect-src https: wss:: API (Render) va Sentry o domain khac; co the thu hep ve dung
  * domain API khi da co ten mien co dinh.
  */
+// Danh sach chi thi CSP; extraConnect = nguon them cho connect-src (chi dung khi chay tren may)
 const directives = (extraConnect: string[] = []) => ({
   "default-src": ["'self'"],
   "script-src": ["'self'"],
@@ -25,6 +26,7 @@ const directives = (extraConnect: string[] = []) => ({
   "frame-ancestors": ["'none'"],
 });
 
+/** Ghep cac chi thi thanh chuoi CSP: "ten gia-tri; ten gia-tri..." */
 const serialize = (d: Record<string, string[]>) =>
   Object.entries(d)
     .map(([name, values]) => `${name} ${values.join(" ")}`)
@@ -36,6 +38,7 @@ export const PRODUCTION_CSP = `${serialize(directives())}; upgrade-insecure-requ
 /** Micro cho nhap bang giong noi, camera cho chup hoa don; tat het cai khac */
 export const PERMISSIONS_POLICY = "camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()";
 
+/** Toan bo header bao mat ban production (vercel.json / nginx.conf phai khop dung bo nay) */
 export const PRODUCTION_HEADERS: Record<string, string> = {
   "Content-Security-Policy": PRODUCTION_CSP,
   "Permissions-Policy": PERMISSIONS_POLICY,

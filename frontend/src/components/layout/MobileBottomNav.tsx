@@ -1,3 +1,8 @@
+/**
+ * Thanh dieu huong duoi cung cho man hinh nho (5 muc chinh, an tu co lg tro len - luc do da co Sidebar).
+ * pb dung env(safe-area-inset-bottom) de khong bi thanh vuot cua iPhone che.
+ */
+
 import { NavLink } from "react-router";
 import { Bot, BarChart3, Home, ListOrdered, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";

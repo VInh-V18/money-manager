@@ -1,3 +1,8 @@
+/**
+ * The "Tai khoan nhan tien (VietQR)" trong Cai dat: luu so tai khoan ngan hang de tao ma QR chuyen khoan
+ * (nhan tien, thu no, chia tien nhom). Chi can so tai khoan, khong lien ket ngan hang.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { QrCode, Plus, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +30,7 @@ export function ReceivingAccountsCard() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<ReceivingAccount | null>(null);
   const [busy, setBusy] = useState(false);
+  // Tai khoan dang mo hop "Tao ma" (null = dong); qr = ma vua tao, hien trong QrDialog
   const [qrFor, setQrFor] = useState<ReceivingAccount | null>(null);
   const [qrAmount, setQrAmount] = useState<number | null>(null);
   const [qrMessage, setQrMessage] = useState("");
@@ -64,6 +70,7 @@ export function ReceivingAccountsCard() {
     }
   };
 
+  // Dat lam tai khoan mac dinh (dung khi tao QR thu no / chia tien)
   const makeDefault = async (a: ReceivingAccount) => {
     try {
       await vietQrService.updateAccount(a.id, { isDefault: true });
@@ -87,6 +94,7 @@ export function ReceivingAccountsCard() {
     }
   };
 
+  // Tao ma QR: khong nhap so tien thi nguoi chuyen tu nhap
   const makeQr = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!qrFor) return;
@@ -207,6 +215,7 @@ export function ReceivingAccountsCard() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="qr-message">Nội dung</Label>
+              {/* Noi dung chuyen khoan ngan (nhieu ngan hang cat bot noi dung dai) */}
               <Input id="qr-message" maxLength={25} value={qrMessage} onChange={(e) => setQrMessage(e.target.value)} placeholder="VD: Tien an trua" />
             </div>
             <DialogFooter>

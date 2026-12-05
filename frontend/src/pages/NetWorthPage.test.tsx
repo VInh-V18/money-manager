@@ -1,3 +1,8 @@
+/**
+ * Kiem thu giao dien (Vitest + jsdom + Testing Library, API bi gia lap): NetWorthPage.
+ * Chay: cd frontend && npx vitest run src/pages/NetWorthPage.test.tsx
+ */
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

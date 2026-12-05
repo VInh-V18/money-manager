@@ -1,3 +1,8 @@
+/**
+ * Diem khoi dong frontend: bat giam sat loi, dong bo nguoi dung / tien te chinh vao cac tien ich, ap giao dien
+ * sang / toi roi render <App />.
+ */
+
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";

@@ -1,3 +1,8 @@
+/**
+ * Menu dieu huong ben trai: luon hien tren man hinh lon (lg); tren dien thoai la ngan keo,
+ * mo bang nut menu o Header, bam ra ngoai hoac chon 1 muc de dong.
+ */
+
 import { NavLink } from "react-router";
 import {
   LayoutDashboard,
@@ -21,6 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/useAuthStore";
 
+/** Cac muc menu chinh theo thu tu hien thi. Them trang moi: them Route trong App.tsx va 1 dong o day */
 const NAV_ITEMS = [
   { to: "/", icon: LayoutDashboard, label: "Tổng quan", end: true },
   { to: "/transactions", icon: ListOrdered, label: "Giao dịch" },
@@ -45,10 +51,12 @@ interface SidebarProps {
 
 export function Sidebar({ open, onClose }: SidebarProps) {
   const role = useAuthStore((state) => state.user?.role);
+  // Muc Admin chi hien cho vai tro quan tri; backend van kiem tra quyen o tung API
   const canOpenAdmin = role && ["ADMIN", "SUPER_ADMIN", "SUPPORT", "AUDITOR"].includes(role);
 
   return (
     <>
+      {/* Lop phu toi phia sau menu tren dien thoai: bam vao de dong */}
       {open && (
         <div
           className="fixed inset-0 z-30 bg-black/50 lg:hidden"

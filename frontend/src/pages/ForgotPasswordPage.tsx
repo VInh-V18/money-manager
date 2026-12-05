@@ -1,3 +1,8 @@
+/**
+ * Trang quen mat khau (/forgot-password), 3 buoc: nhap email -> nhap OTP gui qua email (doi lay resetToken)
+ * -> dat mat khau moi. Xong ve trang dang nhap.
+ */
+
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { TrendingUp } from "lucide-react";
@@ -9,6 +14,7 @@ import { authService } from "@/services/authService";
 import { FormField } from "@/components/common/FormField";
 import { toastError } from "@/lib/notify";
 
+// Buoc hien tai cua quy trinh
 type Step = "email" | "otp" | "password";
 
 export default function ForgotPasswordPage() {
@@ -20,6 +26,7 @@ export default function ForgotPasswordPage() {
   const [newPassword, setNewPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Gui OTP dat lai mat khau toi email (dung cho ca "Gui OTP" va "Gui lai OTP")
   const requestOtp = async () => authService.forgotPassword(email);
 
   const submitEmail = async (e: React.FormEvent) => {
@@ -49,6 +56,7 @@ export default function ForgotPasswordPage() {
     }
   };
 
+  // Xac minh OTP -> backend tra resetToken ngan han dung cho buoc dat mat khau
   const submitOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -63,6 +71,7 @@ export default function ForgotPasswordPage() {
     }
   };
 
+  // Kiem tra mat khau manh o trinh duyet roi dat lai bang resetToken
   const submitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (

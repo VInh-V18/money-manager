@@ -11,12 +11,14 @@ const WEB_PORT = Number(process.env.E2E_WEB_PORT || 4173);
 const API_URL = `http://localhost:${API_PORT}`;
 const WEB_URL = `http://localhost:${WEB_PORT}`;
 const dbName = process.env.E2E_DB_NAME || "money_manager_e2e";
+// Chan chay nham vao DB that: E2E xoa / tao du lieu tuy y
 if (!/e2e|test/i.test(dbName)) throw new Error(`E2E_DB_NAME="${dbName}" phải là DB thử nghiệm`);
 
 export default defineConfig({
   testDir: "./e2e",
   timeout: 90_000,
   expect: { timeout: 15_000 },
+  // Cac test dung chung 1 DB va 1 backend -> chay tuan tu cho on dinh
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
@@ -32,6 +34,7 @@ export default defineConfig({
       : {},
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Playwright tu khoi dong 2 may chu truoc khi chay test: backend that va ban build frontend (vite preview, dung CSP production)
   webServer: [
     {
       command: "node src/server.js",
@@ -54,6 +57,7 @@ export default defineConfig({
         CLIENT_URL: WEB_URL,
         API_PUBLIC_URL: API_URL,
         REQUIRE_EMAIL_VERIFICATION: "false",
+        // Khong dung email / AI / Redis that trong E2E
         MAIL_USER: "",
         MAIL_PASS: "",
         GEMINI_API_KEY: "",

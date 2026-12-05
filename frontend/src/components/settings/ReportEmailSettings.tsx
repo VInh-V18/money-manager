@@ -1,3 +1,8 @@
+/**
+ * Muc "Bao cao tai chinh qua email" trong the Cai dat thong bao: chon tan suat (luu qua onChange cua the cha),
+ * xem truoc email ky gan nhat, gui thu toi email cua minh.
+ */
+
 import { useState } from "react";
 import { Eye, Mail, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +30,7 @@ interface Props {
 export function ReportEmailSettings({ value, disabled, onChange }: Props) {
   const [preview, setPreview] = useState<ReportEmailPreview | null>(null);
   const [loading, setLoading] = useState<"preview" | "send" | null>(null);
+  // Xem truoc / gui thu: bao cao thang neu chi bat hang thang, con lai la bao cao tuan
   const period: ReportEmailPeriod = value === "monthly" ? "monthly" : "weekly";
 
   const openPreview = async () => {
@@ -101,6 +107,7 @@ export function ReportEmailSettings({ value, disabled, onChange }: Props) {
           {preview && (
             <iframe
               title="Xem trước email báo cáo"
+              // HTML email hien trong iframe sandbox rong: khong chay script, khong dieu huong, tach biet khoi app
               sandbox=""
               srcDoc={preview.html}
               className="h-[65vh] w-full rounded-md border bg-white"

@@ -1,3 +1,8 @@
+/**
+ * Bo chon icon / mau trong form (vi, danh muc, muc tieu, mau chi nhanh). Moi lua chon la 1 nut bat/tat
+ * (aria-pressed) co ten de trinh doc man hinh doc duoc.
+ */
+
 import { IconBubble } from "@/components/common/IconBubble";
 import { cn } from "@/lib/utils";
 

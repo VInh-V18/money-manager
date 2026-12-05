@@ -1,3 +1,10 @@
+/**
+ * Trang Bao cao (/reports): du bao dong tien (CashflowForecastCard), chon khoang ngay (co san: hom nay, 7 / 30 ngay,
+ * thang nay), xuat / nhap du lieu (ReportDataActions), tong thu / chi / chenh lech, diem suc khoe tai chinh + goi y,
+ * so sanh thang nay voi thang truoc, du bao chi tieu cuoi thang, bieu do theo ngay / tuan, co cau thu chi theo
+ * danh muc, cac giao dich lon nhat. Tu tai lai ngam khi giao dich thay doi.
+ */
+
 import { useEffect, useState, useCallback } from "react";
 import {
   ResponsiveContainer,
@@ -24,6 +31,7 @@ import { toastError } from "@/lib/notify";
 import { CategoryPieCard } from "@/components/report/CategoryPieCard";
 import { ReportDataActions, type ImportErrorItem } from "@/components/report/ReportDataActions";
 
+/** Khoang ngay co san: days = so ngay lui lai tinh tu hom nay; monthly = tron thang hien tai */
 const PRESETS = [
   { label: "Hôm nay", days: 0 },
   { label: "7 ngày qua", days: 6 },
@@ -31,6 +39,7 @@ const PRESETS = [
   { label: "Tháng này", monthly: true },
 ];
 
+/** Nhan va mau theo muc suc khoe tai chinh backend cham */
 const healthMeta = {
   good: { label: "Tốt", color: "bg-success", text: "text-success" },
   fair: { label: "Ổn", color: "bg-primary", text: "text-primary" },
@@ -40,6 +49,7 @@ const healthMeta = {
 
 
 export default function ReportPage() {
+  // Mac dinh: 30 ngay gan nhat (tinh ca hom nay)
   const [range, setRange] = useState({
     from: toISODate(new Date(new Date().setDate(new Date().getDate() - 29))),
     to: toISODate(new Date()),
@@ -49,9 +59,11 @@ export default function ReportPage() {
   const [weeklyStats, setWeeklyStats] = useState<WeeklyStat[]>([]);
   const [comparison, setComparison] = useState<MonthlyComparison | null>(null);
   const [forecast, setForecast] = useState<ForecastData | null>(null);
+  // Cac dong loi cua lan nhap CSV gan nhat (hien toi da 20 dong)
   const [importErrors, setImportErrors] = useState<ImportErrorItem[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Tai moi so lieu cua trang cung luc; so sanh thang va du bao khong phu thuoc khoang ngay
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     if (!silent) setLoading(true);
     try {
@@ -80,6 +92,7 @@ export default function ReportPage() {
     void load({ silent: true });
   }), [load]);
 
+  // Chon khoang ngay co san -> doi range -> load chay lai
   const setPreset = (p: typeof PRESETS[number]) => {
     const today = new Date();
     if (p.monthly) {
@@ -98,6 +111,7 @@ export default function ReportPage() {
     .filter((c) => c.type === "expense")
     .slice(0, 8);
 
+  // Top 6 danh muc thu cho bieu do tron
   const incomePie = (report?.byCategory || [])
     .filter((c) => c.type === "income")
     .slice(0, 6);

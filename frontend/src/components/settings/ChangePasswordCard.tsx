@@ -1,3 +1,8 @@
+/**
+ * The doi mat khau trong Cai dat. Doi xong backend thu hoi moi phien dang nhap (ke ca phien nay)
+ * -> app dang xuat ngay va nhac dang nhap lai bang mat khau moi.
+ */
+
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -8,6 +13,7 @@ import { authService } from "@/services/authService";
 import { toastError } from "@/lib/notify";
 import { useAuthStore } from "@/stores/useAuthStore";
 
+/** Kiem tra truoc khi gui. Yeu cau chu hoa / thuong / so / ky tu dac biet chi co o day; backend chi bat 8-100 ky tu */
 const passwordSchema = z.object({
   currentPassword: z.string().min(1),
   newPassword: z

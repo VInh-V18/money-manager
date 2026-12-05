@@ -1,3 +1,9 @@
+/**
+ * Icon cua danh muc / vi / muc tieu trong vong tron: icon mang mau rieng, nen cung mau nhung nhat
+ * (ma mau hex + "20" = do trong suot ~12%). Ten icon luu trong DB dang chuoi (vd "shopping-cart");
+ * ten khong co trong bang ICONS -> ve hinh tron.
+ */
+
 import {
   Banknote,
   Bike,
@@ -44,12 +50,17 @@ interface Props {
   className?: string;
 }
 
+/** Kich thuoc vong tron va icon ben trong theo size */
 const sizeMap = {
   sm: "size-8 [&>svg]:size-4",
   md: "size-10 [&>svg]:size-5",
   lg: "size-12 [&>svg]:size-6",
 };
 
+/**
+ * Ten icon (luu trong DB) -> component icon. Them icon moi: import o tren, them vao day
+ * va vao bo icon chon trong lib/palettes.ts
+ */
 const ICONS: Record<string, LucideIcon> = {
   banknote: Banknote,
   bike: Bike,

@@ -1,3 +1,9 @@
+/**
+ * Trang tong quan (/): loi chao, 4 the so lieu thang nay (tong so du, thu, chi, con lai + ty le tiet kiem),
+ * bieu do thu / chi tung ngay trong thang, co cau chi tieu (6 danh muc lon nhat), giao dich gan day.
+ * Tu tai lai (im lang) khi giao dich / vi thay doi, o tab nay hoac thiet bi khac (lib/realtime).
+ */
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -41,6 +47,7 @@ export default function DashboardPage() {
   const [rangeReport, setRangeReport] = useState<RangeReport | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Tai lan dau: tong quan + cac khoang ngay mac dinh (lay "thang nay") + bao cao khoang ngay, roi thu / chi tung ngay
   useEffect(() => {
     const load = async () => {
       try {
@@ -63,6 +70,7 @@ export default function DashboardPage() {
     load();
   }, []);
 
+  // Giao dich doi -> tai lai nhu tren nhung khong bao loi; ham tra ve se go listener khi roi trang
   useEffect(() => onTransactionsChanged(() => {
     const refresh = async () => {
       try {
@@ -84,6 +92,7 @@ export default function DashboardPage() {
     void refresh();
   }), []);
 
+  // Vi / so du doi (chuyen tien, doi soat, doi tien te chinh...) -> tai lai im lang
   useEffect(() => onWalletsChanged(() => {
     const refresh = async () => {
       try {
@@ -105,6 +114,7 @@ export default function DashboardPage() {
     void refresh();
   }), []);
 
+  // Dang tai: 4 khung xam thay cho the so lieu
   if (loading) {
     return (
       <div className="grid gap-4 lg:grid-cols-4">
@@ -119,6 +129,7 @@ export default function DashboardPage() {
 
   if (!overview) return null;
 
+  // 6 danh muc chi lon nhat cho bieu do tron
   const expenseCats = (rangeReport?.byCategory || [])
     .filter((c) => c.type === "expense")
     .slice(0, 6);
@@ -144,6 +155,7 @@ export default function DashboardPage() {
         <StatCard
           icon={<Wallet className="size-5" />}
           label="Tổng số dư"
+          // Tong so du cac vi da quy doi ve tien te chinh
           value={formatCurrency(overview.totalBalance, overview.baseCurrency)}
           color="primary"
         />
@@ -168,7 +180,7 @@ export default function DashboardPage() {
         />
       </div>
 
-      {/* Today summary */}
+      {/* Bieu do thu / chi tung ngay trong thang + co cau chi tieu */}
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -334,6 +346,7 @@ interface StatCardProps {
   color: "primary" | "success" | "destructive";
 }
 
+/** The so lieu o dau trang: nhan, gia tri, dong phu, mau theo y nghia (xanh = tot, do = xau) */
 function StatCard({ icon, label, value, subValue, color }: StatCardProps) {
   const colorMap = {
     primary: "bg-primary/10 text-primary",

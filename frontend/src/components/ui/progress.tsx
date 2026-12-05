@@ -1,3 +1,5 @@
+/** Thanh tien do (Progress: ngan sach da dung, muc tieu, no da tra...) va the chuyen tab (Radix Tabs). */
+
 import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cn } from "@/lib/utils";
@@ -10,6 +12,7 @@ interface ProgressProps {
 }
 
 export function Progress({ value, className, indicatorClassName }: ProgressProps) {
+  // Gioi han 0-100% (vuot ngan sach van chi ve day thanh)
   const pct = Math.min(100, Math.max(0, value));
   return (
     <div className={cn("relative h-2 w-full overflow-hidden rounded-full bg-secondary", className)}>

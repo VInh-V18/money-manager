@@ -1,3 +1,8 @@
+/**
+ * The "Bo nho AI" trong Cai dat: xem / them / xoa nhung dieu tro ly AI nho ve nguoi dung
+ * (AI tu ghi khi duoc dan "nho giup...", hoac nguoi dung tu them). Toi da 50 muc.
+ */
+
 import { useEffect, useState, type FormEvent } from "react";
 import { Bot, Brain, Plus, Trash2, User } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +15,7 @@ import { aiService, type AiMemory, type AiMemoryCategory } from "@/services/aiSe
 import { formatDate } from "@/lib/utils";
 import { toastError } from "@/lib/notify";
 
+// Bang gioi han o backend (ai/memory.js); day roi thi backend bo muc cu nhat do AI tu ghi
 const MAX_MEMORIES = 50;
 const CATEGORY_LABELS: Record<AiMemoryCategory, string> = {
   fact: "Thông tin",
@@ -19,6 +25,7 @@ const CATEGORY_LABELS: Record<AiMemoryCategory, string> = {
 
 /** Xem / them / xoa nhung dieu tro ly AI ghi nho ve nguoi dung (dung lai o cac cuoc tro chuyen sau) */
 export function AiMemoryCard() {
+  // null = dang tai
   const [items, setItems] = useState<AiMemory[] | null>(null);
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<AiMemoryCategory>("fact");
@@ -40,6 +47,7 @@ export function AiMemoryCard() {
     setSaving(true);
     try {
       const memory = await aiService.addMemory(text, category);
+      // Them len dau. Trung noi dung thi backend tra lai muc cu (chi cap nhat thoi gian) -> bo ban cu khoi danh sach truoc
       setItems((prev) => [memory, ...(prev || []).filter((m) => m.id !== memory.id)]);
       setContent("");
       toast.success("Đã thêm vào bộ nhớ AI");
@@ -50,6 +58,7 @@ export function AiMemoryCard() {
     }
   };
 
+  // Xoa lac quan: an ngay khoi danh sach; API loi thi khoi phuc danh sach cu
   const remove = async (id: number) => {
     const before = items;
     setItems((prev) => (prev || []).filter((m) => m.id !== id));

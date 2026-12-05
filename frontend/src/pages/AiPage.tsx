@@ -1,3 +1,8 @@
+/**
+ * Trang Tro ly AI (/ai), ban day du cua nut chat noi: cot trai la 30 cuoc tro chuyen gan nhat (mo lai / xoa),
+ * ben phai la khung chat (cau hoi goi y, chon che do, de xuat thao tac can xac nhan). Logic chat nam trong hook useAiChat.
+ */
+
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Brain, ChartNoAxesCombined, Clock, PiggyBank, Plus, Send, ShieldAlert, Sparkles, Square, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +14,7 @@ import { aiService, type AiChatSession, type AiMode } from "@/services/aiService
 import { AI_PRESETS, useAiChat, type AiChatUiMessage } from "@/hooks/useAiChat";
 import { AssistantMessageBody, CopyButton } from "@/components/ai/AiChatParts";
 
+/** Loi chao hien san (chi o trinh duyet, khong luu len server) */
 const WELCOME_MESSAGE: AiChatUiMessage = {
   id: "welcome",
   role: "assistant",
@@ -18,6 +24,7 @@ const WELCOME_MESSAGE: AiChatUiMessage = {
   timestamp: new Date(),
 };
 
+/** Cac che do tro ly kem icon (thanh chon duoi khung chat) */
 const QUICK_MODES: Array<{ id: AiMode; label: string; icon: typeof Brain }> = [
   { id: "advisor", label: "Cố vấn", icon: Brain },
   { id: "forecast", label: "Dự báo", icon: ChartNoAxesCombined },
@@ -26,6 +33,10 @@ const QUICK_MODES: Array<{ id: AiMode; label: string; icon: typeof Brain }> = [
   { id: "transaction_parser", label: "Ghi giao dịch", icon: Wand2 },
 ];
 
+/**
+ * 1 tin nhan: cua nguoi dung hoac cua AI (markdown, cac buoc tra cuu, the xac nhan) + gio gui.
+ * memo: tin cu khong ve lai khi tin moi dang stream
+ */
 const MessageBubble = memo(function MessageBubble({
   msg,
   onConfirm,
@@ -73,6 +84,7 @@ export default function AiPage() {
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
+  // Danh sach cuoc tro chuyen (loi thi giu danh sach cu, khong bao)
   const loadSessions = useCallback(async () => {
     setSessionsLoading(true);
     try {
@@ -86,16 +98,19 @@ export default function AiPage() {
   }, []);
 
   const { messages, mode, setMode, sessionId, loading, status, send, stop, confirmAction, cancelAction, reset, loadSession } =
+    // onSessionChanged: tao cuoc tro chuyen moi / doi tieu de -> tai lai cot lich su
     useAiChat({ welcome: WELCOME_MESSAGE, onSessionChanged: loadSessions });
 
   useEffect(() => {
     loadSessions();
   }, [loadSessions]);
 
+  // Co tin moi / dang stream -> cuon xuong cuoi
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
+  // Gui cau hoi (o nhap hoac goi y) theo che do dang chon; dang tra loi thi bo qua
   const submit = useCallback(
     (text = input, selectedMode: AiMode = mode) => {
       if (!text.trim() || loading) return;
@@ -111,6 +126,7 @@ export default function AiPage() {
       try {
         await aiService.deleteSession(id);
         setSessions((prev) => prev.filter((s) => s.id !== id));
+        // Xoa dung cuoc tro chuyen dang mo -> ve khung chat moi
         if (sessionId === id) reset();
         toast.success("Đã xóa phiên chat");
       } catch {
@@ -120,6 +136,7 @@ export default function AiPage() {
     [sessionId, reset]
   );
 
+  // May chu chua cau hinh AI -> khoa o nhap
   const disabled = status ? !status.enabled : false;
 
   return (
