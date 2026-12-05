@@ -1,5 +1,6 @@
 import { describe, it, expect, afterAll } from "vitest";
-import { sequelize, syncModels } from "../../src/models/index.js";
+import { sequelize, syncModels, Notification } from "../../src/models/index.js";
+import { createUser } from "../helpers/factory.js";
 
 afterAll(() => sequelize.close());
 
@@ -13,19 +14,40 @@ const indexNames = async (table) => (await sequelize.getQueryInterface().showInd
 describe("Nâng cấp schema từ bản trước", () => {
   it("DB cũ (thiếu cột/enum mới) khởi động được: sync + migration 011–013 + index sau migration", async () => {
     const qi = sequelize.getQueryInterface();
-    // dua DB ve trang thai ban P3
-    for (const idx of ["idx_debts_payment_code", "idx_debts_bill_split"]) {
-      if ((await indexNames("debts")).includes(idx)) await qi.removeIndex("debts", idx);
-    }
-    await qi.removeColumn("debts", "paymentCode");
-    await qi.removeColumn("debts", "billSplitId");
-    await qi.removeColumn("users", "deletionScheduledAt");
-    await sequelize.query(
-      "ALTER TABLE notifications MODIFY `type` ENUM('budget_warning','budget_exceeded','low_balance','fixed_expense_due','fixed_expense_generated','abnormal_spending','goal_progress','debt_due','remind_log','system') NOT NULL"
-    );
-    await sequelize.query("DELETE FROM `SequelizeMeta` WHERE name IN ('011-p4-bank-webhooks.js','012-p4-bill-split.js','013-p4-account-deletion.js')");
+    const OLD_TYPES = [
+      "budget_warning",
+      "budget_exceeded",
+      "low_balance",
+      "fixed_expense_due",
+      "fixed_expense_generated",
+      "abnormal_spending",
+      "goal_progress",
+      "debt_due",
+      "remind_log",
+      "system",
+    ];
+    // du lieu that da co thong bao loai moi (bien dong ngan hang) truoc khi ha cap
+    const { user } = await createUser();
+    await Notification.create({ userId: user.id, type: "bank_transaction", title: "VCB: +1đ", message: "x", severity: "info" });
+    try {
+      // dua DB ve trang thai ban P3 (MySQL strict: doi gia tri enum moi ve gia tri cu truoc khi thu hep enum)
+      await sequelize.query(`UPDATE notifications SET type = 'system' WHERE type NOT IN (${OLD_TYPES.map((t) => `'${t}'`).join(",")})`);
+      for (const idx of ["idx_debts_payment_code", "idx_debts_bill_split"]) {
+        if ((await indexNames("debts")).includes(idx)) await qi.removeIndex("debts", idx);
+      }
+      await qi.removeColumn("debts", "paymentCode");
+      await qi.removeColumn("debts", "billSplitId");
+      await qi.removeColumn("users", "deletionScheduledAt");
+      await sequelize.query(`ALTER TABLE notifications MODIFY \`type\` ENUM(${OLD_TYPES.map((t) => `'${t}'`).join(",")}) NOT NULL`);
+      await sequelize.query("DELETE FROM `SequelizeMeta` WHERE name IN ('011-p4-bank-webhooks.js','012-p4-bill-split.js','013-p4-account-deletion.js')");
 
-    await expect(syncModels()).resolves.toBeUndefined();
+      await expect(syncModels()).resolves.toBeUndefined();
+    } finally {
+      // du test hong giua chung, van khoi phuc schema day du cho cac file test sau
+      // (migration 011-013 idempotent: chay lai chi them phan con thieu)
+      await sequelize.query("DELETE FROM `SequelizeMeta` WHERE name IN ('011-p4-bank-webhooks.js','012-p4-bill-split.js','013-p4-account-deletion.js')").catch(() => {});
+      await syncModels().catch(() => {});
+    }
 
     expect(await columns("debts")).toEqual(expect.arrayContaining(["paymentCode", "billSplitId"]));
     expect(await columns("users")).toContain("deletionScheduledAt");
