@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { Op, col, fn, where as sqlWhere, literal } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import { notFoundError, forbiddenError, badRequest, conflictError } from "../utils/errors.js";
 import { escapeLike } from "../utils/sanitize.js";
 import { Transaction, Wallet, Category, User } from "../models/index.js";
 import { getWalletAccess, notifyWalletChanged, requireWalletEditor } from "../services/sharedWalletService.js";
@@ -326,6 +326,19 @@ const findByIdempotencyKey = (userId, idempotencyKey) =>
     include: transactionInclude,
   });
 
+/**
+ * Idempotency key trung: chi tra lai giao dich neu dung la lan gui lai cua CHINH request do
+ * (cung vi, cung nguoi tao). So chung (vi chia se) co nhieu nguoi ghi -> khong de thanh vien
+ * dung key cua nguoi khac de doc giao dich o vi ho khong co quyen.
+ */
+const replayOrConflict = (existing, req, walletId) => {
+  const creatorId = existing.createdByUserId ?? existing.userId;
+  if (Number(existing.walletId) !== Number(walletId) || creatorId !== req.user.id) {
+    throw conflictError("Idempotency key này đã được dùng cho một giao dịch khác");
+  }
+  return existing;
+};
+
 // ===== Tao giao dich (logic chinh) =====
 export const createTransaction = asyncHandler(async (req, res) => {
   const { allowNegative, idempotencyKey: bodyIdempotencyKey, ...data } = req.body;
@@ -336,7 +349,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
   if (idempotencyKey) {
     const existing = await findByIdempotencyKey(book.ownerId, idempotencyKey);
     if (existing) {
-      return ok(res, { transaction: existing, idempotent: true }, "Giao dịch đã tồn tại");
+      return ok(res, { transaction: replayOrConflict(existing, req, data.walletId), idempotent: true }, "Giao dịch đã tồn tại");
     }
   }
 
@@ -371,7 +384,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
     if (idempotencyKey && err.name === "SequelizeUniqueConstraintError") {
       const existing = await findByIdempotencyKey(book.ownerId, idempotencyKey);
       if (existing) {
-        return ok(res, { transaction: existing, idempotent: true }, "Giao dịch đã tồn tại");
+        return ok(res, { transaction: replayOrConflict(existing, req, data.walletId), idempotent: true }, "Giao dịch đã tồn tại");
       }
     }
     throw err;

@@ -29,6 +29,9 @@ export const DEFAULT_BASE_CURRENCY = "VND";
 
 const normalize = (code) => String(code || DEFAULT_BASE_CURRENCY).trim().toUpperCase();
 
+/** So chu so le cua tien te (VND/JPY/KRW = 0) */
+export const currencyDecimals = (code) => SUPPORTED_CURRENCIES.find((c) => c.code === normalize(code))?.decimals ?? 2;
+
 // ---------------------------------------------------------------- bang ty gia
 // Cache theo ngay tra cuu (bang nho, it doi): tranh 1 truy van / giao dich.
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -228,7 +231,6 @@ export const changeBaseCurrency = async (userId, newBase) => {
   if (!SUPPORTED_CODES.has(base)) throw new Error(`Không hỗ trợ tiền tệ ${base}`);
   await User.update({ baseCurrency: base }, { where: { id: userId } });
   await Transaction.update({ baseAmount: null, fxRate: null }, { where: { userId }, paranoid: false, hooks: false });
-  await invalidateUserReports([userId]);
   // cung tien te -> khong can ty gia
   await sequelize.query(
     `UPDATE transactions t JOIN wallets w ON w.id = t.walletId
@@ -238,6 +240,8 @@ export const changeBaseCurrency = async (userId, newBase) => {
   );
   const converted = await backfillBaseAmounts({ userId });
   const missing = await Transaction.count({ where: { userId, baseAmount: null }, paranoid: false });
+  // bo cache SAU khi quy doi xong: bo truoc thi request song song co the cache so lieu dang do
+  await invalidateUserReports([userId]);
   return { baseCurrency: base, converted, missing };
 };
 

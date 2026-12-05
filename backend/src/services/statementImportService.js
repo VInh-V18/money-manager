@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import { Op } from "sequelize";
 import { Category, Transaction, Wallet } from "../models/index.js";
 import { badRequest } from "../utils/errors.js";
@@ -113,9 +114,25 @@ const cellText = (value) => {
 };
 
 /** Doc file thanh mang dong (moi dong la mang o). Ho tro .csv va .xlsx */
+/** .xlsx la file zip: 5MB nen co the bung ra hang GB (zip bomb) -> kiem tra truoc khi giai nen */
+export const MAX_XLSX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024;
+const assertSafeXlsx = async (buffer) => {
+  let zip;
+  try {
+    zip = await JSZip.loadAsync(buffer, { checkCRC32: false });
+  } catch {
+    throw badRequest("Không đọc được file Excel (chỉ hỗ trợ .xlsx)");
+  }
+  const entries = Object.values(zip.files);
+  if (entries.length > 2000) throw badRequest("File Excel có cấu trúc bất thường");
+  const total = entries.reduce((sum, f) => sum + (f._data?.uncompressedSize || 0), 0);
+  if (total > MAX_XLSX_UNCOMPRESSED_BYTES) throw badRequest("File Excel quá lớn sau khi giải nén (tối đa 40MB)");
+};
+
 export const readStatementFile = async (buffer, filename = "") => {
   const isXlsx = /\.xlsx$/i.test(filename) || (buffer[0] === 0x50 && buffer[1] === 0x4b);
   if (isXlsx) {
+    await assertSafeXlsx(buffer);
     const wb = new ExcelJS.Workbook();
     try {
       await wb.xlsx.load(buffer);
@@ -391,7 +408,13 @@ export const commitStatement = async (userId, { walletId, bank = null, rows }) =
   const refs = rows.map((r) => r.reference).filter(Boolean);
   const already = new Set();
   if (refs.length) {
-    const existing = await Transaction.findAll({ where: { userId, walletId }, attributes: ["metadata"], raw: true });
+    // ma tham chieu chi co nghia trong cung khoang ngay cua sao ke -> khong doc het lich su vi
+    const dates = rows.map((r) => r.date).sort();
+    const existing = await Transaction.findAll({
+      where: { userId, walletId, transactionDate: { [Op.between]: [dates[0], dates[dates.length - 1]] } },
+      attributes: ["metadata"],
+      raw: true,
+    });
     for (const tx of existing) {
       const meta = typeof tx.metadata === "string" ? JSON.parse(tx.metadata || "null") : tx.metadata;
       if (meta?.importRef) already.add(String(meta.importRef));

@@ -50,6 +50,8 @@ export default function TransactionPage() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const itemsCountRef = useRef(0);
+  // doi bo loc khi trang cu chua tai xong -> bo ket qua cu (khong tron danh sach)
+  const requestIdRef = useRef(0);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -79,30 +81,34 @@ export default function TransactionPage() {
   const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
 
   const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
+    const requestId = ++requestIdRef.current;
     if (!silent) setLoading(true);
     try {
       const { page: _page, ...query } = filter;
       // tai lai ngam (du lieu doi tu thiet bi khac): giu so dong dang hien, toi da 100
       const limit = silent ? Math.min(100, Math.max(query.limit || 20, itemsCountRef.current)) : query.limit || 20;
       const data = await transactionService.listCursor({ ...query, limit });
+      if (requestId !== requestIdRef.current) return;
       setItems(data.items);
       itemsCountRef.current = data.items.length;
       setTotal(data.total ?? data.items.length);
       setNextCursor(data.nextCursor);
       setSelectedIds((prev) => (silent ? new Set([...prev].filter((id) => data.items.some((t) => t.id === id))) : new Set()));
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      if (requestId === requestIdRef.current) toast.error(getErrorMessage(err));
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && requestId === requestIdRef.current) setLoading(false);
     }
   }, [filter]);
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || loadingMore) return;
+    const requestId = requestIdRef.current;
     setLoadingMore(true);
     try {
       const { page: _page, ...query } = filter;
       const data = await transactionService.listCursor(query, nextCursor);
+      if (requestId !== requestIdRef.current) return; // bo loc da doi trong luc tai
       setItems((prev) => {
         const seen = new Set(prev.map((t) => t.id));
         const merged = [...prev, ...data.items.filter((t) => !seen.has(t.id))];
