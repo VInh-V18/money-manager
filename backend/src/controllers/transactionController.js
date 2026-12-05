@@ -1,15 +1,10 @@
 import crypto from "crypto";
-import { Op, col, fn, where as sqlWhere } from "sequelize";
+import { Op } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
-import { escapeLike } from "../utils/sanitize.js";
-import {
-  Transaction,
-  Wallet,
-  Category,
-  sequelize,
-} from "../models/index.js";
+import { notFoundError, forbiddenError, badRequest, conflictError } from "../utils/errors.js";
+import { Transaction, Wallet, Category, User } from "../models/index.js";
+import { getWalletAccess, notifyWalletChanged, requireWalletEditor } from "../services/sharedWalletService.js";
 import {
   createTransactionWithBalance,
   updateTransactionWithBalance,
@@ -17,11 +12,56 @@ import {
   restoreTransactionWithBalance,
 } from "../services/transactionService.js";
 import { writeActivityLog } from "../services/activityLogService.js";
+import { listRecentTransactions, listTransactionsPage, searchTransactionsByText } from "../services/transactionQueryService.js";
+import { withTransaction } from "../utils/dbTransaction.js";
+import { mulMoney } from "../utils/money.js";
+import { saveUploadedImage, detectImageMime, assertOwnReceiptUrl } from "../services/fileService.js";
+import { learnFromTransaction } from "../services/categoryRuleService.js";
+import { logger } from "../utils/logger.js";
+import { scanReceiptOcrService } from "../ai/receiptOcr.js";
+
+/**
+ * Hoc "mo ta -> danh muc" tu lua chon cua chu so (khong de thanh vien vi chia se lam lech quy tac
+ * cua chu). Loi o day khong duoc lam hong request tao/sua giao dich.
+ */
+const learnCategoryChoice = async (book, tx) => {
+  if (book.isMember || !tx?.categoryId || !tx.description) return;
+  try {
+    await learnFromTransaction(book.ownerId, { description: tx.description, type: tx.type, categoryId: tx.categoryId });
+  } catch (err) {
+    logger.warn(`[category-rules] Không học được quy tắc từ giao dịch ${tx.id}: ${err.message}`);
+  }
+};
 
 const transactionInclude = [
   { model: Wallet },
   { model: Category },
+  { model: User, as: "createdBy", attributes: ["id", "displayName"] },
 ];
+
+/**
+ * "So" ma giao dich thuoc ve: vi cua minh -> so cua minh; vi chia se (quyen editor)
+ * -> so cua chu vi, ghi nhan nguoi tao (createdByUserId). Viewer -> 403.
+ */
+const resolveBookForWallet = async (req, walletId) => {
+  if (!walletId) return { ownerId: req.user.id, isMember: false };
+  const { wallet, role } = await requireWalletEditor(req.user.id, walletId);
+  return { ownerId: wallet.userId, isMember: role !== "owner" };
+};
+
+/** Giao dich da co: chu so hoac thanh vien editor cua vi chua giao dich */
+const resolveBookForTransaction = async (req, tx, { write = true } = {}) => {
+  if (tx.userId === req.user.id) return { ownerId: req.user.id, isMember: false };
+  let access;
+  try {
+    access = await getWalletAccess(req.user.id, tx.walletId);
+  } catch {
+    throw forbiddenError(); // khong lo su ton tai giao dich cua nguoi khac
+  }
+  if (access.wallet.userId !== tx.userId) throw forbiddenError();
+  if (write && access.role === "viewer") throw forbiddenError("Bạn chỉ có quyền xem ví này");
+  return { ownerId: tx.userId, isMember: true };
+};
 
 const getIdempotencyKey = (req, bodyKey) => {
   const headerKey = req.get("Idempotency-Key") || req.get("x-idempotency-key");
@@ -54,127 +94,24 @@ const buildTransactionChecksum = (userId, data) => {
   return crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 };
 
-// ===== Liet ke voi filter + pagination =====
-export const listTransactions = asyncHandler(async (req, res) => {
-  const {
-    page,
-    limit,
-    type,
-    walletId,
-    categoryId,
-    fromDate,
-    toDate,
-    minAmount,
-    maxAmount,
-    search,
-    tag,
-    hasReceipt,
-    sortBy,
-    sortDir,
-  } = req.query;
-
-  const where = { userId: req.user.id };
-  if (type) where.type = type;
-  if (walletId) where.walletId = walletId;
-  if (categoryId) where.categoryId = categoryId;
-  if (fromDate || toDate) {
-    where.transactionDate = {};
-    if (fromDate) where.transactionDate[Op.gte] = fromDate;
-    if (toDate) where.transactionDate[Op.lte] = toDate;
-  }
-  if (minAmount !== undefined || maxAmount !== undefined) {
-    where.amount = {};
-    if (minAmount !== undefined) where.amount[Op.gte] = minAmount;
-    if (maxAmount !== undefined) where.amount[Op.lte] = maxAmount;
-  }
-  if (search) {
-    const safeSearch = escapeLike(search);
-    where[Op.or] = [
-      { description: { [Op.like]: `%${safeSearch}%` } },
-      { note: { [Op.like]: `%${safeSearch}%` } },
-    ];
-  }
-  if (hasReceipt !== undefined) {
-    where.receiptUrl = hasReceipt ? { [Op.ne]: null } : null;
-  }
-  if (tag) {
-    where[Op.and] = [
-      ...(where[Op.and] || []),
-      sqlWhere(fn("JSON_SEARCH", col("metadata"), "one", tag, null, "$.tags[*]"), {
-        [Op.ne]: null,
-      }),
-    ];
-  }
-
-  const { rows, count } = await Transaction.findAndCountAll({
-    where,
-    order: [
-      [sortBy, sortDir.toUpperCase()],
-      ["createdAt", "DESC"],
-    ],
-    limit,
-    offset: (page - 1) * limit,
-    include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color", "type"] },
-      { model: Category, attributes: ["id", "name", "icon", "color", "type"] },
-    ],
-  });
-
-  return ok(res, {
-    items: rows,
-    pagination: {
-      page,
-      limit,
-      total: count,
-      totalPages: Math.ceil(count / limit),
-    },
-  });
-});
+// ===== Danh sach / tim kiem (logic truy van o transactionQueryService) =====
+export const listTransactions = asyncHandler(async (req, res) => ok(res, await listTransactionsPage(req.user.id, req.query)));
 
 export const getRecentTransactions = asyncHandler(async (req, res) => {
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
-  const items = await Transaction.findAll({
-    where: { userId: req.user.id },
-    order: [
-      ["transactionDate", "DESC"],
-      ["createdAt", "DESC"],
-    ],
-    limit,
-    include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color"] },
-      { model: Category, attributes: ["id", "name", "icon", "color"] },
-    ],
-  });
-  return ok(res, { items });
+  return ok(res, { items: await listRecentTransactions(req.user.id, limit) });
 });
 
-export const searchTransactions = asyncHandler(async (req, res) => {
-  const q = escapeLike(req.query.q);
-  if (!q) return ok(res, { items: [] });
-  const items = await Transaction.findAll({
-    where: {
-      userId: req.user.id,
-      [Op.or]: [
-        { description: { [Op.like]: `%${q}%` } },
-        { note: { [Op.like]: `%${q}%` } },
-      ],
-    },
-    limit: 50,
-    order: [["transactionDate", "DESC"]],
-    include: [
-      { model: Wallet, attributes: ["id", "name", "icon", "color"] },
-      { model: Category, attributes: ["id", "name", "icon", "color"] },
-    ],
-  });
-  return ok(res, { items });
-});
+export const searchTransactions = asyncHandler(async (req, res) =>
+  ok(res, { items: await searchTransactionsByText(req.user.id, req.query.q) })
+);
 
 export const getTransaction = asyncHandler(async (req, res) => {
   const tx = await Transaction.findByPk(req.params.id, {
     include: [{ model: Wallet }, { model: Category }],
   });
   if (!tx) throw notFoundError("Không tìm thấy giao dịch");
-  if (tx.userId !== req.user.id) throw forbiddenError();
+  await resolveBookForTransaction(req, tx, { write: false });
   return ok(res, { transaction: tx });
 });
 
@@ -182,14 +119,15 @@ export const uploadTransactionReceipt = asyncHandler(async (req, res) => {
   if (!req.file) {
     throw badRequest("Vui lòng chọn ảnh hóa đơn");
   }
-  const receiptUrl = `/uploads/${req.file.filename}`;
-  return ok(res, { receiptUrl }, "Đã tải ảnh hóa đơn");
+  const { url } = await saveUploadedImage(req.user.id, "receipt", req.file);
+  return ok(res, { receiptUrl: url }, "Đã tải ảnh hóa đơn");
 });
 
 export const scanReceiptOcr = asyncHandler(async (req, res) => {
   if (!req.file) throw badRequest("Vui lòng chọn ảnh hóa đơn");
-  const { scanReceiptOcrService } = await import("../services/aiService.js");
-  const result = await scanReceiptOcrService(req.file.path);
+  const mimeType = detectImageMime(req.file.buffer);
+  if (!mimeType) throw badRequest("File không phải ảnh hợp lệ (JPEG, PNG, GIF, WebP)");
+  const result = await scanReceiptOcrService(req.file.buffer, mimeType);
   return ok(res, result, "Đã phân tích hóa đơn");
 });
 
@@ -219,153 +157,188 @@ export const listDeletedTransactions = asyncHandler(async (req, res) => {
   });
 });
 
+// ===== Helper: validate danh muc thuoc user + dung loai =====
+const assertCategoryMatches = async (userId, categoryId, type) => {
+  if (!categoryId) return;
+  const cat = await Category.findByPk(categoryId);
+  if (!cat || cat.userId !== userId) {
+    throw badRequest("Danh mục không hợp lệ");
+  }
+  if (cat.type !== type) {
+    throw badRequest(
+      `Danh mục "${cat.name}" là ${cat.type === "income" ? "thu" : "chi"}, không khớp với loại giao dịch`
+    );
+  }
+};
+
+const findByIdempotencyKey = (userId, idempotencyKey) =>
+  Transaction.findOne({
+    where: { userId, idempotencyKey },
+    include: transactionInclude,
+  });
+
+/**
+ * Idempotency key trung: chi tra lai giao dich neu dung la lan gui lai cua CHINH request do
+ * (cung vi, cung nguoi tao). So chung (vi chia se) co nhieu nguoi ghi -> khong de thanh vien
+ * dung key cua nguoi khac de doc giao dich o vi ho khong co quyen.
+ */
+const replayOrConflict = (existing, req, walletId) => {
+  const creatorId = existing.createdByUserId ?? existing.userId;
+  if (Number(existing.walletId) !== Number(walletId) || creatorId !== req.user.id) {
+    throw conflictError("Idempotency key này đã được dùng cho một giao dịch khác");
+  }
+  return existing;
+};
+
 // ===== Tao giao dich (logic chinh) =====
 export const createTransaction = asyncHandler(async (req, res) => {
   const { allowNegative, idempotencyKey: bodyIdempotencyKey, ...data } = req.body;
   const idempotencyKey = getIdempotencyKey(req, bodyIdempotencyKey);
   assertValidIdempotencyKey(idempotencyKey);
 
+  const book = await resolveBookForWallet(req, data.walletId);
   if (idempotencyKey) {
-    const existing = await Transaction.findOne({
-      where: { userId: req.user.id, idempotencyKey },
-      include: transactionInclude,
-    });
+    const existing = await findByIdempotencyKey(book.ownerId, idempotencyKey);
     if (existing) {
-      return ok(
-        res,
-        { transaction: existing, idempotent: true },
-        "Giao dịch đã tồn tại"
-      );
+      return ok(res, { transaction: replayOrConflict(existing, req, data.walletId), idempotent: true }, "Giao dịch đã tồn tại");
     }
   }
 
   data.idempotencyKey = idempotencyKey;
-  data.checksum = buildTransactionChecksum(req.user.id, data);
+  data.checksum = buildTransactionChecksum(book.ownerId, data);
+  if (book.isMember) data.createdByUserId = req.user.id;
+  // vi chia se: danh muc thuoc chu vi
+  await assertCategoryMatches(book.ownerId, data.categoryId, data.type);
+  await assertOwnReceiptUrl(req.user.id, data.receiptUrl);
 
-  // validate categoryId neu co
-  if (data.categoryId) {
-    const cat = await Category.findByPk(data.categoryId);
-    if (!cat || cat.userId !== req.user.id) {
-      throw badRequest("Danh mục không hợp lệ");
+  let tx;
+  try {
+    tx = await withTransaction(async (dbTx) => {
+      const createdTx = await createTransactionWithBalance(book.ownerId, data, dbTx, {
+        allowNegative,
+        enforceBudget: true,
+      });
+      await writeActivityLog({
+        userId: req.user.id,
+        action: "create",
+        entityType: "transaction",
+        entityId: createdTx.id,
+        payload: { newValue: createdTx.toJSON() },
+        ipAddress: req.ip,
+        transaction: dbTx,
+      });
+      return createdTx;
+    });
+  } catch (err) {
+    // 2 request cung idempotency key chay dong thoi: request thua bi unique index
+    // chan lai -> tra ve giao dich da tao thay vi bao loi
+    if (idempotencyKey && err.name === "SequelizeUniqueConstraintError") {
+      const existing = await findByIdempotencyKey(book.ownerId, idempotencyKey);
+      if (existing) {
+        return ok(res, { transaction: replayOrConflict(existing, req, data.walletId), idempotent: true }, "Giao dịch đã tồn tại");
+      }
     }
-    if (cat.type !== data.type) {
-      throw badRequest(
-        `Danh mục "${cat.name}" là ${cat.type === "income" ? "thu" : "chi"}, không khớp với loại giao dịch`
-      );
-    }
+    throw err;
   }
 
-  const tx = await sequelize.transaction(async (dbTx) => {
-    const createdTx = await createTransactionWithBalance(req.user.id, data, dbTx, {
-      allowNegative,
-    });
-    await writeActivityLog({
-      userId: req.user.id,
-      action: "create",
-      entityType: "transaction",
-      entityId: createdTx.id,
-      payload: { newValue: createdTx.toJSON() },
-      ipAddress: req.ip,
-      transaction: dbTx,
-    });
-    return createdTx;
-  });
-
-  // load lai voi association de tra ve frontend
-  const full = await Transaction.findByPk(tx.id, {
-    include: transactionInclude,
-  });
+  const full = await Transaction.findByPk(tx.id, { include: transactionInclude });
+  await learnCategoryChoice(book, full);
+  await notifyWalletChanged([tx.walletId], { entity: "transaction", action: "create", ids: [tx.id] });
   return created(res, { transaction: full }, "Tạo giao dịch thành công");
 });
 
 // ===== Sua giao dich =====
 export const updateTransaction = asyncHandler(async (req, res) => {
-  const tx = await Transaction.findByPk(req.params.id);
-  if (!tx) throw notFoundError("Không tìm thấy giao dịch");
-  if (tx.userId !== req.user.id) throw forbiddenError();
+  const current = await Transaction.findByPk(req.params.id);
+  if (!current) throw notFoundError("Không tìm thấy giao dịch");
+  const book = await resolveBookForTransaction(req, current);
 
   const { allowNegative, ...data } = req.body;
-
-  // validate categoryId neu co
-  if (data.categoryId) {
-    const cat = await Category.findByPk(data.categoryId);
-    if (!cat || cat.userId !== req.user.id) {
-      throw badRequest("Danh mục không hợp lệ");
-    }
-    const newType = data.type ?? tx.type;
-    if (cat.type !== newType) {
-      throw badRequest(
-        `Danh mục "${cat.name}" không khớp với loại giao dịch`
-      );
-    }
+  if (book.isMember && data.walletId !== undefined && Number(data.walletId) !== Number(current.walletId)) {
+    throw badRequest("Thành viên không thể chuyển giao dịch sang ví khác");
+  }
+  if (data.walletId !== undefined && Number(data.walletId) !== Number(current.walletId)) {
+    // chu so chi chuyen sang vi cua chinh minh
+    const target = await Wallet.findOne({ where: { id: data.walletId, userId: book.ownerId } });
+    if (!target) throw forbiddenError("Ví không thuộc về bạn");
+  }
+  const newType = data.type ?? current.type;
+  // doi loai thu/chi ma khong doi danh muc -> danh muc cu phai van khop
+  const categoryToCheck =
+    data.categoryId !== undefined ? data.categoryId : data.type ? current.categoryId : null;
+  await assertCategoryMatches(book.ownerId, categoryToCheck, newType);
+  if (data.receiptUrl !== undefined && data.receiptUrl !== current.receiptUrl) {
+    await assertOwnReceiptUrl(req.user.id, data.receiptUrl);
   }
 
-  await sequelize.transaction(async (dbTx) => {
-    const oldValue = tx.toJSON();
-    await updateTransactionWithBalance(tx, data, dbTx, { allowNegative });
+  await withTransaction(async (dbTx) => {
+    const { transaction, oldValue } = await updateTransactionWithBalance(
+      book.ownerId,
+      current.id,
+      data,
+      dbTx,
+      { allowNegative, enforceBudget: true }
+    );
     await writeActivityLog({
       userId: req.user.id,
       action: "update",
       entityType: "transaction",
-      entityId: tx.id,
-      payload: { oldValue, newValue: tx.toJSON() },
+      entityId: transaction.id,
+      payload: { oldValue, newValue: transaction.toJSON() },
       ipAddress: req.ip,
       transaction: dbTx,
     });
   });
 
-  const full = await Transaction.findByPk(tx.id, {
-    include: [{ model: Wallet }, { model: Category }],
-  });
+  const full = await Transaction.findByPk(current.id, { include: transactionInclude });
+  // sua danh muc / mo ta = nguoi dung "day" lai he thong
+  if (full.categoryId !== current.categoryId || full.description !== current.description) {
+    await learnCategoryChoice(book, full);
+  }
+  await notifyWalletChanged([current.walletId, full.walletId], { entity: "transaction", action: "update", ids: [current.id] });
   return ok(res, { transaction: full }, "Cập nhật giao dịch thành công");
 });
 
 // ===== Xoa giao dich =====
 export const deleteTransaction = asyncHandler(async (req, res) => {
-  const tx = await Transaction.findByPk(req.params.id);
-  if (!tx) throw notFoundError("Không tìm thấy giao dịch");
-  if (tx.userId !== req.user.id) throw forbiddenError();
-
-  await sequelize.transaction(async (dbTx) => {
-    const oldValue = tx.toJSON();
-    await deleteTransactionWithBalance(tx, dbTx);
+  const id = Number(req.params.id);
+  const current = await Transaction.findByPk(id);
+  if (!current) throw notFoundError("Không tìm thấy giao dịch");
+  const book = await resolveBookForTransaction(req, current);
+  await withTransaction(async (dbTx) => {
+    const { oldValue } = await deleteTransactionWithBalance(book.ownerId, id, dbTx);
     await writeActivityLog({
       userId: req.user.id,
       action: "delete",
       entityType: "transaction",
-      entityId: tx.id,
+      entityId: id,
       payload: { oldValue },
       ipAddress: req.ip,
       transaction: dbTx,
     });
   });
+  await notifyWalletChanged([current.walletId], { entity: "transaction", action: "delete", ids: [id] });
   return ok(res, null, "Đã xóa giao dịch và hoàn tác số dư");
 });
 
 // ===== Xoa nhieu giao dich =====
 export const deleteTransactionsBulk = asyncHandler(async (req, res) => {
-  const ids = [...new Set(req.body.ids.map(Number))];
-  const transactions = await Transaction.findAll({
-    where: {
-      id: { [Op.in]: ids },
-      userId: req.user.id,
-    },
-    order: [["id", "ASC"]],
+  const ids = [...new Set(req.body.ids.map(Number))].sort((a, b) => a - b);
+  const count = await Transaction.count({
+    where: { id: { [Op.in]: ids }, userId: req.user.id },
   });
-
-  if (transactions.length !== ids.length) {
+  if (count !== ids.length) {
     throw badRequest("Một số giao dịch không tồn tại hoặc không thuộc về bạn");
   }
 
-  await sequelize.transaction(async (dbTx) => {
-    for (const tx of transactions) {
-      const oldValue = tx.toJSON();
-      await deleteTransactionWithBalance(tx, dbTx);
+  await withTransaction(async (dbTx) => {
+    for (const id of ids) {
+      const { oldValue } = await deleteTransactionWithBalance(req.user.id, id, dbTx);
       await writeActivityLog({
         userId: req.user.id,
         action: "delete",
         entityType: "transaction",
-        entityId: tx.id,
+        entityId: id,
         payload: { oldValue, bulk: true },
         ipAddress: req.ip,
         transaction: dbTx,
@@ -375,44 +348,38 @@ export const deleteTransactionsBulk = asyncHandler(async (req, res) => {
 
   return ok(
     res,
-    { deletedCount: transactions.length },
-    `Đã xóa ${transactions.length} giao dịch và hoàn tác số dư`
+    { deletedCount: ids.length },
+    `Đã xóa ${ids.length} giao dịch và hoàn tác số dư`
   );
 });
 
 export const restoreTransaction = asyncHandler(async (req, res) => {
-  const tx = await Transaction.findByPk(req.params.id, { paranoid: false });
-  if (!tx) throw notFoundError("Không tìm thấy giao dịch");
-  if (tx.userId !== req.user.id) throw forbiddenError();
-  if (!tx.deletedAt) throw badRequest("Giao dịch chưa bị xóa");
-
-  await sequelize.transaction(async (dbTx) => {
-    const oldValue = tx.toJSON();
-    await restoreTransactionWithBalance(tx, dbTx);
+  const id = Number(req.params.id);
+  await withTransaction(async (dbTx) => {
+    const { transaction, oldValue } = await restoreTransactionWithBalance(req.user.id, id, dbTx);
     await writeActivityLog({
       userId: req.user.id,
       action: "restore",
       entityType: "transaction",
-      entityId: tx.id,
-      payload: { oldValue, newValue: tx.toJSON() },
+      entityId: id,
+      payload: { oldValue, newValue: transaction.toJSON() },
       ipAddress: req.ip,
       transaction: dbTx,
     });
   });
 
-  const full = await Transaction.findByPk(tx.id, {
-    include: transactionInclude,
-  });
+  const full = await Transaction.findByPk(id, { include: transactionInclude });
   return ok(res, { transaction: full }, "Đã khôi phục giao dịch");
 });
 
 // ===== Helper: thu nhap theo ngay =====
 export const createDailyWage = asyncHandler(async (req, res) => {
   const { walletId, categoryId, dailyRate, numberOfDays, startDate, description } = req.body;
-  const totalAmount = Number(dailyRate) * Number(numberOfDays);
+  await assertCategoryMatches(req.user.id, categoryId, "income");
+  const totalAmount = mulMoney(dailyRate, numberOfDays);
 
-  const tx = await sequelize.transaction(async (dbTx) => {
-    return createTransactionWithBalance(
+  const tx = await withTransaction((dbTx) =>
+    createTransactionWithBalance(
       req.user.id,
       {
         walletId,
@@ -425,8 +392,8 @@ export const createDailyWage = asyncHandler(async (req, res) => {
         metadata: { dailyRate, numberOfDays, startDate },
       },
       dbTx
-    );
-  });
+    )
+  );
 
   return created(res, { transaction: tx }, "Đã ghi nhận thu nhập theo ngày");
 });
@@ -434,10 +401,11 @@ export const createDailyWage = asyncHandler(async (req, res) => {
 // ===== Helper: thu nhap theo gio =====
 export const createHourlyWage = asyncHandler(async (req, res) => {
   const { walletId, categoryId, hourlyRate, numberOfHours, workDate, shift, description } = req.body;
-  const totalAmount = Number(hourlyRate) * Number(numberOfHours);
+  await assertCategoryMatches(req.user.id, categoryId, "income");
+  const totalAmount = mulMoney(hourlyRate, numberOfHours);
 
-  const tx = await sequelize.transaction(async (dbTx) => {
-    return createTransactionWithBalance(
+  const tx = await withTransaction((dbTx) =>
+    createTransactionWithBalance(
       req.user.id,
       {
         walletId,
@@ -450,8 +418,8 @@ export const createHourlyWage = asyncHandler(async (req, res) => {
         metadata: { hourlyRate, numberOfHours, shift },
       },
       dbTx
-    );
-  });
+    )
+  );
 
   return created(res, { transaction: tx }, "Đã ghi nhận thu nhập theo giờ");
 });

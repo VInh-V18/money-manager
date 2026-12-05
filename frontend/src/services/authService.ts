@@ -1,15 +1,25 @@
 import api from "@/lib/axios";
 import { API_BASE_URL } from "@/lib/env";
-import type { ActivityLog, AuthSession, LoginHistory, PaginatedResult, User } from "@/types";
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+  RegistrationResponseJSON,
+} from "@simplewebauthn/browser";
+import type { ActivityLog, AuthSession, LoginHistory, PaginatedResult, PasskeyInfo, User } from "@/types";
 
 export type OAuthProvider = "google" | "facebook" | "github";
 
+export type SignInResult =
+  | { user: User; accessToken: string; requires2FA?: undefined }
+  | { requires2FA: true; twoFactorToken: string; user?: undefined; accessToken?: undefined };
+
 export const authService = {
   signUp: (data: { username: string; email: string; password: string; displayName: string }) =>
-    api.post("/auth/signup", data).then((r) => r.data.data),
+    api.post("/auth/signup", data).then((r) => r.data.data as { email: string; verificationRequired: boolean }),
 
   signIn: (identifier: string, password: string) =>
-    api.post("/auth/signin", { identifier, password }).then((r) => r.data.data as { user: User; accessToken: string }),
+    api.post("/auth/signin", { identifier, password }).then((r) => r.data.data as SignInResult),
 
   signOut: () => api.post("/auth/signout").then((r) => r.data),
 
@@ -70,6 +80,24 @@ export const authService = {
     api
       .get("/auth/activity-logs", { params: { page, limit } })
       .then((r) => r.data.data as PaginatedResult<ActivityLog>),
+
+  // ===== Passkey (WebAuthn) =====
+  passkeys: () => api.get("/auth/passkeys").then((r) => r.data.data.items as PasskeyInfo[]),
+  passkeyRegisterOptions: () =>
+    api
+      .post("/auth/passkeys/register/options")
+      .then((r) => r.data.data as { challengeId: string; options: PublicKeyCredentialCreationOptionsJSON }),
+  passkeyRegisterVerify: (challengeId: string, response: RegistrationResponseJSON, name?: string) =>
+    api.post("/auth/passkeys/register/verify", { challengeId, response, name }).then((r) => r.data.data.passkey as PasskeyInfo),
+  renamePasskey: (id: number, name: string) =>
+    api.patch(`/auth/passkeys/${id}`, { name }).then((r) => r.data.data.passkey as PasskeyInfo),
+  deletePasskey: (id: number) => api.delete(`/auth/passkeys/${id}`).then(() => true),
+  passkeyLoginOptions: () =>
+    api
+      .post("/auth/passkeys/login/options")
+      .then((r) => r.data.data as { challengeId: string; options: PublicKeyCredentialRequestOptionsJSON }),
+  passkeyLoginVerify: (challengeId: string, response: AuthenticationResponseJSON) =>
+    api.post("/auth/passkeys/login/verify", { challengeId, response }).then((r) => r.data.data as { user: User; accessToken: string }),
 
   // ===== 2FA =====
   setup2FA: () =>

@@ -26,6 +26,8 @@ export default (sequelize) => {
       isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
       rolloverEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
       rolloverAmount: { type: DataTypes.DECIMAL(18, 2), defaultValue: 0 },
+      // ky (ngay bat dau) da duoc tinh rollover -> chay lai cung ngay khong cong don
+      rolloverAppliedFor: { type: DataTypes.DATEONLY, allowNull: true },
       note: { type: DataTypes.STRING(500), allowNull: true },
     },
     {

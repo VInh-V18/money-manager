@@ -1,0 +1,52 @@
+name: CodeQL
+
+# Quet bao mat ma nguon (SQL injection, XSS, SSRF, lo bi mat, workflow nguy hiem...).
+# Ket qua: tab Security -> Code scanning. Chay tren PR vao main, moi lan push main va hang tuan.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    - cron: "23 19 * * 0" # 02:23 thu Hai gio Viet Nam
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - "**/node_modules/**"
+              - "**/dist/**"
+              - "**/coverage/**"
+              - frontend/android/**
+              - frontend/ios/**
+              - docs/openapi.json
+              - frontend/src/types/api.gen.ts
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

@@ -1,7 +1,8 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import { badRequest } from "../utils/errors.js";
 import { Category, Transaction } from "../models/index.js";
+import { findOwnedOrThrow } from "../services/ownershipService.js";
 
 export const listCategories = asyncHandler(async (req, res) => {
   const where = { userId: req.user.id };
@@ -20,18 +21,14 @@ export const listCategories = asyncHandler(async (req, res) => {
 });
 
 export const getCategory = asyncHandler(async (req, res) => {
-  const cat = await Category.findByPk(req.params.id);
-  if (!cat) throw notFoundError("Không tìm thấy danh mục");
-  if (cat.userId !== req.user.id) throw forbiddenError();
+  const cat = await findOwnedOrThrow(Category, req.params.id, req.user.id, { notFound: "Không tìm thấy danh mục" });
   return ok(res, { category: cat });
 });
 
 export const createCategory = asyncHandler(async (req, res) => {
   // neu co parentId -> validate cung user va cung type
   if (req.body.parentId) {
-    const parent = await Category.findByPk(req.body.parentId);
-    if (!parent) throw notFoundError("Danh mục cha không tồn tại");
-    if (parent.userId !== req.user.id) throw forbiddenError();
+    const parent = await findOwnedOrThrow(Category, req.body.parentId, req.user.id, { notFound: "Danh mục cha không tồn tại" });
     if (parent.type !== req.body.type) {
       throw badRequest("Danh mục cha và con phải cùng loại (income/expense)");
     }
@@ -42,9 +39,7 @@ export const createCategory = asyncHandler(async (req, res) => {
 });
 
 export const updateCategory = asyncHandler(async (req, res) => {
-  const cat = await Category.findByPk(req.params.id);
-  if (!cat) throw notFoundError("Không tìm thấy danh mục");
-  if (cat.userId !== req.user.id) throw forbiddenError();
+  const cat = await findOwnedOrThrow(Category, req.params.id, req.user.id, { notFound: "Không tìm thấy danh mục" });
 
   // validate parentId moi (neu co)
   if (req.body.parentId !== undefined && req.body.parentId !== null) {
@@ -58,6 +53,14 @@ export const updateCategory = asyncHandler(async (req, res) => {
     if (parent.type !== cat.type) {
       throw badRequest("Danh mục cha phải cùng loại");
     }
+    // Chan vong lap: danh muc cha moi khong duoc la con/chau cua chinh no
+    const seen = new Set([cat.id]);
+    let cursor = parent;
+    while (cursor) {
+      if (seen.has(cursor.id)) throw badRequest("Không thể chọn danh mục con/cháu làm danh mục cha");
+      seen.add(cursor.id);
+      cursor = cursor.parentId ? await Category.findOne({ where: { id: cursor.parentId, userId: req.user.id } }) : null;
+    }
   }
 
   await cat.update(req.body);
@@ -65,9 +68,7 @@ export const updateCategory = asyncHandler(async (req, res) => {
 });
 
 export const deleteCategory = asyncHandler(async (req, res) => {
-  const cat = await Category.findByPk(req.params.id);
-  if (!cat) throw notFoundError("Không tìm thấy danh mục");
-  if (cat.userId !== req.user.id) throw forbiddenError();
+  const cat = await findOwnedOrThrow(Category, req.params.id, req.user.id, { notFound: "Không tìm thấy danh mục" });
 
   if (cat.isSystem) {
     throw badRequest("Không thể xóa danh mục hệ thống");

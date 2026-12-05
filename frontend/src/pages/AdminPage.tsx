@@ -7,13 +7,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/common/PageHeader";
+import { SystemHealthCard } from "@/components/admin/SystemHealthCard";
 import { adminService, type AdminDashboard, type AdminUserGrowth } from "@/services/adminService";
-import { getErrorMessage } from "@/lib/axios";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { formatDateTime } from "@/lib/utils";
 import type { ActivityLog, Feedback, User } from "@/types";
+import { toastError } from "@/lib/notify";
 
 const ADMIN_ROLES = new Set(["ADMIN", "SUPER_ADMIN", "SUPPORT", "AUDITOR"]);
+// Khop voi phan cap o backend: ADMIN chi quan ly vai tro duoi ADMIN; SUPPORT/AUDITOR chi xem
+const BELOW_ADMIN = new Set(["USER", "PREMIUM_USER", "SUPPORT", "AUDITOR"]);
+const canAssignRole = (actor: User["role"], role: User["role"]) =>
+  actor === "SUPER_ADMIN" || (actor === "ADMIN" && BELOW_ADMIN.has(role));
+const canEditRole = (actor: User["role"], targetRole: User["role"]) =>
+  actor === "SUPER_ADMIN" || (actor === "ADMIN" && BELOW_ADMIN.has(targetRole));
 const FEEDBACK_STATUSES: Feedback["status"][] = ["reviewing", "resolved", "closed"];
 const USER_ROLES: User["role"][] = ["USER", "PREMIUM_USER", "SUPPORT", "AUDITOR", "ADMIN", "SUPER_ADMIN"];
 
@@ -65,7 +72,7 @@ export default function AdminPage() {
         setLogs(logData.items);
         setUserGrowth(growthData);
       })
-      .catch((err) => toast.error(getErrorMessage(err)))
+      .catch((err) => toastError(err))
       .finally(() => setLoading(false));
   }, [user]);
 
@@ -75,7 +82,7 @@ export default function AdminPage() {
       setFeedback((items) => items.map((item) => (item.id === id ? { ...item, ...updated } : item)));
       toast.success("Đã cập nhật phản hồi");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -85,7 +92,7 @@ export default function AdminPage() {
       setUsers((items) => items.map((item) => (item.id === id ? { ...item, ...updated } : item)));
       toast.success("Đã cập nhật vai trò");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -200,14 +207,16 @@ export default function AdminPage() {
                       <Select
                         value={item.role}
                         onValueChange={(role) => updateUserRole(item.id, role as User["role"])}
-                        disabled={item.id === user.id && item.role === "SUPER_ADMIN"}
+                        disabled={!canEditRole(user.role, item.role) || item.id === user.id}
                       >
                         <SelectTrigger className="w-full sm:w-40">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           {USER_ROLES.map((role) => (
-                            <SelectItem key={role} value={role}>{role}</SelectItem>
+                            <SelectItem key={role} value={role} disabled={!canAssignRole(user.role, role)}>
+                              {role}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -273,6 +282,8 @@ export default function AdminPage() {
               </CardContent>
             </Card>
           </div>
+
+          {user.role !== "SUPPORT" && <SystemHealthCard canRun={user.role === "SUPER_ADMIN"} />}
 
           <Card>
             <CardHeader>

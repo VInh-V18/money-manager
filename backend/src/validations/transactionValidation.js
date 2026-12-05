@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { money, moneyNonNegative, boolish, dateOnly } from "./common.js";
 
 const subTypeEnum = z.enum([
   "regular",
@@ -26,10 +27,10 @@ export const createTransactionSchema = z.object({
   categoryId: z.coerce.number().int().positive().optional().nullable(),
   type: z.enum(["income", "expense"]),
   subType: subTypeEnum.default("regular"),
-  amount: z.coerce.number().positive("Số tiền phải > 0"),
+  amount: money("Số tiền phải > 0"),
   description: z.string().max(255).optional().nullable(),
   note: z.string().max(1000).optional().nullable(),
-  transactionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày phải dạng YYYY-MM-DD"),
+  transactionDate: dateOnly("Ngày phải dạng YYYY-MM-DD"),
   transactionTime: z
     .string()
     .regex(/^\d{2}:\d{2}(:\d{2})?$/, "Giờ phải dạng HH:MM hoặc HH:MM:SS")
@@ -39,7 +40,7 @@ export const createTransactionSchema = z.object({
   idempotencyKey: idempotencyKeySchema.optional().nullable(),
   metadata: z.record(z.string(), z.any()).optional().nullable(),
   // chi tieu hot tuc thoi co the bo qua canh bao am tien
-  allowNegative: z.coerce.boolean().default(false),
+  allowNegative: boolish().default(false),
 });
 
 export const updateTransactionSchema = z.object({
@@ -47,14 +48,14 @@ export const updateTransactionSchema = z.object({
   categoryId: z.coerce.number().int().positive().optional().nullable(),
   type: z.enum(["income", "expense"]).optional(),
   subType: subTypeEnum.optional(),
-  amount: z.coerce.number().positive().optional(),
+  amount: money().optional(),
   description: z.string().max(255).optional().nullable(),
   note: z.string().max(1000).optional().nullable(),
-  transactionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  transactionDate: dateOnly().optional(),
   transactionTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional().nullable(),
   receiptUrl: z.string().max(1000).optional().nullable(),
   metadata: z.record(z.string(), z.any()).optional().nullable(),
-  allowNegative: z.coerce.boolean().default(false),
+  allowNegative: boolish().default(false),
 });
 
 export const deleteTransactionsBulkSchema = z.object({
@@ -71,34 +72,37 @@ export const listTransactionQuerySchema = z.object({
   walletId: z.coerce.number().int().positive().optional(),
   categoryId: z.coerce.number().int().positive().optional(),
   // YYYY-MM-DD
-  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  minAmount: z.coerce.number().min(0).optional(),
-  maxAmount: z.coerce.number().min(0).optional(),
+  fromDate: dateOnly().optional(),
+  toDate: dateOnly().optional(),
+  minAmount: moneyNonNegative().optional(),
+  maxAmount: moneyNonNegative().optional(),
   search: z.string().max(255).optional(),
   tag: z.string().trim().max(80).optional(),
-  hasReceipt: z.coerce.boolean().optional(),
+  hasReceipt: boolish().optional(),
   // dat hang: createdAt | transactionDate | amount
   sortBy: z.enum(["transactionDate", "createdAt", "amount"]).default("transactionDate"),
   sortDir: z.enum(["asc", "desc"]).default("desc"),
+  // "cursor": phan trang keyset (khong OFFSET, khong dem lai moi trang) cho danh sach cuon vo han
+  paginate: z.enum(["page", "cursor"]).default("page"),
+  cursor: z.string().max(500).optional(),
 });
 
 // helper rieng cho thu nhap theo ngay/gio
 export const createDailyWageSchema = z.object({
   walletId: z.coerce.number().int().positive(),
   categoryId: z.coerce.number().int().positive().optional().nullable(),
-  dailyRate: z.coerce.number().positive(),
-  numberOfDays: z.coerce.number().int().positive(),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dailyRate: money(),
+  numberOfDays: z.coerce.number().int().positive().max(366, "Tối đa 366 ngày"),
+  startDate: dateOnly(),
   description: z.string().max(255).optional().nullable(),
 });
 
 export const createHourlyWageSchema = z.object({
   walletId: z.coerce.number().int().positive(),
   categoryId: z.coerce.number().int().positive().optional().nullable(),
-  hourlyRate: z.coerce.number().positive(),
-  numberOfHours: z.coerce.number().positive(),
-  workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  hourlyRate: money(),
+  numberOfHours: z.coerce.number().positive().max(744, "Tối đa 744 giờ (1 tháng)"),
+  workDate: dateOnly(),
   shift: z.string().max(50).optional().nullable(),
   description: z.string().max(255).optional().nullable(),
 });

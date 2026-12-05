@@ -4,7 +4,7 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { Skeleton } from "@/components/ui/avatar";
 
 export function ProtectedRoute() {
-  const { accessToken, user, initialized, initAuth } = useAuthStore();
+  const { accessToken, user, initialized, initAuth, offline } = useAuthStore();
   const location = useLocation();
 
   useEffect(() => {
@@ -22,7 +22,8 @@ export function ProtectedRoute() {
     );
   }
 
-  if (!accessToken || (initialized && !user)) {
+  // offline: van vao app bang ho so da luu (giao dich moi vao hang doi dong bo)
+  if ((!accessToken && !(offline && user)) || (initialized && !user)) {
     // Lưu trang hiện tại để sau login quay lại
     return <Navigate to="/signin" state={{ from: location.pathname }} replace />;
   }

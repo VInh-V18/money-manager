@@ -28,11 +28,10 @@ import { IconBubble } from "@/components/common/IconBubble";
 import { EmptyState } from "@/components/common/EmptyState";
 import { reportService } from "@/services/reportService";
 import type { OverviewData, DailyStat, RangeReport } from "@/types";
-import { formatCurrency, formatRelative } from "@/lib/utils";
-import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/axios";
+import { formatCurrency, formatRelative, formatCompact } from "@/lib/utils";
 import { onTransactionsChanged, onWalletsChanged } from "@/lib/realtime";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { toastError } from "@/lib/notify";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -56,7 +55,7 @@ export default function DashboardPage() {
         const stats = await reportService.dailyStats(monthRange.from, monthRange.to);
         setDailyStats(stats.items || []);
       } catch (err) {
-        toast.error(getErrorMessage(err, "Không tải được dữ liệu"));
+        toastError(err, "Không tải được dữ liệu");
       } finally {
         setLoading(false);
       }
@@ -145,7 +144,7 @@ export default function DashboardPage() {
         <StatCard
           icon={<Wallet className="size-5" />}
           label="Tổng số dư"
-          value={formatCurrency(overview.totalBalance)}
+          value={formatCurrency(overview.totalBalance, overview.baseCurrency)}
           color="primary"
         />
         <StatCard
@@ -200,7 +199,7 @@ export default function DashboardPage() {
                     className="fill-muted-foreground"
                   />
                   <YAxis
-                    tickFormatter={(v) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(0)}tr` : v >= 1000 ? `${v / 1000}k` : v)}
+                    tickFormatter={formatCompact}
                     fontSize={12}
                     className="fill-muted-foreground"
                   />
@@ -314,7 +313,7 @@ export default function DashboardPage() {
                       ) : (
                         <ArrowDownRight className="size-4" />
                       )}
-                      {formatCurrency(tx.amount)}
+                      {formatCurrency(tx.amount, tx.Wallet?.currency)}
                     </span>
                   </div>
                 </li>

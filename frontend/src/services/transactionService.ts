@@ -1,5 +1,8 @@
 import api from "@/lib/axios";
+import type { ApiBody } from "@/types/api";
 import { notifyTransactionsChanged } from "@/lib/realtime";
+import { isNetworkError, offlineQueue } from "@/lib/offlineQueue";
+import { useAuthStore } from "@/stores/useAuthStore";
 import type { Transaction, PaginatedResult } from "@/types";
 
 const emptyPage: PaginatedResult<Transaction> = {
@@ -34,6 +37,14 @@ export interface ListTxQuery {
   sortDir?: "asc" | "desc";
 }
 
+/** Trang theo cursor: tong chi co o trang dau */
+export interface CursorPage {
+  items: Transaction[];
+  total?: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
 export const transactionService = {
   list: (query: ListTxQuery = {}) =>
     api
@@ -45,6 +56,20 @@ export const transactionService = {
           ...data,
           items: asTransactions(data?.items),
           pagination: data?.pagination || emptyPage.pagination,
+        };
+      }),
+
+  /** Phan trang keyset: cuon/tai them khong cham dan voi lich su dai */
+  listCursor: (query: Omit<ListTxQuery, "page"> = {}, cursor?: string | null): Promise<CursorPage> =>
+    api
+      .get("/transactions", { params: { ...query, paginate: "cursor", ...(cursor ? { cursor } : {}) } })
+      .then((r) => {
+        const data = r.data?.data;
+        return {
+          items: asTransactions(data?.items),
+          total: data?.pagination?.total,
+          nextCursor: data?.pagination?.nextCursor ?? null,
+          hasMore: Boolean(data?.pagination?.hasMore),
         };
       }),
 
@@ -88,15 +113,31 @@ export const transactionService = {
     metadata?: Record<string, unknown> | null;
     allowNegative?: boolean;
     idempotencyKey?: string;
-  }) =>
-    api.post("/transactions", {
-      ...data,
-      idempotencyKey: data.idempotencyKey || makeIdempotencyKey(),
-    }).then((r) => {
-      const transaction = r.data.data.transaction as Transaction;
-      notifyTransactionsChanged({ action: "create", ids: [transaction.id] });
-      return transaction;
-    }),
+  }): Promise<Transaction & { offline: boolean }> => {
+      const idempotencyKey = data.idempotencyKey || makeIdempotencyKey();
+      const body = { ...data, idempotencyKey };
+      return api
+        .post("/transactions", body)
+        .then((r) => {
+          const transaction = r.data.data.transaction as Transaction;
+          notifyTransactionsChanged({ action: "create", ids: [transaction.id] });
+          return { ...transaction, offline: false };
+        })
+        .catch(async (err) => {
+          // mat mang: luu vao hang doi (cung idempotency key) -> tu gui khi co mang
+          if (!isNetworkError(err) || data.receiptUrl) throw err;
+          await offlineQueue.add({
+            id: idempotencyKey,
+            userId: useAuthStore.getState().user?.id,
+            method: "post",
+            url: "/transactions",
+            body,
+            label: data.description || (data.type === "income" ? "Khoản thu" : "Khoản chi"),
+            amount: data.amount,
+          });
+          return { ...(body as unknown as Transaction), id: 0, offline: true };
+        });
+    },
 
   uploadReceipt: (file: File) => {
     const fd = new FormData();
@@ -106,7 +147,7 @@ export const transactionService = {
       .then((r) => r.data.data.receiptUrl as string);
   },
 
-  update: (id: number, data: Record<string, unknown>) =>
+  update: (id: number, data: ApiBody<"/transactions/{id}", "put">) =>
     api.put(`/transactions/${id}`, data).then((r) => {
       const transaction = r.data.data.transaction as Transaction;
       notifyTransactionsChanged({ action: "update", ids: [transaction.id] });
@@ -132,29 +173,14 @@ export const transactionService = {
       return transaction;
     }),
 
-  createDailyWage: (data: {
-    walletId: number;
-    categoryId?: number;
-    dailyRate: number;
-    numberOfDays: number;
-    startDate: string;
-    description?: string;
-  }) =>
+  createDailyWage: (data: ApiBody<"/transactions/daily-wage", "post">) =>
     api.post("/transactions/daily-wage", data).then((r) => {
       const transaction = r.data.data.transaction as Transaction;
       notifyTransactionsChanged({ action: "create", ids: [transaction.id] });
       return transaction;
     }),
 
-  createHourlyWage: (data: {
-    walletId: number;
-    categoryId?: number;
-    hourlyRate: number;
-    numberOfHours: number;
-    workDate: string;
-    shift?: string;
-    description?: string;
-  }) =>
+  createHourlyWage: (data: ApiBody<"/transactions/hourly-wage", "post">) =>
     api.post("/transactions/hourly-wage", data).then((r) => {
       const transaction = r.data.data.transaction as Transaction;
       notifyTransactionsChanged({ action: "create", ids: [transaction.id] });

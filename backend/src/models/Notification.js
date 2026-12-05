@@ -1,4 +1,5 @@
 import { DataTypes } from "sequelize";
+import { NOTIFICATION_TYPES } from "./NotificationPreference.js";
 
 export default (sequelize) => {
   const Notification = sequelize.define(
@@ -8,18 +9,8 @@ export default (sequelize) => {
       userId: { type: DataTypes.INTEGER, allowNull: false },
 
       type: {
-        type: DataTypes.ENUM(
-          "budget_warning",
-          "budget_exceeded",
-          "low_balance",
-          "fixed_expense_due",
-          "fixed_expense_generated",
-          "abnormal_spending",
-          "goal_progress",
-          "debt_due",
-          "remind_log",
-          "system"
-        ),
+        // mot nguon duy nhat cho danh sach loai (them loai -> migration changeColumn)
+        type: DataTypes.ENUM(...NOTIFICATION_TYPES),
         allowNull: false,
       },
       title: { type: DataTypes.STRING(255), allowNull: false },

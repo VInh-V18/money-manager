@@ -32,3 +32,10 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# test
+coverage/
+backend/coverage/
+
+# AI eval report (local)
+backend/evals/last-report.json

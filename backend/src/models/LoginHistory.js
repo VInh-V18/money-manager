@@ -13,8 +13,11 @@ export default (sequelize) => {
           "FAILED_PASSWORD",
           "FAILED_USER",
           "LOCKED",
+          "FAILED_2FA",
           "OAUTH_SUCCESS",
-          "OAUTH_FAILED"
+          "OAUTH_FAILED",
+          "PASSKEY_SUCCESS",
+          "PASSKEY_FAILED"
         ),
         allowNull: false,
       },
@@ -34,6 +37,7 @@ export default (sequelize) => {
         { fields: ["email"] },
         { fields: ["status"] },
         { fields: ["createdAt"] },
+        { name: "idx_login_history_user_created", fields: ["userId", "createdAt"] },
       ],
     }
   );
