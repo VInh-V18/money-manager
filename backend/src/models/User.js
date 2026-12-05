@@ -9,6 +9,8 @@ export default (sequelize) => {
       email: { type: DataTypes.STRING(255), allowNull: false, unique: "uniq_users_email" },
       hashedPassword: { type: DataTypes.STRING(255), allowNull: false },
       displayName: { type: DataTypes.STRING(255), allowNull: false },
+      // tien te quy doi cho tong so du / bao cao / ngan sach (vi ngoai te duoc quy doi ve day)
+      baseCurrency: { type: DataTypes.STRING(3), allowNull: false, defaultValue: "VND" },
       avatarUrl: { type: DataTypes.TEXT, allowNull: true },
       avatarId: { type: DataTypes.STRING(255), allowNull: true },
       bio: { type: DataTypes.STRING(500), allowNull: true },
@@ -26,6 +28,10 @@ export default (sequelize) => {
       timezone: { type: DataTypes.STRING(50), defaultValue: "Asia/Ho_Chi_Minh" },
       twoFactorEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
       twoFactorSecret: { type: DataTypes.STRING(255), allowNull: true },
+      // buoc thoi gian TOTP da dung gan nhat -> chong dung lai ma (replay)
+      twoFactorLastStep: { type: DataTypes.BIGINT, allowNull: true },
+      // da yeu cau xoa tai khoan: du lieu bi xoa vinh vien vao thoi diem nay (huy duoc truoc do)
+      deletionScheduledAt: { type: DataTypes.DATE, allowNull: true },
     },
     {
       tableName: "users",
@@ -35,7 +41,7 @@ export default (sequelize) => {
   );
 
   // Khong bao gio serialize bi mat ra JSON (res.json, log, backup...)
-  const SENSITIVE_FIELDS = ["hashedPassword", "twoFactorSecret"];
+  const SENSITIVE_FIELDS = ["hashedPassword", "twoFactorSecret", "twoFactorLastStep"];
   User.prototype.toJSON = function toJSON() {
     const values = { ...this.get() };
     for (const field of SENSITIVE_FIELDS) delete values[field];

@@ -33,8 +33,10 @@ export default function SignUpPage() {
   });
 
   const onSubmit = async (data: FormData) => {
-    const ok = await signUp(data);
-    if (ok) navigate("/signin");
+    const result = await signUp(data);
+    if (!result.ok) return;
+    if (result.verificationRequired) navigate(`/verify-email?email=${encodeURIComponent(result.email)}`);
+    else navigate("/signin");
   };
 
   const handleOAuthLogin = (provider: OAuthProvider) => {
@@ -48,7 +50,7 @@ export default function SignUpPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Tạo tài khoản</CardTitle>
+          <CardTitle className="text-2xl"><h1>Tạo tài khoản</h1></CardTitle>
           <CardDescription>Bắt đầu quản lý tài chính của bạn ngay hôm nay</CardDescription>
         </CardHeader>
         <CardContent>

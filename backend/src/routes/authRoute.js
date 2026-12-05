@@ -1,7 +1,7 @@
 import express from "express";
-import rateLimit from "express-rate-limit";
 import * as ctrl from "../controllers/authController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
+import { MINUTE, createRateLimiter } from "../middlewares/rateLimiters.js";
 import { validate } from "../middlewares/validateMiddleware.js";
 import { uploadImage } from "../middlewares/uploadMiddleware.js";
 import {
@@ -13,17 +13,22 @@ import {
   resetPasswordSchema,
   changePasswordSchema,
   updateProfileSchema,
+  twoFactorVerifySchema,
+  twoFactorEnableSchema,
+  passwordConfirmSchema,
+  passkeyLoginSchema,
+  passkeyRegisterSchema,
+  passkeyRenameSchema,
 } from "../validations/authValidation.js";
 
 const router = express.Router();
 
 // rate limit cho cac route nhay cam
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Qua nhieu lan thu, hay cho 15 phut" },
+const authLimiter = createRateLimiter({
+  name: "auth",
+  windowMs: 15 * MINUTE,
+  limit: 30,
+  message: "Quá nhiều lần thử, hãy chờ 15 phút",
 });
 
 // ===== Public =====
@@ -34,6 +39,9 @@ router.get("/oauth/:provider/callback", authLimiter, ctrl.oauthCallback);
 // Exchange one-time OAuth code for tokens (keeps access token out of URL)
 router.post("/oauth/exchange", authLimiter, ctrl.exchangeOAuthCode);
 router.post("/signout", ctrl.signOut);
+// Dang nhap bang passkey (khong mat khau, khong can ten dang nhap)
+router.post("/passkeys/login/options", authLimiter, ctrl.passkeyLoginOptions);
+router.post("/passkeys/login/verify", authLimiter, validate(passkeyLoginSchema), ctrl.passkeyLoginVerify);
 router.post("/refresh", ctrl.refreshToken);
 
 router.post(
@@ -68,8 +76,19 @@ router.post(
   ctrl.resetPassword
 );
 
+// ===== 2FA signin (public - buoc 2 sau khi password hop le) =====
+// Phai dat TRUOC protectedRoute: luc nay nguoi dung chua co access token.
+router.post("/2fa/verify", authLimiter, validate(twoFactorVerifySchema), ctrl.signInWith2FA);
+
 // ===== Private =====
 router.use(protectedRoute);
+
+// ===== Passkey (da dang nhap) =====
+router.get("/passkeys", ctrl.passkeyList);
+router.post("/passkeys/register/options", authLimiter, ctrl.passkeyRegisterOptions);
+router.post("/passkeys/register/verify", authLimiter, validate(passkeyRegisterSchema), ctrl.passkeyRegisterVerify);
+router.patch("/passkeys/:id", validate(passkeyRenameSchema), ctrl.passkeyRename);
+router.delete("/passkeys/:id", ctrl.passkeyDelete);
 
 router.get("/me", ctrl.me);
 router.put("/profile", validate(updateProfileSchema), ctrl.updateProfile);
@@ -87,11 +106,9 @@ router.get("/activity-logs", ctrl.activityLogs);
 
 // ===== 2FA routes (protected) =====
 router.get("/2fa/setup", ctrl.setup2FA);
-router.post("/2fa/enable", ctrl.enable2FAHandler);
-router.post("/2fa/disable", ctrl.disable2FAHandler);
-router.post("/2fa/backup-codes/regenerate", ctrl.regenerateBackupCodesHandler);
+router.post("/2fa/enable", validate(twoFactorEnableSchema), ctrl.enable2FAHandler);
+router.post("/2fa/disable", validate(passwordConfirmSchema), ctrl.disable2FAHandler);
+router.post("/2fa/backup-codes/regenerate", validate(passwordConfirmSchema), ctrl.regenerateBackupCodesHandler);
 
-// ===== 2FA signin (public - buoc 2 sau khi password hop le) =====
-router.post("/2fa/verify", authLimiter, ctrl.signInWith2FA);
 
 export default router;

@@ -5,10 +5,50 @@ import {
   startOfMonth,
   endOfMonth,
   startOfWeek,
-  startOfYear,
   formatDate,
   addDays,
+  parseDateOnly,
+  today,
 } from "../utils/date.js";
+import { badRequest } from "../utils/errors.js";
+import { toCents, fromCents, formatMoney } from "../utils/money.js";
+
+/**
+ * Danh muc + toan bo danh muc con chau (an toan voi vong cha-con du lieu cu).
+ * @returns {Promise<Map<number, number[]>>} categoryId -> [chinh no, ...con chau]
+ */
+export const loadCategoryDescendants = async (userId, { transaction } = {}) => {
+  const rows = await Category.findAll({
+    where: { userId },
+    attributes: ["id", "parentId"],
+    raw: true,
+    paranoid: false,
+    transaction,
+  });
+  const children = new Map();
+  for (const r of rows) {
+    if (r.parentId == null) continue;
+    if (!children.has(r.parentId)) children.set(r.parentId, []);
+    children.get(r.parentId).push(r.id);
+  }
+  const result = new Map();
+  for (const r of rows) {
+    const seen = new Set([r.id]);
+    const stack = [r.id];
+    while (stack.length) {
+      for (const child of children.get(stack.pop()) || []) {
+        if (!seen.has(child)) {
+          seen.add(child);
+          stack.push(child);
+        }
+      }
+    }
+    result.set(r.id, [...seen]);
+  }
+  return result;
+};
+
+const categoryScope = (descendants, categoryId) => descendants.get(Number(categoryId)) || [Number(categoryId)];
 
 /**
  * Tinh khoang thoi gian cua budget dua tren period + startDate
@@ -62,11 +102,14 @@ export const calculateBudgetSpent = async (budget) => {
     type: "expense",
     transactionDate: { [Op.between]: [from, to] },
   };
-  if (budget.categoryId) where.categoryId = budget.categoryId;
+  if (budget.categoryId) {
+    const descendants = await loadCategoryDescendants(budget.userId);
+    where.categoryId = { [Op.in]: categoryScope(descendants, budget.categoryId) };
+  }
 
   const result = await Transaction.findOne({
     where,
-    attributes: [[fn("SUM", col("amount")), "totalSpent"]],
+    attributes: [[fn("SUM", col("baseAmount")), "totalSpent"]],
     raw: true,
   });
   const spent = Number(result?.totalSpent || 0);
@@ -91,62 +134,105 @@ export const calculateBudgetSpent = async (budget) => {
 };
 
 /**
- * Chay cuoi ky (cuoi thang/tuan/nam) de tinh phan du va luu vao rolloverAmount cho ky moi.
- * Goi tu cron job.
+ * Rollover: vao NGAY DAU cua moi ky (tuan/thang/nam), tinh phan du cua ky truoc
+ * va luu vao rolloverAmount. Cron chay MOI NGAY (truoc day chi ngay 1 hang thang
+ * nen ngan sach tuan khong bao gio duoc rollover).
+ * Idempotent: rolloverAppliedFor = ngay bat dau ky da xu ly.
  */
-export const performBudgetRollover = async (userId = null) => {
-  const where = { isActive: true, rolloverEnabled: true };
+export const performBudgetRollover = async (userId = null, refDate = today()) => {
+  const where = { isActive: true, rolloverEnabled: true, period: ["weekly", "monthly", "yearly"] };
   if (userId) where.userId = userId;
 
   const budgets = await Budget.findAll({ where });
+  const descendantsByUser = new Map();
   let processedCount = 0;
 
   for (const budget of budgets) {
     try {
-      const period = budget.period;
-      if (!["monthly", "weekly", "yearly"].includes(period)) continue;
-
-      const ref = new Date();
-      let prevRef;
-      if (period === "monthly") {
-        prevRef = new Date(ref.getFullYear(), ref.getMonth() - 1, 15);
-      } else if (period === "weekly") {
-        prevRef = addDays(ref, -7);
-      } else {
-        prevRef = new Date(ref.getFullYear() - 1, 6, 1);
-      }
-
-      const { from: prevFrom, to: prevTo } = getBudgetPeriodRange(budget, prevRef);
+      const ref = parseDateOnly(refDate);
       const { from: curFrom } = getBudgetPeriodRange(budget, ref);
+      if (curFrom !== formatDate(ref)) continue; // chi xu ly vao ngay dau ky
+      if (budget.rolloverAppliedFor === curFrom) continue; // da xu ly ky nay
+      if (budget.startDate && budget.startDate > curFrom) continue;
 
-      if (curFrom !== formatDate(ref)) continue;
+      const prevRef = addDays(ref, -1); // ngay cuoi ky truoc
+      const { from: prevFrom, to: prevTo } = getBudgetPeriodRange(budget, prevRef);
 
       const spentWhere = {
         userId: budget.userId,
         type: "expense",
         transactionDate: { [Op.between]: [prevFrom, prevTo] },
       };
-      if (budget.categoryId) spentWhere.categoryId = budget.categoryId;
-
-      const spentResult = await Transaction.findOne({
-        where: spentWhere,
-        attributes: [[fn("SUM", col("amount")), "total"]],
-        raw: true,
-      });
-      const prevSpent = Number(spentResult?.total || 0);
-      const prevEffectiveLimit = Number(budget.amount) + Math.max(0, Number(budget.rolloverAmount || 0));
-      const carryover = Math.max(0, prevEffectiveLimit - prevSpent);
-
-      if (carryover !== Number(budget.rolloverAmount)) {
-        await budget.update({ rolloverAmount: carryover });
-        processedCount++;
+      if (budget.categoryId) {
+        if (!descendantsByUser.has(budget.userId)) {
+          descendantsByUser.set(budget.userId, await loadCategoryDescendants(budget.userId));
+        }
+        spentWhere.categoryId = { [Op.in]: categoryScope(descendantsByUser.get(budget.userId), budget.categoryId) };
       }
+
+      const prevSpent = Number((await Transaction.sum("baseAmount", { where: spentWhere })) || 0);
+      const prevEffectiveLimit = Number(budget.amount) + Math.max(0, Number(budget.rolloverAmount || 0));
+      const carryover = fromCents(Math.max(0, toCents(prevEffectiveLimit) - toCents(prevSpent)));
+
+      await budget.update({ rolloverAmount: carryover, rolloverAppliedFor: curFrom });
+      processedCount++;
     } catch (err) {
       logger.error(`[BudgetRollover] Lỗi budget id=${budget.id}:`, err);
     }
   }
 
   return { processedCount };
+};
+
+/**
+ * Che do nghiem ngat: chan khoan chi lam vuot ngan sach strictMode dang hieu luc.
+ * Khoa dong budget (FOR UPDATE) -> 2 khoan chi dong thoi khong cung lot qua.
+ * @param data { categoryId, amount, transactionDate, excludeTransactionId? }
+ */
+export const assertStrictBudgets = async (userId, data, dbTx) => {
+  const txDate = data.transactionDate || formatDate(today());
+  const budgets = await Budget.findAll({
+    where: { userId, isActive: true, strictMode: true },
+    transaction: dbTx,
+    lock: dbTx?.LOCK.UPDATE,
+  });
+  if (!budgets.length) return;
+
+  const descendants = await loadCategoryDescendants(userId, { transaction: dbTx });
+  for (const budget of budgets) {
+    if (budget.startDate && txDate < budget.startDate) continue;
+    if (budget.endDate && txDate > budget.endDate) continue;
+    let scope = null;
+    if (budget.categoryId) {
+      scope = categoryScope(descendants, budget.categoryId);
+      if (!data.categoryId || !scope.includes(Number(data.categoryId))) continue;
+    }
+    const { from, to } = getBudgetPeriodRange(budget, parseDateOnly(txDate));
+    if (txDate < from || txDate > to) continue;
+
+    // Doc CO KHOA (LOCK IN SHARE MODE): luon thay du lieu da commit moi nhat.
+    // Doc thuong dung snapshot chup tu dau transaction -> 2 khoan chi dong thoi cung lot qua.
+    const replacements = { userId, from, to, scope: scope || [0], exclude: data.excludeTransactionId || 0 };
+    const [[row]] = await Transaction.sequelize.query(
+      `SELECT COALESCE(SUM(baseAmount), 0) AS spent FROM transactions
+       WHERE userId = :userId AND type = 'expense' AND deletedAt IS NULL
+         AND transactionDate BETWEEN :from AND :to
+         ${scope ? "AND categoryId IN (:scope)" : ""}
+         AND id <> :exclude
+       LOCK IN SHARE MODE`,
+      { replacements, transaction: dbTx }
+    );
+    const spent = Number(row?.spent || 0);
+    const limit = Number(budget.amount) + (budget.rolloverEnabled ? Math.max(0, Number(budget.rolloverAmount || 0)) : 0);
+    // so sanh theo tien te chinh: khoan chi tu vi ngoai te da quy doi (baseAmount)
+    const spendCents = toCents(data.baseAmount ?? data.amount);
+    if (toCents(spent) + spendCents > toCents(limit)) {
+      const remaining = fromCents(Math.max(0, toCents(limit) - toCents(spent)));
+      throw badRequest(
+        `Vượt ngân sách "${budget.name}" (chế độ nghiêm ngặt): còn ${formatMoney(remaining)}, khoản chi ${formatMoney(fromCents(spendCents))}`
+      );
+    }
+  }
 };
 
 /**
@@ -167,6 +253,7 @@ export const calculateBudgetsSummary = async (userId) => {
   });
 
   if (budgets.length === 0) return [];
+  const descendants = await loadCategoryDescendants(userId);
 
   // Buoc 2: nhom budget theo khoang thoi gian
   const rangeMap = new Map(); // key "from|to" -> { from, to, entries[] }
@@ -190,7 +277,7 @@ export const calculateBudgetsSummary = async (userId) => {
         },
         attributes: [
           "categoryId",
-          [fn("SUM", col("amount")), "totalSpent"],
+          [fn("SUM", col("baseAmount")), "totalSpent"],
         ],
         group: ["categoryId"],
         raw: true,
@@ -207,7 +294,7 @@ export const calculateBudgetsSummary = async (userId) => {
 
       for (const { budget } of entries) {
         const spent = budget.categoryId != null
-          ? (catSpent.get(budget.categoryId) || 0)
+          ? categoryScope(descendants, budget.categoryId).reduce((sum, id) => sum + (catSpent.get(id) || 0), 0)
           : totalAllExpenses;
         spentMap.set(budget.id, { spent, from, to });
       }
