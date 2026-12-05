@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -84,11 +87,7 @@
   "overrides": {
     "ws": "^8.22.3",
     "workbox-build": {
-      "glob": "^14.0.7",
-      "minimatch": "^11.0.8"
-    },
-    "glob": {
-      "minimatch": "^11.0.8"
+      "glob": "^14.0.7"
     },
     "tar": "^8.1.2"
   }
