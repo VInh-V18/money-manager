@@ -1,6 +1,6 @@
 # Kiến trúc và quy ước code
 
-Tài liệu cho người sửa / nâng cấp Money Manager: code nằm ở đâu, theo quy ước nào, và các bước chuẩn khi thêm tính năng. Vận hành (deploy, sao lưu, sự cố) xem [VAN_HANH.md](VAN_HANH.md); app di động xem [MOBILE.md](MOBILE.md).
+Tài liệu cho người sửa / nâng cấp Money Manager: code nằm ở đâu, theo quy ước nào, và các bước chuẩn khi thêm tính năng. Vận hành (deploy, sao lưu, sự cố) xem [VAN_HANH.md](VAN_HANH.md) — quy trình deploy ở mục 5; app di động xem [MOBILE.md](MOBILE.md).
 
 ## Tổng quan
 

@@ -1,0 +1,42 @@
+name: Production smoke test
+
+# Sau khi deploy: backend (Render) da chay dung commit, DB + migration OK, API va frontend phan hoi dung.
+# Tu chay khi Vercel bao deploy production thanh cong; chay tay o tab Actions (Run workflow).
+# Bien kho (Settings -> Secrets and variables -> Actions -> Variables):
+#   PROD_APP_URL = ten mien frontend cong khai (vd https://money-manager-xxx.vercel.app)
+#   PROD_API_URL = backend (mac dinh https://money-manager-l168.onrender.com)
+# Secret tuy chon SMOKE_EMAIL / SMOKE_PASSWORD: tai khoan rieng de thu dang nhap + doc du lieu.
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: "URL frontend production (bỏ trống = biến PROD_APP_URL)"
+        required: false
+      api_url:
+        description: "URL backend (bỏ trống = biến PROD_API_URL)"
+        required: false
+      expect_version:
+        description: "Commit backend phải chạy (bỏ trống = commit main hiện tại)"
+        required: false
+
+jobs:
+  smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kiểm tra production
+        env:
+          API_URL: ${{ inputs.api_url || vars.PROD_API_URL || 'https://money-manager-l168.onrender.com' }}
+          APP_URL: ${{ inputs.app_url || vars.PROD_APP_URL || github.event.deployment_status.environment_url }}
+          EXPECT_VERSION: ${{ inputs.expect_version || github.event.deployment.sha || github.sha }}
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+        run: node scripts/smoke-prod.mjs
