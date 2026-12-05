@@ -1,3 +1,8 @@
+/**
+ * Tao va phat thong bao cho nguoi dung theo cai dat cua ho: luu vao chuong trong app + day realtime qua socket,
+ * thong bao day (Web Push / FCM), Telegram, email. Moi kenh ngoai deu chay SAU khi transaction commit.
+ */
+
 import {
   Notification,
   NotificationPreference,
@@ -15,6 +20,7 @@ import { emitToUser } from "../utils/socket.js";
 import { runAfterCommit } from "../utils/dbTransaction.js";
 import { logger } from "../utils/logger.js";
 
+/** Chuan hoa cai dat thong bao: moi truong thieu / sai kieu thi dung gia tri mac dinh */
 export const normalizeNotificationPreferences = (value = {}) => {
   const defaults = defaultTypePreferences();
   const incomingTypes = value.typePreferences || {};
@@ -42,6 +48,7 @@ export const normalizeNotificationPreferences = (value = {}) => {
   };
 };
 
+/** Cai dat thong bao cua nguoi dung (chua co thi tao mac dinh). Ban luu cu thieu loai thong bao moi thi bo sung luon. */
 export const getOrCreateNotificationPreference = async (userId) => {
   const [preference] = await NotificationPreference.findOrCreate({
     where: { userId },
@@ -65,6 +72,7 @@ export const getOrCreateNotificationPreference = async (userId) => {
   return preference;
 };
 
+/** Cap nhat 1 phan cai dat (gop voi cai dat hien tai, ke ca tung loai thong bao) */
 export const updateNotificationPreference = async (userId, data) => {
   const preference = await getOrCreateNotificationPreference(userId);
   const normalized = normalizeNotificationPreferences({
@@ -94,6 +102,7 @@ export const createNotification = async (
 ) => {
   const preference = await getOrCreateNotificationPreference(userId);
   const typePreferences = preference.typePreferences || defaultTypePreferences();
+  // Nguoi dung da tat loai thong bao nay -> khong tao, khong gui
   if (typePreferences[type] === false) return null;
 
   const shouldCreateInApp = preference.inAppEnabled !== false;

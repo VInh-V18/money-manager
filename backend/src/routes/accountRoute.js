@@ -1,3 +1,5 @@
+/** Route /api/account: quyen rieng tu - tai toan bo du lieu (ZIP), hen xoa / huy xoa tai khoan. Can dang nhap. */
+
 import express from "express";
 import * as ctrl from "../controllers/accountController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
@@ -23,9 +25,13 @@ const deletionLimiter = createRateLimiter({
   message: "Thử quá nhiều lần, đợi 15 phút",
 });
 
+// Tai toan bo du lieu cua toi (ZIP: backup JSON, CSV, anh hoa don)
 router.get("/export", exportLimiter, ctrl.exportData);
+// Trang thai yeu cau xoa tai khoan
 router.get("/deletion", ctrl.deletionStatus);
+// Yeu cau xoa tai khoan (mat khau hoac vua dang nhap lai) — xoa vinh vien sau 7 ngay
 router.post("/deletion", deletionLimiter, validate(scheduleDeletionSchema), ctrl.scheduleDeletion);
+// Huy yeu cau xoa tai khoan
 router.delete("/deletion", ctrl.cancelDeletion);
 
 export default router;

@@ -31,9 +31,11 @@ import { assertOwnedCategory } from "./ownershipService.js";
 import { assertStrictBudgets } from "./budgetService.js";
 import { computeBaseAmount, currencyDecimals, getConversionRate } from "./currencyService.js";
 
+/** Xoa cache "anh chup tai chinh" cua AI sau khi commit (du lieu vua doi) */
 const invalidateAiContext = (userId, dbTx) =>
   runAfterCommit(dbTx, () => cache.del(`ai:ctx:${userId}`));
 
+/** Ngay "YYYY-MM-DD" cach hom nay `days` ngay ve truoc */
 const daysAgoDateOnly = (days) => {
   const date = today();
   date.setDate(date.getDate() - days);
@@ -72,11 +74,13 @@ export const lockTransactionRow = async (id, dbTx, { paranoid = true } = {}) =>
     paranoid,
   });
 
+/** Muc thay doi so du (cent) cua 1 giao dich: thu thi cong, chi thi tru; sign = -1 de hoan tac */
 const signedDeltaCents = (tx, sign) => {
   const cents = toCents(tx.amount);
   return tx.type === "income" ? sign * cents : -sign * cents;
 };
 
+/** Nem loi neu so du vi (da khoa) khong du de tru `neededCents` */
 const assertSufficient = (wallet, neededCents) => {
   if (toCents(wallet.balance) < neededCents) {
     throw badRequest(
@@ -100,6 +104,7 @@ export const changeWalletBalance = async ({
   const beforeCents = toCents(wallet.balance);
   const afterCents = beforeCents + deltaCents;
   await wallet.update({ balance: fromCents(afterCents) }, { transaction: dbTx });
+  // Ghi so cai bien dong so du (doi soat, kiem tra lech so du)
   await WalletBalanceHistory.create(
     {
       userId,
@@ -141,6 +146,7 @@ export const changeWalletBalance = async ({
   return fromCents(afterCents);
 };
 
+/** Ap dung (sign = +1) hoac hoan tac (sign = -1) tac dong cua giao dich len so du vi */
 const applyTxToWallet = (tx, wallet, sign, reason, dbTx) =>
   changeWalletBalance({
     wallet,
@@ -152,6 +158,10 @@ const applyTxToWallet = (tx, wallet, sign, reason, dbTx) =>
     dbTx,
   });
 
+/**
+ * Canh bao "chi tieu bat thuong": khoan chi >= 2,5 lan trung binh 90 ngay (cung danh muc) va >= 100.000;
+ * can it nhat 5 giao dich de so sanh.
+ */
 const detectAbnormalExpense = async (tx, dbTx, currency = "VND") => {
   if (tx.type !== "expense" || tx.baseAmount === null || tx.baseAmount === undefined) return;
   const amount = Number(tx.baseAmount);
@@ -223,6 +233,7 @@ export const createTransactionWithBalance = async (
     await assertStrictBudgets(userId, { ...data, ...fx }, dbTx);
   }
 
+  // Ghi giao dich, cong / tru vi, kiem tra chi bat thuong, xoa cache AI
   const tx = await Transaction.create({ ...data, ...fx, userId }, { transaction: dbTx });
   await applyTxToWallet(tx, wallet, +1, "transaction_create", dbTx);
   await detectAbnormalExpense(tx, dbTx, baseCurrency);
@@ -315,6 +326,10 @@ export const deleteTransactionWithBalance = async (userId, txId, dbTx) => {
   return { transaction: tx, oldValue };
 };
 
+/**
+ * Khoi phuc giao dich tu thung rac va ap dung lai so du. Mac dinh cho phep so du am
+ * (khoi phuc lai dung lich su da xay ra).
+ */
 export const restoreTransactionWithBalance = async (
   userId,
   txId,
@@ -389,8 +404,10 @@ export const transferBetweenWallets = async (userId, data, dbTx) => {
     }
     toAmountCents = roundCentsToCurrency(toAmountCents, toCurrency);
     if (toAmountCents <= 0) throw badRequest("Số tiền nhận phải lớn hơn 0");
+    // Ty gia thuc te sau khi lam tron theo tien vi dich (luu lai de hien thi)
     exchangeRate = toAmountCents / amountCents;
   }
+  // Vi nguon bi tru ca so tien chuyen lan phi chuyen
   const totalDeductCents = amountCents + feeCents;
   if (toCents(fromWallet.balance) < totalDeductCents) {
     throw badRequest(

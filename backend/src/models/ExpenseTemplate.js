@@ -1,3 +1,5 @@
+/** Bang expense_templates: mau ghi nhanh (vd "Ca phe 30k"): bam 1 lan la tao giao dich voi vi/danh muc/so tien co san. */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {

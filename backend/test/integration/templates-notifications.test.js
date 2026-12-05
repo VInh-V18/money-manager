@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Mau chi nhanh, Thong bao.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/templates-notifications.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet, createCategory, balanceOf } from "../helpers/factory.js";
 import { sequelize, ExpenseTemplate, Notification, Transaction } from "../../src/models/index.js";

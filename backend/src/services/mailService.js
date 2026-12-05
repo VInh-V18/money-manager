@@ -1,9 +1,12 @@
+/** Gui email giao dich: ma OTP (gui ngay, bat buoc co SMTP) va email thong bao (qua hang doi BullMQ neu co Redis). */
+
 import { getTransporter, mailFrom } from "../config/mail.js";
 import { deliverEmail } from "../jobs/queue.js";
 import { AppError } from "../utils/errors.js";
 import { escapeHtml } from "../utils/text.js";
 
 
+/** Email ma OTP xac thuc email / dat lai mat khau. Chua cau hinh SMTP -> loi 500 (khong the hoan tat dang ky). */
 export const sendOtpEmail = async ({ to, code, purpose, displayName }) => {
   const transporter = getTransporter();
 
@@ -43,6 +46,7 @@ export const sendOtpEmail = async ({ to, code, purpose, displayName }) => {
   });
 };
 
+/** Ban email cua 1 thong bao trong app (khi nguoi dung bat thong bao email). Chua cau hinh SMTP -> bo qua. */
 export const sendNotificationEmail = async ({ to, title, message, severity = "info" }) => {
   if (!getTransporter()) return null;
 

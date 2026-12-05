@@ -17,6 +17,7 @@ import rateLimit from "express-rate-limit";
 export const MINUTE = 60 * 1000;
 export const HOUR = 60 * MINUTE;
 
+// Thong bao mac dinh khi bi chan (HTTP 429)
 const DEFAULT_MESSAGE = "Quá nhiều yêu cầu, vui lòng thử lại sau";
 
 /** Doc/ghi: GET va HEAD la doc, con lai la ghi. @param {import("express").Request} req */
@@ -28,6 +29,7 @@ export const byUser = (req) => String(req.user.id);
 /** Key theo nguoi dung neu co, khong thi theo IP. @param {any} req */
 export const byUserOrIp = (req) => (req.user ? `u:${req.user.id}` : `ip:${req.ip}`);
 
+// Bo test chay rat nhieu request lien tiep -> mac dinh khong gioi han
 const isTestEnv = () => process.env.NODE_ENV === "test";
 
 /**
@@ -49,8 +51,9 @@ const isTestEnv = () => process.env.NODE_ENV === "test";
 export const rateLimitOptions = ({ name, windowMs, limit, message = DEFAULT_MESSAGE, key, skip, enabledInTest = false }) => ({
   windowMs,
   limit,
-  standardHeaders: true,
-  legacyHeaders: false,
+  standardHeaders: true,  // gui header RateLimit-* chuan de client biet con bao nhieu luot
+  legacyHeaders: false,  // bo header X-RateLimit-* cu
+  // Them tien to `name` de cac limiter khong dem chung 1 khoa
   keyGenerator: key ? (/** @type {any} */ req) => `${name}:${key(req)}` : undefined,
   skip: (/** @type {any} */ req) => (!enabledInTest && isTestEnv()) || Boolean(skip?.(req)),
   message: { success: false, message },

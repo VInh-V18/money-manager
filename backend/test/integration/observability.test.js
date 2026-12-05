@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Request ID & log co ngu canh, Health / readiness, Giam sat job nen.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/observability.test.js
+ */
+
 import { describe, it, expect, afterAll, beforeAll, vi } from "vitest";
 import Transport from "winston-transport";
 import { api, createUser } from "../helpers/factory.js";

@@ -1,3 +1,5 @@
+/** Bang ai_chat_sessions: 1 cuoc tro chuyen voi tro ly AI (danh sach o cot trai trang AI). */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {
@@ -9,7 +11,7 @@ export default (sequelize) => {
       title: { type: DataTypes.STRING(255), allowNull: true },
       // tom tat phan dau cuoc tro chuyen dai (de gui LLM it token ma van nho boi canh)
       summary: { type: DataTypes.TEXT, allowNull: true },
-      summarizedUntilId: { type: DataTypes.INTEGER, allowNull: true },
+      summarizedUntilId: { type: DataTypes.INTEGER, allowNull: true },  // id tin nhan cuoi da gop vao summary
     },
     {
       tableName: "ai_chat_sessions",

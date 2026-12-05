@@ -1,3 +1,8 @@
+/**
+ * Gui loi len Sentry (giam sat loi production). Tuy chon: chi bat khi co SENTRY_DSN.
+ * Goi `initSentry()` luc khoi dong, `captureException(err)` khi co loi bat ngo, `flushSentry()` truoc khi thoat.
+ */
+
 import { getRequestContext } from "../utils/requestContext.js";
 
 /**
@@ -6,8 +11,10 @@ import { getRequestContext } from "../utils/requestContext.js";
  */
 let Sentry = null;
 
+// Ten truong nhay cam: gia tri bi thay bang "[Filtered]" truoc khi gui ra ngoai
 const SENSITIVE_KEY = /pass(word)?|token|secret|authorization|cookie|otp|code|backup/i;
 
+// Duyet de quy object (toi da 6 tang) va che gia tri cua khoa nhay cam (sua tai cho)
 const scrub = (value, depth = 0) => {
   if (!value || typeof value !== "object" || depth > 6) return value;
   for (const key of Object.keys(value)) {
@@ -71,6 +78,7 @@ export const captureException = (err, meta = {}) => {
   }
 };
 
+/** Day het loi dang cho len Sentry (goi truoc khi process thoat); tra false neu loi */
 export const flushSentry = async (timeoutMs = 2000) => {
   if (!Sentry) return true;
   try {

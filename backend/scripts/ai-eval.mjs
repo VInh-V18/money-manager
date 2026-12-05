@@ -26,6 +26,7 @@ if (!isAiConfigured()) {
   process.exit(2);
 }
 await syncModels();
+// EVAL_ONLY=id1,id2: chi chay mot so case
 const only = (process.env.EVAL_ONLY || "").split(",").map((s) => s.trim()).filter(Boolean);
 const cases = loadEvalCases().filter((c) => !only.length || only.includes(c.id));
 const user = await seedEvalUser();

@@ -1,3 +1,9 @@
+/**
+ * So lieu bao cao: tong quan dashboard, bao cao theo khoang ngay (tong thu chi, theo danh muc, khoan chi lon),
+ * thong ke theo ngay / tuan, so sanh thang, du bao cuoi thang, diem "suc khoe tai chinh".
+ * Moi tong tien dung cot baseAmount (da quy doi ve tien te chinh nen cong duoc vi khac loai tien).
+ */
+
 import { Op, fn, col, literal } from "sequelize";
 import {
   Transaction,
@@ -16,6 +22,7 @@ import {
   parseDateOnly,
 } from "../utils/date.js";
 
+/** Tong tien (quy doi tien te chinh) cua 1 loai thu / chi trong khoang ngay */
 const sumWhere = async (userId, type, fromDate, toDate) => {
   const r = await Transaction.findOne({
     where: {
@@ -29,6 +36,10 @@ const sumWhere = async (userId, type, fromDate, toDate) => {
   return Number(r?.total || 0);
 };
 
+/**
+ * Dieu kien loc giao dich cho bao cao: khoang ngay + (tuy chon) vi, danh muc, loai thu / chi.
+ * Chi nhan id so nguyen duong va loai hop le (gia tri la tu query string bi bo qua).
+ */
 const buildTransactionWhere = (userId, fromDate, toDate, opts = {}) => {
   const where = {
     userId,
@@ -42,6 +53,10 @@ const buildTransactionWhere = (userId, fromDate, toDate, opts = {}) => {
   return where;
 };
 
+/**
+ * Diem suc khoe tai chinh 0-100: bat dau 100, tru diem cho tung dau hieu xau (khong co thu nhap, chi > thu,
+ * so du am, vi duoi nguong, ngan sach vuot, no qua han...). Tra ve diem, muc do va toi da 4 goi y.
+ */
 const getFinancialHealth = async (userId, summary) => {
   const [wallets, budgets, overdueDebts] = await Promise.all([
     Wallet.findAll({ where: { userId, isActive: true } }),
@@ -71,6 +86,7 @@ const getFinancialHealth = async (userId, summary) => {
   if (overdueDebts > 0) deductions.push({ key: "overdue_debts", points: Math.min(18, overdueDebts * 9), message: `${overdueDebts} khoản nợ quá hạn` });
 
   const score = Math.max(0, 100 - deductions.reduce((sum, item) => sum + item.points, 0));
+  // Muc: >= 80 tot, >= 60 kha, >= 40 can chu y, con lai rui ro
   const level = score >= 80 ? "good" : score >= 60 ? "fair" : score >= 40 ? "watch" : "risk";
   const suggestions = deductions.slice(0, 4).map((item) => item.message);
 
@@ -125,6 +141,7 @@ export const getOverview = async (userId) => {
 
   const { totalBalance, baseCurrency, balancesByCurrency, unconverted, ratesAsOf } = await summarizeUserBalances(userId, wallets);
 
+  // Con lai trong thang va ti le tiet kiem (% thu nhap chua tieu)
   const monthNet = monthIncome - monthExpense;
   const savingRate = monthIncome > 0 ? (monthNet / monthIncome) * 100 : 0;
 
@@ -156,7 +173,7 @@ export const getOverview = async (userId) => {
     monthNet,
     savingRate: summary.savingRate,
     daysLeftInMonth: daysLeft,
-    suggestedDailySpend: monthNet > 0 ? Math.round(monthNet / daysLeft) : 0,
+    suggestedDailySpend: monthNet > 0 ? Math.round(monthNet / daysLeft) : 0,  // chi toi da / ngay de het thang khong am
     financialHealth,
     recentTransactions: recentTx,
   };
@@ -180,6 +197,7 @@ export const getReportByRange = async (userId, fromDate, toDate, opts = {}) => {
     raw: true,
   });
 
+  // Tach ket qua GROUP BY type thanh tong thu / tong chi va so giao dich moi loai
   let income = 0,
     expense = 0,
     incomeCount = 0,
@@ -286,6 +304,7 @@ export const getDailyStats = async (userId, fromDate, toDate, opts = {}) => {
   return result;
 };
 
+/** Thong ke theo tuan (thu 2 - CN): gom tu so lieu theo ngay */
 export const getWeeklyStats = async (userId, fromDate, toDate, opts = {}) => {
   const daily = await getDailyStats(userId, fromDate, toDate, opts);
   const weeks = new Map();
@@ -329,6 +348,7 @@ export const getMonthlyComparison = async (userId) => {
     sumWhere(userId, "expense", lastFrom, lastTo),
   ]);
 
+  // % thay doi; thang truoc bang 0 thi coi tang 100% (neu thang nay co phat sinh)
   const pct = (cur, prev) =>
     prev === 0 ? (cur > 0 ? 100 : 0) : Math.round(((cur - prev) / prev) * 10000) / 100;
 
@@ -358,6 +378,7 @@ export const getForecast = async (userId) => {
   const expense = await sumWhere(userId, "expense", monthFrom, todayStr);
   const income = await sumWhere(userId, "income", monthFrom, todayStr);
 
+  // Du bao: chi trung binh moi ngay da qua x so ngay con lai + da chi
   const avgDailyExpense = expense / dayPassed;
   const projectedMonthExpense = expense + avgDailyExpense * daysLeft;
 

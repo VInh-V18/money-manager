@@ -1,3 +1,7 @@
+/**
+ * Kiem thu don vi (unit, ham thuan; bo test van can DB vi global-setup tao schema): TLS toi MySQL (DB_SSL_CA).
+ */
+
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

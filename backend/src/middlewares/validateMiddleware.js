@@ -9,8 +9,10 @@
  */
 export const validate = (schema, source = "body") => {
   const middleware = (req, res, next) => {
+    // Kiem tra du lieu theo schema zod (khong nem loi, tra ket qua)
     const result = schema.safeParse(req[source]);
     if (!result.success) {
+      // Sai -> 400 kem danh sach loi tung truong de frontend hien canh o nhap
       return res.status(400).json({
         success: false,
         message: "Dữ liệu không hợp lệ",

@@ -5,6 +5,7 @@ export const readSseStream = async (response, onData) => {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  // 1 su kien SSE ket thuc: noi cac dong "data:" lai va chuyen cho onData
   const flushEvent = (rawEvent) => {
     const data = rawEvent
       .split(/\r?\n/)

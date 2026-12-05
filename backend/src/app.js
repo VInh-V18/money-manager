@@ -1,3 +1,9 @@
+/**
+ * Tao ung dung Express (KHONG mo cong mang): middleware chung, gioi han tan suat, tat ca route /api/*,
+ * tai lieu Swagger va xu ly loi. server.js va bo test deu goi `createApp()`.
+ * Them nhom API moi: tao file routes/xxxRoute.js roi them 1 dong vao API_ROUTES.
+ */
+
 import http from "http";
 import express from "express";
 import compression from "compression";
@@ -104,20 +110,22 @@ export const API_ROUTES = [
   ["/health", healthRoute, "System"],
 ];
 
+/** Thu tu middleware quan trong: context -> log -> nen -> header bao mat -> CORS -> doc body -> gioi han -> route -> loi */
 export const createApp = () => {
   const app = express();
-  app.set("trust proxy", 1);
-  app.disable("x-powered-by");
+  app.set("trust proxy", 1);  // sau 1 lop proxy (Render/nginx): req.ip lay IP that cua khach
+  app.disable("x-powered-by");  // khong lo "Express" trong header
   // dat dau tien: moi log/loi sau do deu co requestId
   app.use(requestContextMiddleware);
   if (env.NODE_ENV !== "test") app.use(accessLog);
-  app.use(compression());
+  app.use(compression());  // nen gzip response
 
   const allowedOrigins = env.ALLOWED_ORIGINS;
 
   app.use(
+    // Header bao mat (helmet): CSP, chong nhung trang, chinh sach referrer...
     helmet({
-      crossOriginResourcePolicy: { policy: "cross-origin" },
+      crossOriginResourcePolicy: { policy: "cross-origin" },  // cho frontend o ten mien khac tai anh/file tu API
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
@@ -138,6 +146,7 @@ export const createApp = () => {
   app.use("/api/reports/email/unsubscribe", express.urlencoded({ extended: false, limit: "4kb" }), reportUnsubscribeRoute);
 
   app.use(
+    // CORS: chi frontend trong CLIENT_URLS (va localhost khi dev); khong co origin = app di dong / curl
     cors({
       origin: (origin, callback) => {
         if (!origin || allowedOrigins.has(origin)) {
@@ -145,13 +154,14 @@ export const createApp = () => {
         }
         return callback(new Error(`CORS blocked origin: ${origin}`));
       },
-      credentials: true,
+      credentials: true,  // cho gui cookie refreshToken kem request
       // cho phep frontend doc requestId de hien "Mã lỗi" khi bao loi
       exposedHeaders: ["X-Request-Id"],
     })
   );
 
   // Reduced body limit — financial data doesn't need 10MB
+  // Doc body JSON / form / cookie
   app.use(express.json({ limit: "2mb" }));
   app.use(express.urlencoded({ extended: true, limit: "2mb" }));
   app.use(cookieParser());
@@ -164,6 +174,7 @@ export const createApp = () => {
 
   // File nguoi dung KHONG con phuc vu cong khai qua /uploads: xem /api/files (can dang nhap + dung chu)
 
+  // Gan tung nhom route vao /api/... theo danh sach API_ROUTES
   app.use("/api/health", healthRoute);
   for (const [path, router] of API_ROUTES) app.use(`/api${path}`, router);
 
@@ -174,14 +185,17 @@ export const createApp = () => {
     mountSwaggerUi(app, "/api/docs");
   }
 
+  // Trang goc /api: kiem tra nhanh API co song
   app.get("/api", (req, res) => {
     res.json({ success: true, message: "Money Manager API" });
   });
 
+  // Dat cuoi: khong route nao khop -> 404; moi loi -> errorHandler
   app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
 };
 
+/** HTTP server goc (Socket.IO can gan vao day, khong gan vao Express) */
 export const createHttpServer = (app) => http.createServer(app);

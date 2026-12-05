@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Cache bao cao tu bo khi du lieu doi.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/report-cache.test.js
+ */
+
 import { describe, it, expect, afterAll, beforeEach, vi } from "vitest";
 import { api, createUser, createWallet, createCategory, today } from "../helpers/factory.js";
 import { sequelize, Transaction, ExchangeRate } from "../../src/models/index.js";

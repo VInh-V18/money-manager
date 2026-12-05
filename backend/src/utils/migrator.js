@@ -1,3 +1,8 @@
+/**
+ * Chay migration DB (Umzug). Moi file trong src/migrations chay 1 lan theo thu tu ten;
+ * ten file da chay luu trong bang SequelizeMeta nen khoi dong lai khong chay lap.
+ */
+
 import { Umzug, SequelizeStorage } from "umzug";
 import { pathToFileURL } from "url";
 import { fileURLToPath } from "url";
@@ -8,6 +13,7 @@ import { logger } from "./logger.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(__dirname, "../migrations");
 
+/** Tim file migration, nap dong (ESM) va goi up/down voi queryInterface cua Sequelize */
 export const migrator = new Umzug({
   migrations: {
     glob: `${migrationsDir}/*.js`,
@@ -24,6 +30,7 @@ export const migrator = new Umzug({
     }),
   },
   context: sequelize.getQueryInterface(),
+  // Ghi lai migration da chay vao bang SequelizeMeta
   storage: new SequelizeStorage({ sequelize }),
   // umzug ghi ban ghi dang object -> chuyen sang logger chung (info/debug da co log tong o runMigrations)
   logger: {
@@ -34,6 +41,7 @@ export const migrator = new Umzug({
   },
 });
 
+/** Chay cac migration chua chay (goi luc khoi dong, trong syncModels) */
 export const runMigrations = async () => {
   const pending = await migrator.pending();
   if (pending.length > 0) {

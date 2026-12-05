@@ -1,3 +1,8 @@
+/**
+ * Tra / thu no (dung chung cho API va tro ly AI): cong don so da tra, co vi thi tao giao dich tru / cong tien,
+ * du tien thi chuyen trang thai da tra.
+ */
+
 import { Debt, Wallet } from "../models/index.js";
 import { getUserBaseCurrency } from "./currencyService.js";
 import { badRequest, notFoundError, forbiddenError } from "../utils/errors.js";

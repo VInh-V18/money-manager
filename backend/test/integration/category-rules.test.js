@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Quy tac phan loai — chuan hoa, Quy tac phan loai — CRUD + khop, Quy tac phan loai — tu hoc tu lua chon cua nguoi dung, Quy tac phan loai — ap dung cho giao dich chua co danh muc, Quy tac phan loai — nhap sao ke.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/category-rules.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet, createCategory, today } from "../helpers/factory.js";
 import { sequelize, CategoryRule, Transaction } from "../../src/models/index.js";

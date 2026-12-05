@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Dang ky thiet bi nhan thong bao day, Gui Web Push, Gui FCM (app dien thoai).
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/push.test.js
+ */
+
 import crypto from "node:crypto";
 import { describe, it, expect, afterAll, afterEach, beforeEach, vi } from "vitest";
 import webpush from "web-push";

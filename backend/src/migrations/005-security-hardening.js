@@ -1,3 +1,9 @@
+/**
+ * Migration 005: tang cuong bao mat - dem so lan nhap OTP sai, xoay vong refresh token (previousToken, rotatedAt),
+ * chong dung lai ma TOTP (twoFactorLastStep), rollover ngan sach khong cong don, trang thai FAILED_2FA
+ * trong lich su dang nhap; vo hieu moi OTP cu (truoc day luu ban ro).
+ */
+
 import { DataTypes } from "sequelize";
 
 const ensureColumn = async (qi, table, column, spec) => {

@@ -1,3 +1,8 @@
+/**
+ * Phat hien khoan thu / chi lap lai tu lich su giao dich (vd Netflix moi thang, tien nha) de goi y tao
+ * chi phi co dinh. Gom giao dich theo mo ta da chuan hoa, doan chu ky va so tien thuong gap.
+ */
+
 import { Op } from "sequelize";
 import { Category, FixedExpense, RecurringDismissal, Transaction, Wallet } from "../models/index.js";
 import { addDays, daysBetween, formatDate, parseDateOnly, today } from "../utils/date.js";
@@ -21,12 +26,14 @@ const PATTERNS = [
   { frequency: "monthly", min: 26, max: 35, intervalDays: 30, label: "hàng tháng" },
 ];
 
+/** Trung vi (it bi anh huong boi gia tri bat thuong hon trung binh) */
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 
+/** Gia tri xuat hien nhieu nhat */
 const mostCommon = (values) => {
   const counts = new Map();
   for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
@@ -46,6 +53,7 @@ const nextExpected = (lastDate, pattern) => {
   return formatDate(addDays(parseDateOnly(lastDate), pattern.intervalDays));
 };
 
+/** Khoa nhan dien 1 nhom giao dich lap lai: "<loai>:<mo ta chuan hoa>" */
 const keyOf = (type, normalized) => `${type}:${normalized}`;
 
 /**
@@ -173,6 +181,7 @@ export const detectRecurring = async (userId, options = {}) => {
   return suggestions.sort((a, b) => b.confidence - a.confidence || b.monthlyEstimate - a.monthlyEstimate);
 };
 
+/** Nguoi dung bam "Bo qua" goi y -> luu lai de khong goi y nua */
 export const dismissSuggestion = async (userId, key) => {
   await RecurringDismissal.findOrCreate({ where: { userId, key }, defaults: { userId, key } });
   return true;

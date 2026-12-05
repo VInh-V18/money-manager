@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Telegram — webhook + lien ket, Telegram — nhap nhanh + lenh, Telegram — kenh thong bao.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/telegram.test.js
+ */
+
 import { describe, it, expect, afterAll, beforeAll, beforeEach, afterEach } from "vitest";
 import { api, createUser, createWallet, createCategory, today } from "../helpers/factory.js";
 import { sequelize, TelegramAccount, Transaction, AiPendingAction } from "../../src/models/index.js";

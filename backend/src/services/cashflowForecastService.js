@@ -1,3 +1,9 @@
+/**
+ * Du bao dong tien N ngay toi (7-90): bat dau tu tong so du hien tai, tru / cong cac khoan co lich
+ * (chi phi co dinh, no den han) va muc chi tieu trung binh hang ngay; tra ve so du tung ngay,
+ * diem thap nhat va ngay co the bi am.
+ */
+
 import { Op } from "sequelize";
 import { Debt, FixedExpense, Transaction, Wallet } from "../models/index.js";
 import { addDays, computeNextDueDate, formatDate, parseDateOnly, today } from "../utils/date.js";
@@ -15,6 +21,7 @@ import { detectRecurring, normalizeDescription } from "./recurringService.js";
  */
 
 const shift = (dateStr, days) => formatDate(addDays(parseDateOnly(dateStr), days));
+/** Ngay trong thang cua chuoi "YYYY-MM-DD" */
 const dayOfMonth = (dateStr) => Number(String(dateStr).slice(8, 10)) || null;
 
 /** Cac ky den han cua chi co dinh trong [from, to] */
@@ -86,6 +93,7 @@ export const forecastCashflow = async (userId, { days = 60 } = {}) => {
     Transaction.min("transactionDate", { where: { userId } }),
   ]);
   const walletById = new Map(wallets.map((w) => [w.id, w]));
+  // Quy doi so tien cua 1 vi ve tien te chinh (null neu chua co ty gia)
   const toBase = (amount, walletId) => {
     const currency = walletById.get(walletId)?.currency || baseCurrency;
     return convertWithRates(rates, amount, currency, baseCurrency)?.amount ?? null;

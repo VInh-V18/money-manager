@@ -1,3 +1,5 @@
+/** Migration 004: tro ly AI dang agent - them cot metadata (model, tool da dung...) cho ai_chat_messages. */
+
 import { DataTypes } from "sequelize";
 
 // Bang ai_pending_actions moi duoc sequelize.sync() tao tu dong.

@@ -28,6 +28,7 @@ const registerFailedAttempt = async (userId) => {
   return false;
 };
 
+/** Tai khoan dang bi khoa tam (sai mat khau / ma 2FA qua nhieu lan) -> tu choi dang nhap */
 export const assertNotLocked = (user) => {
   if (user.lockedUntil && user.lockedUntil > new Date()) {
     throw unauthorizedError("Tài khoản đang bị khóa tạm thời. Vui lòng thử lại sau");

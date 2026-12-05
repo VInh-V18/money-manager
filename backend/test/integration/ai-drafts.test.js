@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): LLM nhan anh, Ban nhap tu giong noi / go nhanh, Ban nhap tu anh hoa don.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/ai-drafts.test.js
+ */
+
 import { describe, it, expect, afterAll, afterEach } from "vitest";
 import { api, createUser, createWallet, createCategory, today } from "../helpers/factory.js";
 import { sequelize, Transaction, StoredFile, AiPendingAction } from "../../src/models/index.js";

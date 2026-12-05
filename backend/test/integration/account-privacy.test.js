@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Tai toan bo du lieu (ZIP), Xoa tai khoan.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/account-privacy.test.js
+ */
+
 import crypto from "crypto";
 import JSZip from "jszip";
 import { describe, it, expect, afterAll } from "vitest";

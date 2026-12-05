@@ -1,5 +1,13 @@
+/**
+ * Doc va chuan hoa bien moi truong (.env) MOT lan cho toan backend.
+ * Noi duy nhat doc process.env cho cau hinh: file khac `import env from "../config/env.js"`.
+ * Thieu JWT_ACCESS_SECRET / JWT_REFRESH_SECRET thi dung khoi dong (khong dung gia tri mac dinh doan duoc).
+ * Danh sach day du va y nghia tung bien: backend/.env.example.
+ */
+
 import crypto from "crypto";
 import dotenv from "dotenv";
+// Nap file .env (neu co) vao process.env; quiet: khong in thong bao
 dotenv.config({ quiet: true });
 
 /**
@@ -11,9 +19,11 @@ dotenv.config({ quiet: true });
 export const APP_TIMEZONE = (process.env.APP_TIMEZONE || "Asia/Ho_Chi_Minh").trim();
 process.env.TZ = APP_TIMEZONE;
 
+// Doc 1 bien dang chuoi da cat khoang trang; rong thi dung fallback
 const t = (key, fallback = "") =>
   (process.env[key] || fallback).trim();
 
+// Cau hinh da ep kieu (so, boolean, mang). Dung env.X thay vi process.env.X.
 const env = {
   APP_TIMEZONE,
   /** Origin duoc goi API/socket. Production chi dung CLIENT_URLS; dev them localhost. */
@@ -21,47 +31,54 @@ const env = {
     const dev = this.NODE_ENV === "production" ? [] : ["http://localhost:5173", "http://127.0.0.1:5173"];
     return new Set([...this.CLIENT_URLS, ...dev]);
   },
-  PORT: Number(t("PORT")) || 5001,
-  NODE_ENV: t("NODE_ENV") || "development",
-  API_PUBLIC_URL: t("API_PUBLIC_URL"),
-  CLIENT_URL: t("CLIENT_URL") || "http://localhost:5173",
+  // ===== May chu / CORS =====
+  PORT: Number(t("PORT")) || 5001,  // cong HTTP cua API
+  NODE_ENV: t("NODE_ENV") || "development",  // development | test | production
+  API_PUBLIC_URL: t("API_PUBLIC_URL"),  // dia chi cong khai cua API: link trong email, webhook, OAuth redirect
+  CLIENT_URL: t("CLIENT_URL") || "http://localhost:5173",  // dia chi frontend chinh: link trong email, trang dich sau OAuth
+  // Cac origin frontend duoc goi API (CORS, socket, passkey), cach nhau dau phay
   CLIENT_URLS: (t("CLIENT_URLS") || t("CLIENT_URL") || "http://localhost:5173,http://127.0.0.1:5173")
     .split(",")
     .map((url) => url.trim())
     .filter(Boolean),
 
+  // ===== MySQL =====
   DB_HOST: t("DB_HOST") || "localhost",
   DB_PORT: Number(t("DB_PORT")) || 3306,
   DB_NAME: t("DB_NAME") || "money_manager",
   DB_USER: t("DB_USER") || "root",
   DB_PASSWORD: t("DB_PASSWORD"),
-  DB_SSL: t("DB_SSL") || "false",
+  DB_SSL: t("DB_SSL") || "false",  // "true": ket noi DB qua TLS
   /** CA cua MySQL de xac minh chung chi (PEM, base64 PEM hoac duong dan file) */
   DB_SSL_CA: t("DB_SSL_CA"),
-  DB_SYNC_ALTER: t("DB_SYNC_ALTER") || "false",
-  DB_SYNC_FORCE: t("DB_SYNC_FORCE") || "false",
+  DB_SYNC_ALTER: t("DB_SYNC_ALTER") || "false",  // khong con tac dung: syncModels luon sync({ alter: false }), doi cot bang migration
+  DB_SYNC_FORCE: t("DB_SYNC_FORCE") || "false",  // "true": XOA va tao lai moi bang - mat het du lieu
 
+  // ===== Dang nhap (JWT) =====
   // No fallback — app must fail fast if these are missing
   JWT_ACCESS_SECRET: t("JWT_ACCESS_SECRET"),
   JWT_REFRESH_SECRET: t("JWT_REFRESH_SECRET"),
   // Separate secret for 2FA challenge tokens prevents token-confusion attacks
   // (a 2FA challenge token cannot be used as an access token)
   JWT_2FA_SECRET: t("JWT_2FA_SECRET"),
-  JWT_ACCESS_EXPIRES_IN: t("JWT_ACCESS_EXPIRES_IN") || "15m",
-  JWT_REFRESH_EXPIRES_IN: t("JWT_REFRESH_EXPIRES_IN") || "7d",
+  JWT_ACCESS_EXPIRES_IN: t("JWT_ACCESS_EXPIRES_IN") || "15m",  // access token song ngan; het han thi frontend tu refresh
+  JWT_REFRESH_EXPIRES_IN: t("JWT_REFRESH_EXPIRES_IN") || "7d",  // refresh token (cookie httpOnly) = do dai 1 phien dang nhap
 
+  // ===== Email (SMTP) =====
   MAIL_HOST: t("MAIL_HOST") || "smtp.gmail.com",
-  MAIL_PORT: Number(t("MAIL_PORT")) || 587,
-  MAIL_USER: t("MAIL_USER"),
-  MAIL_PASS: t("MAIL_PASS"),
+  MAIL_PORT: Number(t("MAIL_PORT")) || 587,  // 465 = SSL, 587 = STARTTLS
+  MAIL_USER: t("MAIL_USER"),  // tai khoan SMTP; de trong = khong gui email
+  MAIL_PASS: t("MAIL_PASS"),  // mat khau ung dung (Gmail: App Password)
   MAIL_FROM_NAME: t("MAIL_FROM_NAME") || "Money Manager",
   // Bat buoc xac thuc email khi dang ky. Mac dinh: bat neu da cau hinh SMTP.
   REQUIRE_EMAIL_VERIFICATION: t("REQUIRE_EMAIL_VERIFICATION")
     ? t("REQUIRE_EMAIL_VERIFICATION") === "true"
     : Boolean(t("MAIL_USER") && t("MAIL_PASS")),
 
+  // ===== AI (Gemini) =====
   GEMINI_API_KEY: t("GEMINI_API_KEY"),
   GEMINI_MODEL: t("GEMINI_MODEL") || "gemini-2.5-flash",
+  // Model du phong lan luot thu khi model chinh qua tai / het han muc
   GEMINI_FALLBACK_MODELS: (t("GEMINI_FALLBACK_MODELS") || "gemini-2.5-flash-lite,gemini-2.0-flash")
     .split(",")
     .map((m) => m.trim())
@@ -73,12 +90,13 @@ const env = {
   OPENAI_BASE_URL: t("OPENAI_BASE_URL") || "https://api.openai.com/v1",
   OPENAI_API_KEY: t("OPENAI_API_KEY"),
   OPENAI_MODEL: t("OPENAI_MODEL") || "gpt-4o-mini",
-  AI_MAX_STEPS: Number(t("AI_MAX_STEPS")) || 6,
-  AI_DAILY_MESSAGE_LIMIT: Number(t("AI_DAILY_MESSAGE_LIMIT")) || 100,
+  AI_MAX_STEPS: Number(t("AI_MAX_STEPS")) || 6,  // so vong goi tool toi da cho 1 cau hoi
+  AI_DAILY_MESSAGE_LIMIT: Number(t("AI_DAILY_MESSAGE_LIMIT")) || 100,  // so tin nhan AI moi nguoi / ngay
   /** Bao cao email dinh ky: AI viet nhan xet (false -> nhan xet theo quy tac, khong ton token) */
   REPORT_EMAIL_AI: t("REPORT_EMAIL_AI") !== "false",
-  AI_REQUEST_TIMEOUT_MS: Number(t("AI_REQUEST_TIMEOUT_MS")) || 60000,
+  AI_REQUEST_TIMEOUT_MS: Number(t("AI_REQUEST_TIMEOUT_MS")) || 60000,  // het thoi gian cho 1 lan goi LLM
 
+  // Co Redis -> dung chung cache, hang doi job (BullMQ), gioi han tan suat giua cac instance
   REDIS_URL: t("REDIS_URL"),
 
   // Ty gia (goc USD). Mac dinh API cong khai khong can key; co the tro sang nguon khac cung dinh dang.
@@ -116,11 +134,13 @@ const env = {
   TELEGRAM_API_BASE: t("TELEGRAM_API_BASE") || "https://api.telegram.org",
   /** /api/docs (Swagger UI) + /api/docs/openapi.json: mac dinh bat ngoai production */
   API_DOCS: t("API_DOCS") ? t("API_DOCS") === "true" : (process.env.NODE_ENV || "development") !== "production",
-  APP_VERSION: t("APP_VERSION") || t("RENDER_GIT_COMMIT").slice(0, 12) || "dev",
+  APP_VERSION: t("APP_VERSION") || t("RENDER_GIT_COMMIT").slice(0, 12) || "dev",  // tra ve trong /api/health (Render tu dat RENDER_GIT_COMMIT)
 
+  // ===== Upload =====
   UPLOAD_DIR: t("UPLOAD_DIR") || "uploads",
-  MAX_FILE_SIZE: Number(t("MAX_FILE_SIZE")) || 5 * 1024 * 1024,
+  MAX_FILE_SIZE: Number(t("MAX_FILE_SIZE")) || 5 * 1024 * 1024,  // 5 MB moi file
 
+  // ===== Dang nhap OAuth (de trong = an nut dang nhap tuong ung) =====
   GOOGLE_CLIENT_ID: t("GOOGLE_CLIENT_ID"),
   GOOGLE_CLIENT_SECRET: t("GOOGLE_CLIENT_SECRET"),
   FACEBOOK_CLIENT_ID: t("FACEBOOK_CLIENT_ID"),

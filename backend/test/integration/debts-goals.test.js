@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Tra no, Muc tieu tiet kiem.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/debts-goals.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet, balanceOf, parallel, today } from "../helpers/factory.js";
 import { sequelize, Debt, FinancialGoal } from "../../src/models/index.js";

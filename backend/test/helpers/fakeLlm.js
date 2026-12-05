@@ -5,6 +5,7 @@
 export const createScriptedLlm = (script) => {
   const calls = [];
   let i = 0;
+  // Moi lan AI duoc goi: ghi lai request (de test kiem tra prompt / tool) va tra buoc tiep theo trong kich ban
   const generate = async (req) => {
     calls.push({ ...req, messages: structuredClone(req.messages) });
     const step = script[Math.min(i, script.length - 1)];

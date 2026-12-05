@@ -1,12 +1,17 @@
+/**
+ * Schema zod cho API nhap sao ke ngan hang (xem truoc, ghi): kiem tra va ep kieu du lieu dau vao.
+ * Gan vao route bang validate(schema) (middlewares/validateMiddleware.js); cung la nguon sinh tai lieu OpenAPI.
+ */
+
 import { z } from "zod";
 import { boolish, dateOnly, money } from "./common.js";
 
-export const statementPreviewSchema = z.object({
+export const statementPreviewSchema = z.object({  // POST /api/imports/statement/preview
   walletId: z.coerce.number().int().positive(),
   useAi: boolish().optional().default(false),
 });
 
-export const statementCommitSchema = z.object({
+export const statementCommitSchema = z.object({  // POST /api/imports/statement/commit
   walletId: z.coerce.number().int().positive(),
   bank: z.string().trim().max(20).optional().nullable(),
   rows: z

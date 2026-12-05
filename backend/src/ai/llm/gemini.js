@@ -12,6 +12,7 @@ import { LlmError, RETRYABLE_STATUS, combineSignals, withModelFallback } from ".
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 
+/** Doi lich su chat chung cua app -> dinh dang "contents" cua Gemini (user / model / functionCall / functionResponse) */
 export const toGeminiContents = (messages) => {
   const contents = [];
   for (const msg of messages) {
@@ -42,11 +43,13 @@ export const toGeminiContents = (messages) => {
   return contents;
 };
 
+/** Danh sach tool -> functionDeclarations cua Gemini */
 export const toGeminiTools = (tools) =>
   tools?.length
     ? [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters })) }]
     : undefined;
 
+/** Adapter Gemini: generate() goi API (stream neu co onTextDelta), model chinh qua tai thi thu lan luot model du phong */
 export const createGeminiProvider = ({ apiKey, model, fallbackModels = [], timeoutMs = 60000, fetchImpl = fetch }) => {
   const models = [...new Set([model, ...fallbackModels].filter(Boolean))];
 

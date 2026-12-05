@@ -1,3 +1,8 @@
+/**
+ * Chi phi co dinh lap lai: tim khoan den han (nextDueDate <= hom nay), tao giao dich tu dong (autoDeduct)
+ * hoac chi nhac, nhac truoc remindDaysBefore ngay, roi dua nextDueDate sang ky sau. Job nen goi hang ngay.
+ */
+
 import { Op } from "sequelize";
 import { FixedExpense, Notification, Wallet } from "../models/index.js";
 import { jsonFieldEquals } from "../utils/sqlJson.js";
@@ -46,6 +51,7 @@ export const firstDueOnOrAfter = ({ startDate, frequency, customIntervalDays }, 
   return due;
 };
 
+/** Xu ly moi khoan den han (cua 1 nguoi neu truyen userId, khong thi tat ca). Tra so giao dich da tao / canh bao. */
 export const generateDueFixedExpenses = async (userId = null) => {
   const todayStr = formatDate(today());
   const where = {

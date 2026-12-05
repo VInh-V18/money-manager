@@ -1,3 +1,8 @@
+/**
+ * Diem nap tat ca model Sequelize: dinh nghia moi bang, noi quan he (associations.js) roi export tung model.
+ * Noi khac chi can `import { User, Wallet, ... } from "../models/index.js"`.
+ */
+
 import sequelize from "../config/database.js";
 import UserModel from "./User.js";
 import RefreshTokenModel from "./RefreshToken.js";
@@ -91,12 +96,14 @@ const DEFINERS = [
   NetWorthSnapshotModel,
 ];
 
+// Goi tung ham dinh nghia voi ket noi chung -> { User: Model, Wallet: Model, ... }
 const models = Object.fromEntries(
   DEFINERS.map((define) => {
     const model = define(sequelize);
     return [model.name, model];
   })
 );
+// Noi quan he (hasMany/belongsTo) sau khi moi model da ton tai
 defineAssociations(models);
 
 export const {

@@ -1,3 +1,7 @@
+/**
+ * Kiem thu don vi (unit, ham thuan; bo test van can DB vi global-setup tao schema): Gemini adapter, OpenAI-compatible adapter (OpenAI / Ollama / OpenRouter).
+ */
+
 import { describe, it, expect, vi } from "vitest";
 import { createGeminiProvider, toGeminiContents } from "../../src/ai/llm/gemini.js";
 import { createOpenAiProvider } from "../../src/ai/llm/openai.js";

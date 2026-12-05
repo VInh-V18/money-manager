@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): AI tools.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/ai-tools.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { createUser, createWallet, createCategory, balanceOf, today } from "../helpers/factory.js";
 import { executeToolCall } from "../../src/ai/tools/index.js";

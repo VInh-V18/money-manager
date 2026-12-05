@@ -1,3 +1,7 @@
+/**
+ * Kiem thu don vi (unit, ham thuan; bo test van can DB vi global-setup tao schema): Mui gio ung dung.
+ */
+
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "child_process";
 import path from "path";

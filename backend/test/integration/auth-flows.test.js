@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Dang ky & xac thuc email, OTP quen mat khau, Dang nhap 2 buoc (2FA), Refresh token xoay vong, Khoa tai khoan khi sai mat khau, OAuth....
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/auth-flows.test.js
+ */
+
 import { describe, it, expect, afterAll, vi, beforeEach } from "vitest";
 import * as OTPAuth from "otpauth";
 

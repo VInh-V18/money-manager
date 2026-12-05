@@ -1,3 +1,8 @@
+/**
+ * Bang notifications: thong bao trong app (chuong). Tao qua notificationService.createNotification, kem day
+ * qua socket / Web Push / email tuy cai dat cua nguoi dung.
+ */
+
 import { DataTypes } from "sequelize";
 import { NOTIFICATION_TYPES } from "./NotificationPreference.js";
 

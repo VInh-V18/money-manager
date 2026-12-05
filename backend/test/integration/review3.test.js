@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Ra soat 3 — idempotency key trong so chung, Ra soat 3 — chuyen tien khac loai tien, Ra soat 3 — nhap sao ke .xlsx bat thuong, Ra soat 3 — cache bao cao khong phinh bo nho.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/review3.test.js
+ */
+
 import JSZip from "jszip";
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { api, createUser, createWallet, today } from "../helpers/factory.js";

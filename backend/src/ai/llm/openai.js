@@ -5,6 +5,7 @@
 import { readSseStream } from "./sse.js";
 import { LlmError, RETRYABLE_STATUS, combineSignals, withModelFallback } from "./errors.js";
 
+/** Doi lich su chat chung -> messages chuan OpenAI (system, user, assistant + tool_calls, tool) */
 export const toOpenAiMessages = (system, messages) => {
   const out = [];
   if (system) out.push({ role: "system", content: system });
@@ -38,6 +39,7 @@ export const toOpenAiMessages = (system, messages) => {
   return out;
 };
 
+/** Adapter cho moi API tuong thich OpenAI (/chat/completions), ho tro stream va goi tool */
 export const createOpenAiProvider = ({ baseUrl, apiKey, model, timeoutMs = 60000, fetchImpl = fetch }) => {
   const url = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
 

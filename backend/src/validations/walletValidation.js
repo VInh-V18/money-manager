@@ -1,8 +1,14 @@
+/**
+ * Schema zod cho API vi (tao/sua, chuyen tien, doi soat, thanh vien vi chung): kiem tra va ep kieu du lieu dau vao.
+ * Gan vao route bang validate(schema) (middlewares/validateMiddleware.js); cung la nguon sinh tai lieu OpenAPI.
+ */
+
 import { z } from "zod";
 import { money, moneyNonNegative, boolish, dateOnly } from "./common.js";
 import { MAX_AMOUNT } from "../utils/money.js";
 import { currencyCode } from "./currencyValidation.js";
 
+// Cac loai vi tao duoc qua API
 const walletTypeEnum = z.enum([
   "cash",
   "bank",
@@ -12,7 +18,7 @@ const walletTypeEnum = z.enum([
   "other",
 ]);
 
-export const createWalletSchema = z.object({
+export const createWalletSchema = z.object({  // POST /api/wallets
   name: z.string().min(1, "Vui lòng nhập tên ví").max(100),
   type: walletTypeEnum.default("cash"),
   initialBalance: moneyNonNegative("Số dư không được âm").default(0),
@@ -24,7 +30,7 @@ export const createWalletSchema = z.object({
   excludeFromTotal: boolish().default(false),
 });
 
-export const updateWalletSchema = z.object({
+export const updateWalletSchema = z.object({  // PUT /api/wallets/:id
   name: z.string().min(1).max(100).optional(),
   type: walletTypeEnum.optional(),
   currency: currencyCode().optional(),
@@ -36,7 +42,7 @@ export const updateWalletSchema = z.object({
   excludeFromTotal: boolish().optional(),
 });
 
-export const transferWalletSchema = z
+export const transferWalletSchema = z  // POST /api/wallets/transfer
   .object({
     fromWalletId: z.coerce.number().int().positive(),
     toWalletId: z.coerce.number().int().positive(),
@@ -53,7 +59,7 @@ export const transferWalletSchema = z
   });
 
 /** Doi soat: so du thuc te co the am (the tin dung, vi no) */
-export const reconcileWalletSchema = z.object({
+export const reconcileWalletSchema = z.object({  // POST /api/wallets/:id/reconcile
   actualBalance: z.coerce
     .number()
     .min(-MAX_AMOUNT, "Số dư quá lớn")
@@ -65,9 +71,9 @@ export const reconcileWalletSchema = z.object({
   date: dateOnly().optional(),
 });
 
-export const inviteMemberSchema = z.object({
+export const inviteMemberSchema = z.object({  // POST /api/wallets/:id/members
   email: z.string().trim().toLowerCase().email("Email không hợp lệ").max(255),
   role: z.enum(["editor", "viewer"]).default("editor"),
 });
 
-export const memberRoleSchema = z.object({ role: z.enum(["editor", "viewer"]) });
+export const memberRoleSchema = z.object({ role: z.enum(["editor", "viewer"]) });  // PATCH /api/wallets/:id/members/:memberId

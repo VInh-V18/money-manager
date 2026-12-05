@@ -34,10 +34,12 @@ export const parseCsvRecords = (text) => {
   let line = 1;
   let recordLine = 1;
 
+  // Ket thuc 1 o: dua vao dong hien tai
   const endCell = () => {
     cells.push(cell);
     cell = "";
   };
+  // Ket thuc 1 dong: bo dong trong, nho so dong bat dau de bao loi chinh xac
   const endRecord = () => {
     endCell();
     if (cells.some((c) => c.trim() !== "")) records.push({ cells, line: recordLine });
@@ -82,6 +84,7 @@ const unescapeCsvText = (value) => {
   return /^'[=+\-@\t\r]/.test(text) ? text.slice(1) : text;
 };
 
+/** CSV -> mang object theo ten cot (dong dau la tieu de, ten cot chu thuong) */
 export const parseCsv = (text) => {
   const records = parseCsvRecords(text);
   if (records.length < 2) return [];
@@ -97,6 +100,7 @@ export const parseCsv = (text) => {
   );
 };
 
+/** "income" / "thu" / "thu nhap" -> income; "expense" / "chi" / "chi tieu" -> expense; khac -> null */
 export const parseTransactionType = (value) => {
   const normalized = String(value || "").trim().toLowerCase();
   if (["income", "thu", "thu nhap", "thu nhập"].includes(normalized)) return "income";
@@ -183,6 +187,7 @@ export const parseCsvDate = (value) => {
   return isValidDateOnly(iso) ? iso : null;
 };
 
+/** "H:mm" hoac "HH:mm:ss" -> "HH:mm:ss"; gio khong hop le -> null */
 export const parseCsvTime = (value) => {
   const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(value ?? "").trim());
   if (!match) return null;

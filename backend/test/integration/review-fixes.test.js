@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): #3 Phan quyen quan tri, Schema cap nhat khong ghi de gia tri mac dinh (loi do zod v4), #5 Lich chi co dinh, #7 Kiem tra quyen so huu khoa ngoai, #18 Ngan sach nghiem ngat + #22 danh muc con, #15 Rollover ngan sach tuan....
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/review-fixes.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import {
   api,

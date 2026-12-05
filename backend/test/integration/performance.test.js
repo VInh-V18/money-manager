@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Index khai bao trong model luon co tren DB that, Phan trang cursor (keyset) cho giao dich.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/performance.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet } from "../helpers/factory.js";
 import { sequelize, Transaction } from "../../src/models/index.js";

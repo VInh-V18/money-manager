@@ -7,8 +7,10 @@ import env from "../../config/env.js";
 const TIMEOUT_MS = 10_000;
 export const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
 
+/** Da dat TELEGRAM_BOT_TOKEN chua */
 export const telegramConfigured = () => Boolean(env.TELEGRAM_BOT_TOKEN);
 
+/** Loi tu Bot API cua Telegram (kem ma loi de xu ly rieng, vd 403 = nguoi dung da chan bot) */
 export class TelegramApiError extends Error {
   /** @param {string} message @param {number} code */
   constructor(message, code) {

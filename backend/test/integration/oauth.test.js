@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Dang nhap Google, Dang nhap GitHub.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/oauth.test.js
+ */
+
 import { describe, it, expect, afterAll, afterEach, beforeAll, vi } from "vitest";
 import * as OTPAuth from "otpauth";
 import { api, createUser } from "../helpers/factory.js";

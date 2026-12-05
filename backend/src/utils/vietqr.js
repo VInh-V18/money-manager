@@ -50,19 +50,22 @@ export const VIETQR_BANKS = [
   { bin: "963388", code: "TIMO", name: "Timo" },
 ];
 
+/** Tim ngan hang theo ma BIN (null neu khong co trong danh sach) */
 export const bankByBin = (/** @type {string} */ bin) => VIETQR_BANKS.find((b) => b.bin === bin) || null;
 
 /** CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) - EMVCo muc 63 @param {string} input */
 export const crc16ccitt = (input) => {
+  // Gia tri khoi tao theo chuan CRC-16/CCITT-FALSE
   let crc = 0xffff;
   for (const byte of Buffer.from(input, "utf8")) {
+    // Dua tung byte vao 8 bit cao, roi dich tung bit va XOR voi da thuc 0x1021
     crc ^= byte << 8;
     for (let i = 0; i < 8; i += 1) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
   }
   return crc.toString(16).toUpperCase().padStart(4, "0");
 };
 
-/** @param {string} id @param {string} value */
+/** 1 truong TLV: ma (2 so) + do dai byte cua gia tri (2 so) + gia tri @param {string} id @param {string} value */
 const tlv = (id, value) => `${id}${String(Buffer.byteLength(value, "utf8")).padStart(2, "0")}${value}`;
 
 /**
@@ -86,8 +89,11 @@ export const buildVietQrPayload = ({ bin, accountNumber, amount = null, message 
   if (!/^\d{6}$/.test(bin)) throw new Error("Mã BIN ngân hàng phải gồm 6 chữ số");
   const account = String(accountNumber).replace(/\s+/g, "");
   if (!/^[0-9A-Za-z]{4,19}$/.test(account)) throw new Error("Số tài khoản không hợp lệ");
+  // Co so tien -> QR "dong" (12): nguoi quet khong sua duoc so tien; khong co -> QR "tinh" (11)
   const hasAmount = amount !== null && amount !== undefined && Number(amount) > 0;
+  // Nguoi nhan: BIN ngan hang + so tai khoan
   const beneficiary = tlv("00", bin) + tlv("01", account);
+  // Truong 38: dinh danh NAPAS (A000000727) + nguoi nhan + dich vu chuyen nhanh toi tai khoan (QRIBFTTA)
   const merchant = tlv("00", "A000000727") + tlv("01", beneficiary) + tlv("02", "QRIBFTTA");
   const note = sanitizeQrMessage(message);
   let payload =
@@ -98,6 +104,7 @@ export const buildVietQrPayload = ({ bin, accountNumber, amount = null, message 
     (hasAmount ? tlv("54", String(Math.round(Number(amount)))) : "") +
     tlv("58", "VN") +
     (note ? tlv("62", tlv("08", note)) : "");
+  // Truong CRC (63, dai 04) duoc tinh tren toan bo chuoi ke ca "6304" roi noi vao cuoi
   payload += "6304";
   return payload + crc16ccitt(payload);
 };

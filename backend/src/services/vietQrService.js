@@ -16,6 +16,7 @@ export const MAX_BANK_ACCOUNTS = 10;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // bo I, O, 0, 1 de doc khong nham
 export const PAYMENT_CODE_RE = /MM([A-HJ-NP-Z2-9]{6})/gi;
 
+/** Danh sach ngan hang ho tro VietQR (ma BIN, ten) */
 export const listBanks = () => VIETQR_BANKS;
 
 /** @param {any} a */

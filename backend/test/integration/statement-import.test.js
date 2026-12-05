@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Nhap sao ke ngan hang / vi.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/statement-import.test.js
+ */
+
 import { describe, it, expect, afterAll, afterEach } from "vitest";
 import ExcelJS from "exceljs";
 import { api, createUser, createWallet, createCategory, balanceOf } from "../helpers/factory.js";

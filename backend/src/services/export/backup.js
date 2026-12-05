@@ -71,6 +71,7 @@ export const exportUserBackupJson = async (user) => {
   };
 };
 
+/** Chi chep cac truong cho phep tu ban sao luu (khong de file JSON tu dat userId, id...) */
 const pickFields = (source, fields, extra = {}) => {
   const output = { ...extra };
   for (const field of fields) {
@@ -177,6 +178,7 @@ export const restoreUserBackupJson = async (userId, backup, { fingerprint, ipAdd
   }
 
   const data = backup.data;
+  // Chi khoi phuc ban ghi con song (bo ban ghi da xoa mem va du lieu khong phai object)
   const alive = (rows) => (Array.isArray(rows) ? rows.filter((r) => r && typeof r === "object" && !r.deletedAt) : []);
   const sourceWallets = alive(data.wallets);
   const sourceCategories = alive(data.categories);

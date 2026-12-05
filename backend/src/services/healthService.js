@@ -1,3 +1,5 @@
+/** Kiem tra suc khoe he thong cho /api/health/ready va trang quan tri: DB, migration, Redis, job nen. */
+
 import env from "../config/env.js";
 import { sequelize } from "../models/index.js";
 import { migrator } from "../utils/migrator.js";
@@ -5,6 +7,7 @@ import { pingRedis, isRedisConfigured } from "../libs/redis.js";
 import { getJobsHealth } from "../jobs/jobRunner.js";
 import { withTimeout } from "../utils/async.js";
 
+/** Chay 1 phep kiem tra, do thoi gian; loi thi tra { ok: false, error } thay vi nem loi */
 const timed = async (fn) => {
   const started = Date.now();
   try {

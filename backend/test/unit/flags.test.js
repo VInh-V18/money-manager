@@ -1,3 +1,7 @@
+/**
+ * Kiem thu don vi (unit, ham thuan; bo test van can DB vi global-setup tao schema): toBool (cot BOOLEAN tu raw query).
+ */
+
 import { describe, it, expect } from "vitest";
 import { toBool } from "../../src/utils/flags.js";
 

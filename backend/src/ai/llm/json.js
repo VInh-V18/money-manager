@@ -1,3 +1,5 @@
+/** Goi LLM "mot phat" va lay JSON tu cau tra loi (phan loai, doc hoa don, tach cau nhap giao dich). */
+
 import { getLlmProvider, isAiConfigured } from "./index.js";
 
 /**

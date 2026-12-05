@@ -7,6 +7,7 @@
 import { Wallet, Category } from "../models/index.js";
 import { badRequest, forbiddenError, notFoundError } from "../utils/errors.js";
 
+/** Gia tri co duoc gui len khong (bo qua undefined / null / chuoi rong) */
 const isSet = (v) => v !== undefined && v !== null && v !== "";
 
 /**
@@ -27,6 +28,7 @@ export const findOwnedOrThrow = async (Model, id, userId, { notFound, ...findOpt
   return record;
 };
 
+/** walletId (neu co) phai la vi cua nguoi dung; sai -> 400. Tra ve vi (hoac null neu khong gui). */
 export const assertOwnedWallet = async (userId, walletId, { transaction, label = "Ví" } = {}) => {
   if (!isSet(walletId)) return null;
   const wallet = await Wallet.findOne({ where: { id: walletId, userId }, transaction });
@@ -34,6 +36,7 @@ export const assertOwnedWallet = async (userId, walletId, { transaction, label =
   return wallet;
 };
 
+/** categoryId (neu co) phai la danh muc cua nguoi dung va dung loai thu / chi (neu truyen `type`); sai -> 400. */
 export const assertOwnedCategory = async (userId, categoryId, { type, transaction } = {}) => {
   if (!isSet(categoryId)) return null;
   const category = await Category.findOne({ where: { id: categoryId, userId }, transaction });

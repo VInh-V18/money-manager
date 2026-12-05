@@ -1,5 +1,16 @@
+/**
+ * Migration 001: them cac cot ra doi sau ban dau tien (bao mat dang nhap, 2FA, chong trung giao dich,
+ * canh bao so du thap, the tin dung) cho DB tao tu ban cu.
+ * Quy uoc chung cho thu muc nay (xem utils/migrator.js, models/schema.js):
+ * - moi file chay 1 lan theo thu tu ten, ten da chay luu trong bang SequelizeMeta;
+ * - chi THEM/SUA cho bang DA CO - bang moi do sequelize.sync() tao day du;
+ * - luon kiem tra truoc (cot da co thi bo qua) de chay an toan tren ca DB moi lan DB production cu;
+ * - `down` de hoan tac bang tay khi can, app khong tu goi.
+ */
+
 import { DataTypes } from "sequelize";
 
+/** Them cot neu bang da co ma chua co cot; bang chua ton tai thi bo qua (sync() se tao du cot). */
 const ensureColumn = async (qi, tableName, columnName, definition) => {
   let table;
   try {

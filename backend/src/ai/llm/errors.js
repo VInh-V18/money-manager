@@ -1,7 +1,11 @@
+/** Loi va tien ich dung chung cho cac adapter LLM (Gemini, OpenAI-compatible). */
+
 import { AppError } from "../../utils/errors.js";
 
+// Ma HTTP nen thu lai / doi model du phong: qua tai, het han muc tam thoi, loi may chu
 export const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 
+/** Loi khi goi LLM; retryable = co nen thu lai khong */
 export class LlmError extends AppError {
   constructor(message, statusCode = 502, { retryable = false } = {}) {
     super(message, statusCode);
@@ -9,6 +13,7 @@ export class LlmError extends AppError {
   }
 }
 
+/** Cho ms mili giay, dung som neu request bi huy (signal) */
 export const sleep = (ms, signal) =>
   new Promise((resolve, reject) => {
     const t = setTimeout(resolve, ms);
@@ -18,6 +23,7 @@ export const sleep = (ms, signal) =>
     }, { once: true });
   });
 
+/** Gop "nguoi dung huy" va "het thoi gian cho" thanh 1 AbortSignal */
 export const combineSignals = (signal, timeoutMs) => {
   const signals = [AbortSignal.timeout(timeoutMs)];
   if (signal) signals.push(signal);

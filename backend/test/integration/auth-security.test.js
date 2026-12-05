@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Bao mat xac thuc.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/auth-security.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import jwt from "jsonwebtoken";
 import { api, createUser } from "../helpers/factory.js";

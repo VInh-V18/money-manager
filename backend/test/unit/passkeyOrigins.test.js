@@ -1,3 +1,7 @@
+/**
+ * Kiem thu don vi (unit, ham thuan; bo test van can DB vi global-setup tao schema): Passkey trong app Android (WebView).
+ */
+
 import { describe, it, expect, afterEach } from "vitest";
 import env from "../../src/config/env.js";
 import { androidOriginFromFingerprint, relyingParty } from "../../src/services/passkeyService.js";

@@ -16,6 +16,10 @@ import { mapLimit, startOfDay } from "./shared.js";
 const REPORT_WINDOW_DAYS = { weekly: 3, monthly: 5 };
 const REPORT_CONCURRENCY = 3; // moi nguoi 1 luot goi AI + SMTP
 
+/**
+ * Job gui bao cao email (tuan / thang): chay moi ngay, chi gui trong vai ngay dau sau khi ky ket thuc
+ * (bu cho ngay may chu tat), moi nguoi 1 lan / ky (luu ngay cuoi ky da gui).
+ */
 export const reportEmailJob = (period) => async (refDate = today()) => {
   const range = reportPeriod(period, refDate);
   const daysSinceEnd = Math.round((startOfDay(formatDate(refDate)) - startOfDay(range.to)) / 86_400_000);

@@ -21,6 +21,7 @@ export const isValidDateOnly = (value) => {
   return !Number.isNaN(d.getTime()) && formatDate(d) === value;
 };
 
+/** Hom nay luc 00:00 theo mui gio app (APP_TIMEZONE) */
 export const today = () => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -35,26 +36,26 @@ export const formatDate = (d) => {
   return `${yyyy}-${mm}-${dd}`;
 };
 
-/** @param {DateInput} d @param {number} days */
+/** Cong/tru so ngay (days am = lui ve qua khu) @param {DateInput} d @param {number} days */
 export const addDays = (d, days) => {
   const date = new Date(d);
   date.setDate(date.getDate() + days);
   return date;
 };
 
-/** @param {DateInput} [d] */
+/** Ngay dau thang luc 00:00 @param {DateInput} [d] */
 export const startOfMonth = (d = new Date()) => {
   const date = new Date(d);
   return new Date(date.getFullYear(), date.getMonth(), 1);
 };
 
-/** @param {DateInput} [d] */
+/** Thoi diem cuoi cung cua thang (23:59:59.999 ngay cuoi thang) @param {DateInput} [d] */
 export const endOfMonth = (d = new Date()) => {
   const date = new Date(d);
   return new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
 };
 
-/** @param {DateInput} [d] */
+/** Thu 2 dau tuan luc 00:00 (tuan Viet Nam bat dau tu thu 2) @param {DateInput} [d] */
 export const startOfWeek = (d = new Date()) => {
   const date = new Date(d);
   const day = date.getDay(); // 0 = CN
@@ -64,13 +65,13 @@ export const startOfWeek = (d = new Date()) => {
   return date;
 };
 
-/** @param {DateInput} [d] */
+/** Ngay 1/1 cua nam @param {DateInput} [d] */
 export const startOfYear = (d = new Date()) => {
   const date = new Date(d);
   return new Date(date.getFullYear(), 0, 1);
 };
 
-/** @param {number} year @param {number} monthIndex */
+/** So ngay cua thang (ngay 0 cua thang sau = ngay cuoi thang nay) @param {number} year @param {number} monthIndex */
 const daysInMonth = (year, monthIndex) => new Date(year, monthIndex + 1, 0).getDate();
 
 /** "YYYY-MM-DD" hoac Date -> {y, m (0-11), d} theo lich, khong lech mui gio @param {DateInput} value */
@@ -105,7 +106,7 @@ export const computeNextDueDate = (
   const { y, m, d } = toDateParts(fromDate);
   const base = new Date(y, m, d);
   const anchor = Number(anchorDay) || d;
-  /** @param {number} months */
+  /** Cong `months` thang, giu ngay neo nhung kep ve ngay cuoi thang dich (31 -> 28/29/30) @param {number} months */
   const shiftMonths = (months) => {
     const total = m + months;
     const ty = y + Math.floor(total / 12);

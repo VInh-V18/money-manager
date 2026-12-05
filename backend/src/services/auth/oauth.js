@@ -58,6 +58,7 @@ const oauthProviders = {
   },
 };
 
+/** Cau hinh cua 1 nha cung cap; nem loi neu ten la hoac chua dat client id / secret trong .env */
 const getOAuthProvider = (provider) => {
   const config = oauthProviders[provider];
   if (!config) throw badRequest("Nhà cung cấp OAuth không hợp lệ");
@@ -67,6 +68,7 @@ const getOAuthProvider = (provider) => {
   return config;
 };
 
+/** URL trang dong y cua nha cung cap (trinh duyet duoc chuyen toi day). `state` chong gia mao, kiem tra lai o callback. */
 export const getOAuthStartUrl = ({ provider, redirectUri, state }) => {
   const config = getOAuthProvider(provider);
   const params = new URLSearchParams({
@@ -83,6 +85,7 @@ export const getOAuthStartUrl = ({ provider, redirectUri, state }) => {
   return `${config.authUrl}?${params.toString()}`;
 };
 
+/** Doi `code` nha cung cap tra ve lay access token cua ho (goi tu may chu toi may chu, kem client secret) */
 const exchangeOAuthCode = async ({ provider, code, redirectUri }) => {
   const config = getOAuthProvider(provider);
   const params = new URLSearchParams({
@@ -109,6 +112,7 @@ const exchangeOAuthCode = async ({ provider, code, redirectUri }) => {
   return data.access_token;
 };
 
+/** Lay ho so nguoi dung tu nha cung cap. GitHub: email lay rieng, chi nhan email da xac thuc. */
 const fetchOAuthProfile = async (provider, accessToken) => {
   const config = getOAuthProvider(provider);
   const profileRes = await fetch(config.profileUrl, {
@@ -137,12 +141,14 @@ const fetchOAuthProfile = async (provider, accessToken) => {
   return config.mapProfile(profile, primary?.email || profile.email);
 };
 
+/** Email dung lam khoa tai khoan; tai khoan khong co email -> email gia "<provider>_<id>@oauth.local" (khong trung ai) */
 const buildOAuthEmail = (provider, profile) => {
   if (profile.email) return profile.email;
   if (!profile.providerUserId) return null;
   return `${provider}_${profile.providerUserId}@oauth.local`;
 };
 
+/** Sinh username tu phan truoc "@", them hau to _1, _2... neu da co nguoi dung */
 const makeOAuthUsername = async (email) => {
   const base = email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 40) || "oauth_user";
   let username = base;
@@ -154,6 +160,10 @@ const makeOAuthUsername = async (email) => {
   return username;
 };
 
+/**
+ * Dang nhap bang OAuth: lay ho so -> tim tai khoan theo email (chua co thi tao moi kem danh muc mac dinh)
+ * -> neu da bat 2FA thi tra thu thach 2FA, khong thi cap phien dang nhap.
+ */
 export const signInWithOAuthService = async ({
   provider,
   code,
@@ -176,6 +186,7 @@ export const signInWithOAuthService = async ({
         {
           username: await makeOAuthUsername(email),
           email,
+          // Mat khau ngau nhien khong ai biet: tai khoan chi dang nhap qua OAuth (hoac dat lai mat khau qua email)
           hashedPassword: await hashPassword(crypto.randomBytes(32).toString("hex")),
           displayName: profile.displayName || email,
           avatarUrl: profile.avatarUrl,
@@ -188,6 +199,7 @@ export const signInWithOAuthService = async ({
       return createdUser;
     });
   } else {
+    // Email da xac thuc o nha cung cap -> danh dau tai khoan da xac thuc; chi dien ten / anh neu dang trong
     await user.update({
       isVerified: true,
       displayName: user.displayName || profile.displayName,

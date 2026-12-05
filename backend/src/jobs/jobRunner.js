@@ -1,3 +1,9 @@
+/**
+ * Chay job nen co giam sat: khoa de chi 1 instance chay 1 job tai 1 thoi diem, ghi lich su vao bang job_runs
+ * (trang thai, thoi gian, tom tat), loi thi gui Sentry va canh bao admin (trong app + email ALERT_EMAILS).
+ * Trang quan tri doc tinh trang tung job tu day (getJobsHealth).
+ */
+
 import os from "node:os";
 import { Op } from "sequelize";
 import env from "../config/env.js";

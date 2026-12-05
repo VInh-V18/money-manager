@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 /** @type {AsyncLocalStorage<RequestContext>} */
 const storage = new AsyncLocalStorage();
 
+// X-Request-Id tu ben ngoai chi duoc nhan khi dung dinh dang an toan (chong chen ky tu la vao log)
 const VALID_ID = /^[A-Za-z0-9._:-]{8,64}$/;
 
 /** Lay context hien tai (hoac undefined khi o ngoai request: cron, script...) */
@@ -34,6 +35,7 @@ export const setContextValue = (key, value) => {
   if (store) store[key] = value;
 };
 
+/** Ma request ngau nhien (UUID v4) */
 export const newRequestId = () => crypto.randomUUID();
 
 /**

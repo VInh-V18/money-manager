@@ -1,3 +1,5 @@
+/** Bang ai_chat_messages: tung tin nhan trong 1 phien chat voi tro ly AI (nguoi dung hoi / AI tra loi). */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {

@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): AI eval — bo case chuan.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/ai-evals.test.js
+ */
+
 import { describe, it, expect, afterAll, afterEach } from "vitest";
 import { createScriptedLlm } from "../helpers/fakeLlm.js";
 import { setLlmProviderForTesting } from "../../src/ai/llm/index.js";

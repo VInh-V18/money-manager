@@ -1,3 +1,8 @@
+/**
+ * File nguoi dung tai len (anh dai dien, anh hoa don) luu ngay trong DB (bang stored_files), phuc vu qua
+ * /api/files/<uuid> va chi chu so huu doc duoc. Kiem tra dung la anh bang chu ky nhi phan, khong tin duoi file.
+ */
+
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
@@ -6,8 +11,8 @@ import env from "../config/env.js";
 import { StoredFile, Transaction, User, sequelize } from "../models/index.js";
 import { badRequest, notFoundError } from "../utils/errors.js";
 
-export const FILE_URL_PREFIX = "/api/files/";
-const LEGACY_PREFIX = "/uploads/";
+export const FILE_URL_PREFIX = "/api/files/";  // duong dan file moi (luu trong DB)
+const LEGACY_PREFIX = "/uploads/";  // duong dan file cu luu tren dia (truoc khi chuyen vao DB)
 
 /** Nhan dien anh qua chu ky nhi phan (khong tin Content-Type do client gui) */
 const SIGNATURES = [
@@ -17,9 +22,11 @@ const SIGNATURES = [
   { mime: "image/webp", test: (b) => b.subarray(0, 4).toString("ascii") === "RIFF" && b.subarray(8, 12).toString("ascii") === "WEBP" },
 ];
 
+/** Loai anh that su cua file (JPEG / PNG / GIF / WebP) hoac null neu khong phai anh */
 export const detectImageMime = (buffer) =>
   buffer && buffer.length >= 12 ? SIGNATURES.find((s) => s.test(buffer))?.mime ?? null : null;
 
+/** Luu anh vao DB voi id UUID ngau nhien (khong doan duoc), tra ve URL /api/files/<id> */
 export const saveUploadedImage = async (userId, kind, file) => {
   if (!file?.buffer?.length) throw badRequest("Không có file upload");
   const mimeType = detectImageMime(file.buffer);
@@ -37,6 +44,7 @@ export const saveUploadedImage = async (userId, kind, file) => {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Lay id file tu URL /api/files/<uuid>; URL la -> null */
 export const fileIdFromUrl = (url) => {
   if (typeof url !== "string" || !url.startsWith(FILE_URL_PREFIX)) return null;
   const id = url.slice(FILE_URL_PREFIX.length);
@@ -76,6 +84,7 @@ export const readLegacyFile = async (userId, filename) => {
   return { data: buffer, mimeType: detectImageMime(buffer) || "application/octet-stream" };
 };
 
+/** Xoa file theo URL (chi file cua chinh nguoi dung; URL cu / la thi bo qua) */
 export const deleteFileByUrl = async (userId, url) => {
   const id = fileIdFromUrl(url);
   if (id) await StoredFile.destroy({ where: { id, userId } });

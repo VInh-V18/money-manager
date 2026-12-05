@@ -1,8 +1,13 @@
+/**
+ * Schema zod cho API muc tieu tiet kiem, khoan no, mau chi nhanh: kiem tra va ep kieu du lieu dau vao.
+ * Gan vao route bang validate(schema) (middlewares/validateMiddleware.js); cung la nguon sinh tai lieu OpenAPI.
+ */
+
 import { z } from "zod";
 import { money, moneyNonNegative, boolish, updateSchemaOf, dateOnly } from "./common.js";
 
 // ===== FinancialGoal =====
-export const createGoalSchema = z.object({
+export const createGoalSchema = z.object({  // POST /api/goals
   walletId: z.coerce.number().int().positive().optional().nullable(),
   name: z.string().min(1).max(150),
   targetAmount: money(),
@@ -14,20 +19,20 @@ export const createGoalSchema = z.object({
   note: z.string().max(500).optional().nullable(),
 });
 
-export const updateGoalSchema = updateSchemaOf(createGoalSchema).extend({
+export const updateGoalSchema = updateSchemaOf(createGoalSchema).extend({  // PUT /api/goals/:id
   status: z.enum(["active", "completed", "cancelled"]).optional(),
 });
 
-export const addToGoalSchema = z.object({
+export const addToGoalSchema = z.object({  // POST /api/goals/:id/add
   amount: money(),
 });
 
-export const withdrawFromGoalSchema = z.object({
+export const withdrawFromGoalSchema = z.object({  // POST /api/goals/:id/withdraw
   amount: money(),
 });
 
 // ===== Debt =====
-export const createDebtSchema = z.object({
+export const createDebtSchema = z.object({  // POST /api/debts
   walletId: z.coerce.number().int().positive().optional().nullable(),
   type: z.enum(["owed_by_me", "owed_to_me"]),
   personName: z.string().min(1).max(150),
@@ -39,9 +44,9 @@ export const createDebtSchema = z.object({
   note: z.string().max(500).optional().nullable(),
 });
 
-export const updateDebtSchema = updateSchemaOf(createDebtSchema);
+export const updateDebtSchema = updateSchemaOf(createDebtSchema);  // PUT /api/debts/:id
 
-export const payDebtSchema = z.object({
+export const payDebtSchema = z.object({  // POST /api/debts/:id/pay
   amount: money(),
   // co tao giao dich tuong ung trong vi khong
   walletId: z.coerce.number().int().positive().optional().nullable(),
@@ -50,7 +55,7 @@ export const payDebtSchema = z.object({
 });
 
 // ===== ExpenseTemplate =====
-export const createTemplateSchema = z.object({
+export const createTemplateSchema = z.object({  // POST /api/templates
   walletId: z.coerce.number().int().positive().optional().nullable(),
   categoryId: z.coerce.number().int().positive().optional().nullable(),
   name: z.string().min(1).max(100),
@@ -63,9 +68,9 @@ export const createTemplateSchema = z.object({
   sortOrder: z.coerce.number().int().default(0),
 });
 
-export const updateTemplateSchema = updateSchemaOf(createTemplateSchema);
+export const updateTemplateSchema = updateSchemaOf(createTemplateSchema);  // PUT /api/templates/:id
 
-export const useTemplateSchema = z.object({
+export const useTemplateSchema = z.object({  // POST /api/templates/:id/use
   // cho phep override 1 vai field khi tao tu mau
   amount: money().optional(),
   walletId: z.coerce.number().int().positive().optional(),

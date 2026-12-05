@@ -1,3 +1,8 @@
+/**
+ * Ngan sach: tinh da chi / con lai theo ky (gom ca danh muc con), canh bao khi sap vuot / da vuot,
+ * chan giao dich vuot ngan sach "nghiem ngat", chuyen phan du sang ky sau (rollover).
+ */
+
 import { Op, fn, col } from "sequelize";
 import { Budget, Transaction, Category } from "../models/index.js";
 import { logger } from "../utils/logger.js";
@@ -48,6 +53,7 @@ export const loadCategoryDescendants = async (userId, { transaction } = {}) => {
   return result;
 };
 
+/** Danh sach id danh muc ma ngan sach bao trum: chinh no + moi danh muc con chau */
 const categoryScope = (descendants, categoryId) => descendants.get(Number(categoryId)) || [Number(categoryId)];
 
 /**

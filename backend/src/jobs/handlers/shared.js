@@ -4,13 +4,14 @@ import { Op } from "sequelize";
 import { Notification } from "../../models/index.js";
 import { jsonFieldEquals } from "../../utils/sqlJson.js";
 
-export const TZ = env.APP_TIMEZONE;
-export const USER_CONCURRENCY = 5;
+export const TZ = env.APP_TIMEZONE;  // mui gio dung cho lich cron
+export const USER_CONCURRENCY = 5;  // so nguoi dung xu ly song song trong 1 job
 
 /** Chay `fn` cho tung phan tu, toi da `limit` viec cung luc (khong lam can pool DB) */
 export const mapLimit = async (items, limit, fn) => {
   const results = new Array(items.length);
   let next = 0;
+  // Moi "worker" lan luot nhan phan tu tiep theo cho toi khi het (toi da `limit` worker chay cung luc)
   const worker = async () => {
     while (next < items.length) {
       const i = next++;
@@ -35,4 +36,5 @@ export const hasNotificationSince = async (userId, type, entityType, entityId, s
     },
   })) > 0;
 
+/** "YYYY-MM-DD" -> Date luc 00:00 gio dia phuong */
 export const startOfDay = (dateStr) => new Date(`${dateStr}T00:00:00`);

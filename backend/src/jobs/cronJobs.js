@@ -44,6 +44,7 @@ export const JOBS = [
   { name: "monthly_report", schedule: "30 8 * * *", handler: () => reportEmailJob("monthly")(), maxAgeHours: 26, description: "Email báo cáo tháng trước (gửi ngày 1, bù đến ngày 5)" },
 ];
 
+/** Tim job theo ten (null neu khong co) */
 export const findJob = (name) => JOBS.find((job) => job.name === name);
 
 /** Chay ngay 1 job (admin bam "Chạy ngay", worker BullMQ, test) */
@@ -72,17 +73,19 @@ export const startScheduler = async () => {
   return "cron";
 };
 
+/** Dung moi lich (node-cron va BullMQ) khi tat server */
 export const stopScheduler = async () => {
   stopCronJobs();
   await stopJobQueue();
 };
 
+// Cac lich node-cron dang chay (giu lai de dung khi tat server)
+const scheduledTasks = [];
+
 /**
  * Khởi tạo tất cả cron job (node-cron, gio theo APP_TIMEZONE).
  * Moi lan chay: khoa MySQL (1 instance), ghi job_runs, loi -> Sentry + bao admin.
  */
-const scheduledTasks = [];
-
 export const initCronJobs = () => {
   for (const job of JOBS) {
     scheduledTasks.push(

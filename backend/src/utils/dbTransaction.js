@@ -1,3 +1,8 @@
+/**
+ * Chay thao tac DB trong transaction an toan: tu chay lai khi MySQL bao deadlock / cho khoa qua lau,
+ * va hen viec ngoai DB (socket, email) chay SAU khi commit.
+ */
+
 import sequelize from "../config/database.js";
 import { logger } from "./logger.js";
 import { sleep } from "./async.js";
@@ -8,6 +13,7 @@ const RETRYABLE_ERRNOS = new Set([
   1205, // ER_LOCK_WAIT_TIMEOUT
 ]);
 
+/** Loi co the chay lai khong (Sequelize boc loi MySQL o parent/original) */
 export const isRetryableDbError = (err) => {
   const errno = err?.parent?.errno ?? err?.original?.errno ?? err?.errno;
   return RETRYABLE_ERRNOS.has(errno);
@@ -29,6 +35,7 @@ export const withTransaction = async (work, { retries = 3, baseDelayMs = 25 } = 
     } catch (err) {
       if (attempt >= retries || !isRetryableDbError(err)) throw err;
       attempt += 1;
+      // Cho tang dan (25ms, 50ms, 100ms...) + ngau nhien de 2 transaction khong dung nhau lan nua
       const delay = baseDelayMs * 2 ** (attempt - 1) + Math.floor(Math.random() * baseDelayMs);
       logger.warn(`[DB] retry transaction lan ${attempt} sau loi lock: ${err.message}`);
       await sleep(delay);
@@ -38,6 +45,7 @@ export const withTransaction = async (work, { retries = 3, baseDelayMs = 25 } = 
 
 /** Dang ky callback chay sau commit; neu khong co transaction thi chay ngay */
 export const runAfterCommit = (dbTx, fn) => {
+  // Chay fn, nuot loi (chi ghi log): loi gui thong bao khong duoc lam hong request da commit
   const safe = () => {
     Promise.resolve()
       .then(fn)

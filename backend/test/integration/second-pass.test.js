@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Vi: tien te, xoa, tat hoat dong, Ngay khong ton tai bi chan o validation, CSV import/export, Bao cao & tien ich ngay.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/second-pass.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import {
   api,

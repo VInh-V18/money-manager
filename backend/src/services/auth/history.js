@@ -1,6 +1,10 @@
 /** Lich su dang nhap / nhat ky hoat dong + nhan dien thiet bi tu User-Agent */
 import { ActivityLog, LoginHistory } from "../../models/index.js";
 
+/**
+ * Doan trinh duyet / he dieu hanh / loai thiet bi tu chuoi User-Agent (hien o danh sach thiet bi va lich su dang nhap).
+ * Thu tu kiem tra quan trong: Edge cung chua "Chrome/", Chrome cung chua "Safari/".
+ */
 export const getClientInfo = (userAgent = "") => {
   const ua = String(userAgent || "");
   const browser =
@@ -55,6 +59,7 @@ export const recordLoginHistory = async ({
   }).catch(() => {});
 };
 
+/** Lich su dang nhap cua toi (moi nhat truoc, loc theo trang thai, phan trang) */
 export const listLoginHistoryService = async (userId, { page = 1, limit = 20, status } = {}) => {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
@@ -77,6 +82,7 @@ export const listLoginHistoryService = async (userId, { page = 1, limit = 20, st
   };
 };
 
+/** Nhat ky hoat dong cua toi (moi nhat truoc, phan trang) */
 export const listActivityLogsService = async (userId, { page = 1, limit = 20 } = {}) => {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));

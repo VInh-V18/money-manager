@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): AI agent — tool calling, AI agent — hanh dong can xac nhan, AI agent — streaming SSE.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/ai-agent.test.js
+ */
+
 import { describe, it, expect, afterAll, afterEach } from "vitest";
 import {
   api,

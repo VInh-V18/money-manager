@@ -4,6 +4,7 @@ import { formatDate, today } from "../utils/date.js";
 import { generateJson } from "./llm/json.js";
 import { isAiConfigured } from "./llm/index.js";
 
+/** Doc anh hoa don bang AI (model co ho tro anh): tra ve so tien, ngay, cua hang, danh muc goi y */
 export const scanReceiptOcrService = async (imageBuffer, mimeType = "image/jpeg") => {
   if (!isAiConfigured()) {
     throw new AppError("Chưa cấu hình AI (GEMINI_API_KEY hoặc AI_PROVIDER=openai với model hỗ trợ ảnh)", 503);

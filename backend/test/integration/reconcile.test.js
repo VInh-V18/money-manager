@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Doi soat so du vi.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/reconcile.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import {
   api,

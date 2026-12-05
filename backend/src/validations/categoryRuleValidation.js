@@ -1,3 +1,8 @@
+/**
+ * Schema zod cho API quy tac tu phan loai giao dich: kiem tra va ep kieu du lieu dau vao.
+ * Gan vao route bang validate(schema) (middlewares/validateMiddleware.js); cung la nguon sinh tai lieu OpenAPI.
+ */
+
 import { z } from "zod";
 import { moneyNonNegative } from "./common.js";
 import { isValidDateOnly } from "../utils/date.js";
@@ -16,18 +21,18 @@ const ruleBody = {
   priority: z.coerce.number().int().min(1).max(10000).optional(),
 };
 
-export const createCategoryRuleSchema = z.object(ruleBody);
+export const createCategoryRuleSchema = z.object(ruleBody);  // POST /api/category-rules
 
-export const updateCategoryRuleSchema = z
+export const updateCategoryRuleSchema = z  // PUT /api/category-rules/:id
   .object({
     ...Object.fromEntries(Object.entries(ruleBody).map(([k, v]) => [k, v.optional()])),
     isActive: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Không có gì để cập nhật");
 
-export const listCategoryRulesQuerySchema = z.object({ source: z.enum(["user", "learned"]).optional() });
+export const listCategoryRulesQuerySchema = z.object({ source: z.enum(["user", "learned"]).optional() });  // GET /api/category-rules (query)
 
-export const testCategoryRuleSchema = z.object({
+export const testCategoryRuleSchema = z.object({  // POST /api/category-rules/test
   description: z.string().trim().min(1).max(255),
   note: z.string().max(1000).optional(),
   type: z.enum(["income", "expense"]).optional(),
@@ -35,7 +40,7 @@ export const testCategoryRuleSchema = z.object({
   walletId: id.optional(),
 });
 
-export const applyCategoryRulesSchema = z.object({
+export const applyCategoryRulesSchema = z.object({  // POST /api/category-rules/apply
   fromDate: dateOnly.optional(),
   toDate: dateOnly.optional(),
   dryRun: z.boolean().optional(),

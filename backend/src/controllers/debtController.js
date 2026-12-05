@@ -1,3 +1,8 @@
+/**
+ * Xu ly request /api/debts: khoan no (CRUD, tinh lai hien thi, tu chuyen qua han) va tra no.
+ * Tra no co tru / cong vi nen nam o services/debtService.js (dung chung voi tro ly AI).
+ */
+
 import { Op } from "sequelize";
 import { assertOwnedWallet, findOwnedOrThrow } from "../services/ownershipService.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -14,6 +19,7 @@ import { formatDate, today } from "../utils/date.js";
  */
 const calcInterest = (principal, ratePercent, interestType, borrowedDate) => {
   if (!ratePercent || !interestType || interestType === "none") return 0;
+  // r: lai suat / nam (so thap phan); t: so nam tu ngay vay toi nay
   const r = Number(ratePercent) / 100;
   const msPerYear = 365.25 * 24 * 60 * 60 * 1000;
   const t = (Date.now() - new Date(borrowedDate).getTime()) / msPerYear;
@@ -23,6 +29,7 @@ const calcInterest = (principal, ratePercent, interestType, borrowedDate) => {
   return 0;
 };
 
+/** Them so lieu tinh san cho frontend: con lai, tien lai, tong ca lai */
 const enrichDebt = (d) => {
   const interest = calcInterest(d.amount, d.interestRate, d.interestType, d.borrowedDate);
   const totalWithInterest = Number(d.amount) + interest;
@@ -35,9 +42,11 @@ const enrichDebt = (d) => {
   };
 };
 
+/** GET /api/debts: Danh sach khoan no */
 export const listDebts = asyncHandler(async (req, res) => {
   // tu cap nhat trang thai overdue truoc khi tra
   const todayStr = formatDate(today());
+  // Danh dau "qua han" cac khoan con no ma da qua ngay den han
   await Debt.update(
     { status: "overdue" },
     {
@@ -59,6 +68,7 @@ export const listDebts = asyncHandler(async (req, res) => {
   return ok(res, { items: items.map(enrichDebt) });
 });
 
+/** GET /api/debts/:id: Chi tiet khoan no */
 export const getDebt = asyncHandler(async (req, res) => {
   const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   return ok(res, { debt: enrichDebt(d) });
@@ -77,12 +87,14 @@ const normalizeDebt = (current, data) => {
   return { ...data, status };
 };
 
+/** POST /api/debts: Tao khoan no */
 export const createDebt = asyncHandler(async (req, res) => {
   await assertOwnedWallet(req.user.id, req.body.walletId);
   const d = await Debt.create({ ...normalizeDebt(null, req.body), userId: req.user.id });
   return created(res, { debt: enrichDebt(d) }, "Tạo thành công");
 });
 
+/** PUT /api/debts/:id: Sua khoan no */
 export const updateDebt = asyncHandler(async (req, res) => {
   const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   await assertOwnedWallet(req.user.id, req.body.walletId);
@@ -90,13 +102,17 @@ export const updateDebt = asyncHandler(async (req, res) => {
   return ok(res, { debt: enrichDebt(d) });
 });
 
+/** DELETE /api/debts/:id: Xoa khoan no */
 export const deleteDebt = asyncHandler(async (req, res) => {
   const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   await d.destroy();
   return ok(res, null, "Đã xóa khoản nợ");
 });
 
-/** Tra no - logic nam o services/debtService.js (dung chung voi AI agent) */
+/**
+ * POST /api/debts/:id/pay: Tra / thu no
+ * Tra no - logic nam o services/debtService.js (dung chung voi AI agent)
+ */
 export const payDebt = asyncHandler(async (req, res) => {
   const { debt } = await withTransaction((dbTx) =>
     recordDebtPayment(req.user.id, req.params.id, req.body, dbTx)

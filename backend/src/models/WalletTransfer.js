@@ -1,3 +1,8 @@
+/**
+ * Bang wallet_transfers: chuyen tien giua 2 vi cua cung nguoi (tru vi nguon, cong vi dich; khac loai tien thi
+ * dung toAmount/exchangeRate). Khong tinh la thu hay chi trong bao cao. Xoa mem.
+ */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {
@@ -15,7 +20,7 @@ export default (sequelize) => {
       exchangeRate: { type: DataTypes.DECIMAL(24, 10), allowNull: true },
       // phi neu co (vd: chuyen lien ngan hang)
       fee: { type: DataTypes.DECIMAL(18, 2), defaultValue: 0 },
-      transferDate: { type: DataTypes.DATEONLY, allowNull: false },
+      transferDate: { type: DataTypes.DATEONLY, allowNull: false },  // ngay chuyen
       note: { type: DataTypes.STRING(500), allowNull: true },
     },
     {

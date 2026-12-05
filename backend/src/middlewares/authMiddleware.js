@@ -1,3 +1,11 @@
+/**
+ * Xac thuc va phan quyen cho route can dang nhap.
+ * - protectedRoute: kiem tra access token, nap req.user, chan token cu sau khi doi mat khau / phien bi thu hoi,
+ *   roi gioi han tan suat theo nguoi dung.
+ * - requireRoles / requireAdmin: chi cho vai tro duoc phep (khu quan tri).
+ * - ownerOnly: nap ban ghi theo :id va bat buoc thuoc nguoi dung hien tai.
+ */
+
 import env from "../config/env.js";
 import { MINUTE, createRateLimiter, isReadRequest } from "./rateLimiters.js";
 import { verifyAccessToken } from "../utils/jwt.js";
@@ -28,9 +36,11 @@ export const protectedRoute = async (req, res, next) => {
     if (!auth || !auth.startsWith("Bearer ")) {
       return next(unauthorizedError("Thiếu access token"));
     }
+    // Lay phan sau "Bearer " roi xac minh chu ky + han dung (loi -> errorMiddleware tra 401)
     const token = auth.split(" ")[1];
     const payload = verifyAccessToken(token);
 
+    // Nap nguoi dung moi request (khong lay truong bi mat) -> bi xoa / doi quyen thi co hieu luc ngay
     const user = await User.findByPk(payload.id, {
       attributes: { exclude: ["hashedPassword", "twoFactorSecret"] },
     });
@@ -52,8 +62,9 @@ export const protectedRoute = async (req, res, next) => {
     }
 
     req.user = user;
-    req.auth = { sid: payload.sid ?? null };
-    setContextValue("userId", user.id);
+    req.auth = { sid: payload.sid ?? null };  // id phien dang nhap (dung khi dang xuat tung thiet bi)
+    setContextValue("userId", user.id);  // moi dong log sau do tu kem userId
+    // Cuoi cung moi dem tan suat (can req.user de dem theo nguoi dung)
     return userLimiter(req, res, next);
   } catch (err) {
     next(err);
@@ -76,6 +87,7 @@ export const requireRoles = (...roles) => {
   return middleware;
 };
 
+/** Khu quan tri: moi vai tro nhan vien deu vao duoc (tung thao tac co the han che them). */
 export const requireAdmin = requireRoles(...STAFF_ROLES);
 
 /**

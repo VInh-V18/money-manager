@@ -12,6 +12,7 @@ export const escapeLike = (str, maxLen = 200) =>
   String(str || "")
     .trim()
     .slice(0, maxLen)
+    // Thoat dau "\" truoc (vi no la ky tu thoat cua LIKE), roi moi thoat % va _
     .replace(/\\/g, "\\\\")
     .replace(/%/g, "\\%")
     .replace(/_/g, "\\_");

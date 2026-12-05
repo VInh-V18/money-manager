@@ -10,9 +10,11 @@ import { mapLimit, USER_CONCURRENCY } from "./shared.js";
  */
 const remainingOf = (d) => Math.max(0, Number(d.amount) - Number(d.paidAmount || 0));
 
+/** Job hang ngay: nhac khoan no sap / da den han, chuyen khoan qua han sang "overdue" */
 export const debtOverdueJob = async () => {
   const todayStr = formatDate(today());
 
+  // Moi khoan no nhac toi da 1 lan / ngay (lastDueNotifiedDate)
   const notifyDebt = async (d, { overdue = false } = {}) => {
     if (d.lastDueNotifiedDate === todayStr) return false;
     await createNotification(d.userId, {

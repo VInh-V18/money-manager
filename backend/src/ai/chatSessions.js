@@ -4,6 +4,7 @@ import { AppError } from "../utils/errors.js";
 import { runAgent } from "./agent.js";
 import { serializeAction } from "./actions.js";
 
+/** Cac nut "phan tich nhanh" tren trang AI: moi nut la 1 cau hoi soan san gui toi agent */
 export const analyzeThisMonth = async (userId) =>
   askFinancialAssistant(userId, {
     mode: "advisor",
@@ -52,6 +53,7 @@ export const listChatSessions = async (userId, { page = 1, limit = 20 } = {}) =>
   return { total: count, page: p, items: rows };
 };
 
+/** 1 phien chat: toan bo tin nhan + cac de xuat hanh dong trong phien */
 export const getChatSession = async (userId, sessionId) => {
   const session = await AiChatSession.findOne({ where: { id: sessionId, userId } });
   if (!session) throw new AppError("Phiên chat không tồn tại", 404);
@@ -62,6 +64,7 @@ export const getChatSession = async (userId, sessionId) => {
   return { session, messages, actions: actions.map(serializeAction) };
 };
 
+/** Xoa phien chat: huy de xuat con cho, xoa tin nhan roi xoa phien */
 export const deleteChatSession = async (userId, sessionId) => {
   const session = await AiChatSession.findOne({ where: { id: sessionId, userId } });
   if (!session) throw new AppError("Phiên chat không tồn tại", 404);

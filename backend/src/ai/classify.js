@@ -10,6 +10,7 @@ import { foldText } from "../utils/text.js";
 
 export const normalizeText = foldText;
 
+/** Doan thu hay chi tu cau chu (co tu "luong", "thuong", "nhan"... = thu; con lai mac dinh chi) */
 export const inferType = (text) => {
   const normalized = normalizeText(text);
   const incomeWords = ["luong", "thu nhap", "nhan", "duoc tra", "thu tien", "bonus", "thuong"];
@@ -68,6 +69,7 @@ const KEYWORD_DICTIONARY = [
   },
 ];
 
+/** Phan loai bang tu dien tu khoa (khong goi AI): tim nhom tu khoa khop roi tim danh muc co ten tuong ung */
 export const classifyByKeywords = (text, categories) => {
   const normalized = normalizeText(text);
 
@@ -93,6 +95,7 @@ export const classifyByKeywords = (text, categories) => {
   );
 };
 
+/** Hoi LLM chon 1 danh muc trong danh sach (chi dung khi quy tac / tu khoa khong doan duoc) */
 const classifyWithLlm = async (text, type, categories) => {
   if (!isAiConfigured() || !categories.length) return null;
   const catList = categories.map((c) => `${c.id}:${c.name}`).join(", ");
@@ -111,6 +114,10 @@ Chỉ trả về JSON: {"categoryId": <số id>, "confidence": <0.0-1.0>, "reaso
   }
 };
 
+/**
+ * Goi y danh muc cho 1 mo ta giao dich. Thu tu: quy tac cua nguoi dung -> tu khoa -> AI.
+ * Tra ve danh muc kem nguon goi y (de giao dien hien "theo quy tac" / "AI goi y").
+ */
 export const classifyTransactionText = async (userId, text, type = inferType(text), { amount = null, walletId = null } = {}) => {
   const categories = await Category.findAll({
     where: { userId, type },

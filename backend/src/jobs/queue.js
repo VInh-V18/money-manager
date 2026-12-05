@@ -36,8 +36,10 @@ export const withTimeout = (promise, ms, label) =>
 /** @type {{ connections: Redis[], queues: Record<string, Queue>, workers: Worker[] }} */
 const state = { connections: [], queues: {}, workers: [] };
 
+/** Dung hang doi BullMQ khi co Redis va khong ep dung node-cron (JOB_QUEUE=cron) */
 export const isQueueEnabled = () => Boolean(env.REDIS_URL) && env.JOB_QUEUE !== "cron";
 
+/** Mo 1 ket noi Redis rieng cho BullMQ (queue va worker khong dung chung ket noi cache) */
 const connect = () => {
   // BullMQ can maxRetriesPerRequest=null cho lenh chan (BRPOPLPUSH...) cua worker
   const conn = new Redis(String(env.REDIS_URL), { maxRetriesPerRequest: null });

@@ -46,6 +46,7 @@ const EXT = /** @type {Record<string, string>} */ ({ "image/jpeg": "jpg", "image
 /** @param {any[]} rows */
 const plain = (rows) => rows.map((r) => (typeof r?.toJSON === "function" ? r.toJSON() : r));
 
+// Noi dung file DOC-TRUOC.txt trong goi ZIP du lieu ca nhan
 const README = (/** @type {string} */ date, /** @type {number} */ files, /** @type {number} */ skipped) =>
   [
     "MONEY MANAGER — DỮ LIỆU CỦA BẠN",

@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Anh chup tai chinh cho AI (/api/ai/context).
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/financial-context.test.js
+ */
+
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { api, createUser, createWallet, createCategory } from "../helpers/factory.js";
 import { sequelize, Budget, Debt, FinancialGoal, FixedExpense } from "../../src/models/index.js";

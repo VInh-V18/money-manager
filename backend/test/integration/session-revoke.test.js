@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Dang xuat thiet bi co hieu luc ngay.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/session-revoke.test.js
+ */
+
 import http from "node:http";
 import { describe, it, expect, afterAll, beforeAll } from "vitest";
 import { io as ioClient } from "socket.io-client";

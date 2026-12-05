@@ -41,6 +41,7 @@ export const androidOriginFromFingerprint = (fingerprint) => {
 
 /** RP ID = ten mien frontend; origin = cac URL frontend duoc phep (+ app Android neu co ANDROID_CERT_SHA256) */
 export const relyingParty = () => {
+  // Cac origin duoc phep: WEBAUTHN_ORIGINS, mac dinh lay theo CLIENT_URLS
   const listed = (env.WEBAUTHN_ORIGINS ? env.WEBAUTHN_ORIGINS.split(",") : [...env.CLIENT_URLS])
     .map((o) => o.trim().replace(/\/+$/, ""))
     .filter(Boolean);
@@ -81,6 +82,7 @@ const consumeChallenge = async (id, purpose, userId = null) => {
   return row.challenge;
 };
 
+/** Xoa challenge da het han (job don dep goi dinh ky) */
 export const cleanupPasskeyChallenges = () => PasskeyChallenge.destroy({ where: { expiresAt: { [Op.lt]: new Date() } } });
 
 /** @param {any} p Passkey model */

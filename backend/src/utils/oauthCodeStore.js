@@ -17,10 +17,12 @@ const CACHE_PREFIX = "oauth_code:";
 // In-memory fallback when Redis is not configured
 const memStore = new Map(); // code -> { accessToken, refreshToken, expiresAt }
 
+/** Luu tam trong RAM kem thoi diem het han */
 const memSet = (code, value) => {
   memStore.set(code, { ...value, expiresAt: Date.now() + TTL_SECONDS * 1000 });
 };
 
+/** Doc tu RAM; het han thi xoa va coi nhu khong co */
 const memGet = (code) => {
   const entry = memStore.get(code);
   if (!entry) return null;
@@ -66,6 +68,7 @@ export const consumeOAuthCode = async (code) => {
   const entry = memGet(code);
   if (!entry) return null;
   memDel(code);
+  // Bo truong noi bo expiresAt truoc khi tra ve
   const { expiresAt: _expiresAt, ...value } = entry;
   return value;
 };

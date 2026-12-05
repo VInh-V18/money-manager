@@ -1,8 +1,15 @@
+/**
+ * Xu ly loi tap trung (dat cuoi cung trong app.js): doi moi loi thanh JSON { success: false, message }.
+ * Loi nghiep vu (AppError) tra nguyen thong bao; loi bat ngo tra 500 chung chung kem requestId,
+ * con chi tiet (stack) chi ghi log va gui Sentry, khong bao gio lo ra client.
+ */
+
 import { AppError } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { captureException } from "../observability/sentry.js";
 import { singleLine } from "../utils/text.js";
 
+/** Khong route nao khop -> 404 dang JSON (thay vi trang HTML mac dinh cua Express). */
 export const notFoundHandler = (req, res) => {
   res.status(404).json({
     success: false,
@@ -10,6 +17,7 @@ export const notFoundHandler = (req, res) => {
   });
 };
 
+/** Middleware loi cua Express (bat buoc du 4 tham so de Express nhan ra). */
 export const errorHandler = (err, req, res, _next) => {
   // Known application errors — safe to expose message, no server log needed
   if (err instanceof AppError) {

@@ -6,16 +6,21 @@ import { calculateBudgetsSummary } from "../services/budgetService.js";
 import { summarizeUserBalances } from "../services/currencyService.js";
 import { toBool } from "../utils/flags.js";
 
+/** DECIMAL tu MySQL (chuoi) / null -> so */
 const toNumber = (value) => Number(value || 0);
+/** So tien lam tron ve so nguyen (du cho tong hop gui AI) */
 const money = (value) => Math.round(toNumber(value));
+/** Phan tram lam tron; total = 0 -> 0 */
 const percent = (part, total) => {
   const n = toNumber(total);
   if (!n) return 0;
   return Math.round((toNumber(part) / n) * 100);
 };
 
+/** So ngay tu hom nay toi `date` (am = da qua); khong co ngay -> null */
 const daysUntil = (date) => (date ? daysBetween(today(), date) : null);
 
+/** 12 cap (loai, danh muc) co tong tien lon nhat trong khoang ngay */
 const summarizeByCategory = async (userId, fromDate, toDate) => {
   const rows = await Transaction.findAll({
     attributes: [
@@ -43,6 +48,7 @@ const summarizeByCategory = async (userId, fromDate, toDate) => {
   }));
 };
 
+/** Tong thu, tong chi, so giao dich va dong tien rong trong khoang ngay */
 const summarizeCashflow = async (userId, fromDate, toDate) => {
   const rows = await Transaction.findAll({
     attributes: ["type", [fn("SUM", col("baseAmount")), "total"], [fn("COUNT", col("id")), "count"]],
@@ -63,6 +69,10 @@ const summarizeCashflow = async (userId, fromDate, toDate) => {
   return result;
 };
 
+/**
+ * Anh chup tai chinh day du (GET /api/ai/context, cung la du lieu nen cho AI): so du, dong tien 30/90 ngay,
+ * ngan sach, muc tieu, no, chi phi co dinh, giao dich gan day va cac "tin hieu" rui ro.
+ */
 export const getFinancialContext = async (userId) => {
   const end = formatDate(today());
   const start30 = formatDate(addDays(today(), -29));
@@ -241,6 +251,7 @@ export const getFinancialContext = async (userId) => {
   };
 };
 
+/** Tong chi trong khoang ngay (mac dinh thang nay) */
 export const getSpendingTotal = async (userId, { fromDate, toDate } = {}) => {
   const from = fromDate || formatDate(startOfMonth());
   const to = toDate || formatDate(endOfMonth());

@@ -1,3 +1,9 @@
+/**
+ * Xu ly request /api/wallets: vi (tao / sua / xoa), chuyen tien, lich su, doi soat so du, vi chia se.
+ * Controller chi doc request, kiem tra quyen, goi service va tra JSON. Logic so du nam o services/transactionService.js,
+ * quyen tren vi chia se o services/sharedWalletService.js.
+ */
+
 import { Op } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
@@ -32,6 +38,7 @@ import {
 import { User } from "../models/index.js";
 import { emitDataChanged } from "../utils/socket.js";
 
+/** GET /api/wallets: Danh sach vi + tong so du quy doi */
 export const listWallets = asyncHandler(async (req, res) => {
   const wallets = await Wallet.findAll({
     where: { userId: req.user.id },
@@ -52,17 +59,20 @@ export const listWallets = asyncHandler(async (req, res) => {
   return ok(res, { wallets, ...summary, sharedWallets });
 });
 
+/** GET /api/wallets/:id: Chi tiet vi */
 export const getWallet = asyncHandler(async (req, res) => {
   const { wallet, role } = await getWalletAccess(req.user.id, Number(req.params.id));
   return ok(res, { wallet, role });
 });
 
+/** POST /api/wallets: Tao vi */
 export const createWallet = asyncHandler(async (req, res) => {
+  // Chi lay cac truong duoc phep (client khong tu dat balance)
   const { name, type, initialBalance, currency, color, icon, note, lowBalanceThreshold, excludeFromTotal } = req.body;
   const wallet = await Wallet.create({
     name, type, currency, color, icon, note, lowBalanceThreshold, excludeFromTotal,
     userId: req.user.id,
-    balance: initialBalance ?? 0,
+    balance: initialBalance ?? 0,  // luc tao: so du hien tai = so du ban dau
     initialBalance: initialBalance ?? 0,
   });
   await writeActivityLog({
@@ -76,6 +86,7 @@ export const createWallet = asyncHandler(async (req, res) => {
   return created(res, { wallet }, "Tạo ví thành công");
 });
 
+/** PUT /api/wallets/:id: Sua vi */
 export const updateWallet = asyncHandler(async (req, res) => {
   const wallet = await Wallet.findByPk(req.params.id);
   if (!wallet) throw notFoundError("Không tìm thấy ví");
@@ -96,6 +107,7 @@ export const updateWallet = asyncHandler(async (req, res) => {
     }
   }
 
+  // Giu ban truoc khi sua de ghi nhat ky (so sanh truoc / sau)
   const oldValue = wallet.toJSON();
   await wallet.update({ name, type, currency, color, icon, note, lowBalanceThreshold, isActive, excludeFromTotal });
   await writeActivityLog({
@@ -109,6 +121,7 @@ export const updateWallet = asyncHandler(async (req, res) => {
   return ok(res, { wallet }, "Cập nhật ví thành công");
 });
 
+/** DELETE /api/wallets/:id: Xoa vi (chi khi chua co giao dich) */
 export const deleteWallet = asyncHandler(async (req, res) => {
   const wallet = await Wallet.findByPk(req.params.id);
   if (!wallet) throw notFoundError("Không tìm thấy ví");
@@ -156,6 +169,7 @@ export const deleteWallet = asyncHandler(async (req, res) => {
   return ok(res, null, "Đã xóa ví");
 });
 
+/** POST /api/wallets/transfer: Chuyen tien giua hai vi (khac tien te thi quy doi) */
 export const transferMoney = asyncHandler(async (req, res) => {
   const transfer = await withTransaction(async (dbTx) => {
     const createdTransfer = await transferBetweenWallets(req.user.id, req.body, dbTx);
@@ -173,15 +187,18 @@ export const transferMoney = asyncHandler(async (req, res) => {
   return created(res, { transfer }, "Chuyển tiền thành công");
 });
 
+/** GET /api/wallets/:id/history: Lich su giao dich cua vi */
 export const getWalletHistory = asyncHandler(async (req, res) => {
   const walletId = Number(req.params.id);
   // chu vi va thanh vien vi chia se deu xem duoc giao dich cua vi
   const { wallet, role } = await getWalletAccess(req.user.id, walletId);
 
+  // Phan trang: page >= 1, limit 1-100 (mac dinh 20)
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
 
   const { rows, count } = await Transaction.findAndCountAll({
+    // Giao dich nam trong "so" cua chu vi (userId = chu vi, ke ca khi nguoi xem la thanh vien)
     where: { userId: wallet.userId, walletId },
     include: [
       { model: Category, attributes: ["id", "name", "icon", "color", "type"] },
@@ -202,6 +219,7 @@ export const getWalletHistory = asyncHandler(async (req, res) => {
   });
 });
 
+/** GET /api/wallets/:id/balance-history: Lich su bien dong so du */
 export const getWalletBalanceHistory = asyncHandler(async (req, res) => {
   const walletId = Number(req.params.id);
   const { wallet } = await getWalletAccess(req.user.id, walletId);
@@ -222,19 +240,23 @@ export const getWalletBalanceHistory = asyncHandler(async (req, res) => {
 });
 
 // ===== Doi soat so du =====
+/** POST /api/wallets/:id/reconcile: Doi soat so du thuc te, tao giao dich dieu chinh */
 export const reconcile = asyncHandler(async (req, res) => {
   const result = await withTransaction((dbTx) => reconcileWallet(req.user.id, req.params.id, req.body, dbTx));
   const { reconciliation, transaction, wallet } = result;
+  // Thong bao theo ket qua: khop san / da dieu chinh so du / da ghi chenh lech thanh giao dich
   const message =
     reconciliation.mode === "matched"
       ? "Số dư đã khớp, đã ghi nhận lần đối soát"
       : reconciliation.mode === "adjust"
         ? "Đã điều chỉnh số dư theo thực tế"
         : "Đã ghi chênh lệch thành giao dịch";
+  // Bao cac thiet bi khac dang mo app tai lai so du
   emitDataChanged(req.user.id, { entity: "wallet", action: "reconcile", ids: [wallet.id] });
   return ok(res, { reconciliation, transaction, wallet }, message);
 });
 
+/** GET /api/wallets/:id/reconciliations: Lich su doi soat */
 export const listWalletReconciliations = asyncHandler(async (req, res) => {
   const wallet = await Wallet.findOne({ where: { id: req.params.id, userId: req.user.id } });
   if (!wallet) throw notFoundError("Không tìm thấy ví");
@@ -243,8 +265,10 @@ export const listWalletReconciliations = asyncHandler(async (req, res) => {
 });
 
 // ===== Vi chia se =====
+/** GET /api/wallets/:id/members: Thanh vien vi chung */
 export const getMembers = asyncHandler(async (req, res) => ok(res, await listMembers(req.user.id, Number(req.params.id))));
 
+/** POST /api/wallets/:id/members: Moi thanh vien vao vi chung */
 export const addMember = asyncHandler(async (req, res) => {
   const member = await inviteMember(req.user.id, Number(req.params.id), req.body);
   await writeActivityLog({
@@ -258,26 +282,32 @@ export const addMember = asyncHandler(async (req, res) => {
   return created(res, { member }, "Đã gửi lời mời");
 });
 
+/** PATCH /api/wallets/:id/members/:memberId: Doi vai tro thanh vien */
 export const changeMemberRole = asyncHandler(async (req, res) => {
   const member = await updateMemberRole(req.user.id, Number(req.params.id), Number(req.params.memberId), req.body.role);
   return ok(res, { member }, "Đã cập nhật quyền");
 });
 
+/** DELETE /api/wallets/:id/members/:memberId: Go thanh vien / roi vi chung */
 export const deleteMember = asyncHandler(async (req, res) => {
   const result = await removeMember(req.user.id, Number(req.params.id), Number(req.params.memberId));
   return ok(res, result, result.left ? "Đã rời ví" : "Đã xóa thành viên");
 });
 
+/** GET /api/wallets/shared/invitations: Loi moi vi chung dang cho */
 export const getInvitations = asyncHandler(async (req, res) => ok(res, { items: await listInvitations(req.user.id) }));
 
+/** POST /api/wallets/shared/invitations/:memberId/accept: Nhan loi moi vi chung */
 export const acceptInvitation = asyncHandler(async (req, res) =>
   ok(res, await respondInvitation(req.user.id, Number(req.params.memberId), true), "Đã tham gia ví")
 );
 
+/** POST /api/wallets/shared/invitations/:memberId/decline: Tu choi loi moi vi chung */
 export const declineInvitation = asyncHandler(async (req, res) =>
   ok(res, await respondInvitation(req.user.id, Number(req.params.memberId), false), "Đã từ chối lời mời")
 );
 
+/** GET /api/wallets/:id/categories: Danh muc dung duoc trong vi chung */
 export const getWalletCategories = asyncHandler(async (req, res) =>
   ok(res, { categories: await listWalletCategories(req.user.id, Number(req.params.id)) })
 );

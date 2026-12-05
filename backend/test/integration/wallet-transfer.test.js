@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): POST /api/wallets/transfer.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/wallet-transfer.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import {
   api,

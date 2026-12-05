@@ -1,3 +1,8 @@
+/**
+ * Da tien te: danh sach tien te, bang ty gia theo ngay (goc USD), quy doi so tien ve tien te chinh cua nguoi dung,
+ * tong so du nhieu loai tien, doi tien te chinh (quy doi lai moi giao dich), cap nhat ty gia tu API.
+ */
+
 import { Op } from "sequelize";
 import { invalidateAllReports, invalidateUserReports } from "./reportCache.js";
 import env from "../config/env.js";
@@ -28,6 +33,7 @@ export const SUPPORTED_CURRENCIES = [
 export const SUPPORTED_CODES = new Set(SUPPORTED_CURRENCIES.map((c) => c.code));
 export const DEFAULT_BASE_CURRENCY = "VND";
 
+/** Ma tien te chuan hoa: chu hoa, bo khoang trang; rong thi la VND */
 const normalize = (code) => String(code || DEFAULT_BASE_CURRENCY).trim().toUpperCase();
 
 /** So chu so le cua tien te (VND/JPY/KRW = 0) */
@@ -38,6 +44,7 @@ export const currencyDecimals = (code) => SUPPORTED_CURRENCIES.find((c) => c.cod
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const tableCache = new Map();
 
+/** Xoa cache bang ty gia (sau khi luu ty gia moi) */
 export const invalidateRateCache = () => tableCache.clear();
 
 /**
@@ -86,9 +93,11 @@ export const convertWithRates = (rates, amount, from, to) => {
   return { amount: fromCents(Math.round(toCents(amount) * rate)), rate };
 };
 
+/** Ty gia doi 1 don vi `from` sang `to` tai ngay `date` (null neu thieu ty gia) */
 export const getConversionRate = async (from, to, date, options) =>
   rateBetween((await getRateTable(date, options)).rates, from, to);
 
+/** Tien te chinh cua nguoi dung (mac dinh VND) */
 export const getUserBaseCurrency = async (userId, { transaction } = {}) => {
   const user = await User.findByPk(userId, { attributes: ["baseCurrency"], transaction });
   return normalize(user?.baseCurrency);

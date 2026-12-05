@@ -17,10 +17,12 @@ const currentVietnamTime = () => {
     minute: "2-digit",
     hour12: false,
   }).formatToParts(new Date());
+  // Lay 1 thanh phan (nam, thang, gio...) cua ngay gio da dinh dang theo mui gio app
   const get = (type) => parts.find((p) => p.type === type)?.value || "";
   return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:00` };
 };
 
+/** Job moi gio: nhac "hom nay chua ghi chep" cho nguoi chon gio nhac trung gio hien tai va chua duoc nhac hom nay */
 export const remindLogJob = async () => {
   const now = currentVietnamTime();
   const prefs = await NotificationPreference.findAll({

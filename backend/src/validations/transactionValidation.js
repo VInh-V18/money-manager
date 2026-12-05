@@ -1,6 +1,12 @@
+/**
+ * Schema zod cho API giao dich (tao/sua/xoa/loc, thu nhap theo ngay/gio): kiem tra va ep kieu du lieu dau vao.
+ * Gan vao route bang validate(schema) (middlewares/validateMiddleware.js); cung la nguon sinh tai lieu OpenAPI.
+ */
+
 import { z } from "zod";
 import { money, moneyNonNegative, boolish, dateOnly } from "./common.js";
 
+// Loai chi tiet cua giao dich (luong theo ngay/gio, thuong, hoan tien...) - khop cot transactions.subType
 const subTypeEnum = z.enum([
   "regular",
   "daily_wage",
@@ -15,6 +21,7 @@ const subTypeEnum = z.enum([
   "other",
 ]);
 
+// Khoa chong tao trung do app sinh: gui lai cung khoa thi nhan lai giao dich cu, khong tao them
 const idempotencyKeySchema = z
   .string()
   .trim()
@@ -22,7 +29,7 @@ const idempotencyKeySchema = z
   .max(100, "Idempotency key quá dài")
   .regex(/^[a-zA-Z0-9:_-]+$/, "Idempotency key không hợp lệ");
 
-export const createTransactionSchema = z.object({
+export const createTransactionSchema = z.object({  // POST /api/transactions
   walletId: z.coerce.number().int().positive(),
   categoryId: z.coerce.number().int().positive().optional().nullable(),
   type: z.enum(["income", "expense"]),
@@ -38,12 +45,13 @@ export const createTransactionSchema = z.object({
     .nullable(),
   receiptUrl: z.string().max(1000).optional().nullable(),
   idempotencyKey: idempotencyKeySchema.optional().nullable(),
+  // Du lieu phu tu do: tags, so gio lam, ca lam...
   metadata: z.record(z.string(), z.any()).optional().nullable(),
   // chi tieu hot tuc thoi co the bo qua canh bao am tien
   allowNegative: boolish().default(false),
 });
 
-export const updateTransactionSchema = z.object({
+export const updateTransactionSchema = z.object({  // PUT /api/transactions/:id
   walletId: z.coerce.number().int().positive().optional(),
   categoryId: z.coerce.number().int().positive().optional().nullable(),
   type: z.enum(["income", "expense"]).optional(),
@@ -58,14 +66,14 @@ export const updateTransactionSchema = z.object({
   allowNegative: boolish().default(false),
 });
 
-export const deleteTransactionsBulkSchema = z.object({
+export const deleteTransactionsBulkSchema = z.object({  // DELETE /api/transactions/bulk
   ids: z
     .array(z.coerce.number().int().positive())
     .min(1, "Chọn ít nhất 1 giao dịch")
     .max(100, "Chỉ được xóa tối đa 100 giao dịch mỗi lần"),
 });
 
-export const listTransactionQuerySchema = z.object({
+export const listTransactionQuerySchema = z.object({  // GET /api/transactions (query)
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   type: z.enum(["income", "expense"]).optional(),
@@ -88,7 +96,7 @@ export const listTransactionQuerySchema = z.object({
 });
 
 // helper rieng cho thu nhap theo ngay/gio
-export const createDailyWageSchema = z.object({
+export const createDailyWageSchema = z.object({  // POST /api/transactions/daily-wage
   walletId: z.coerce.number().int().positive(),
   categoryId: z.coerce.number().int().positive().optional().nullable(),
   dailyRate: money(),
@@ -97,7 +105,7 @@ export const createDailyWageSchema = z.object({
   description: z.string().max(255).optional().nullable(),
 });
 
-export const createHourlyWageSchema = z.object({
+export const createHourlyWageSchema = z.object({  // POST /api/transactions/hourly-wage
   walletId: z.coerce.number().int().positive(),
   categoryId: z.coerce.number().int().positive().optional().nullable(),
   hourlyRate: money(),

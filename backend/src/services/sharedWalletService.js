@@ -1,3 +1,9 @@
+/**
+ * Vi chia se (so chung gia dinh / nhom): moi thanh vien bang email, chap nhan / tu choi, doi quyen, roi vi,
+ * kiem tra quyen (owner / editor / viewer) cho moi thao tac tren vi va bao realtime cho moi nguoi dung chung.
+ * Giao dich trong vi chia se luon nam trong so cua chu vi.
+ */
+
 import { Category, User, Wallet, WalletMember } from "../models/index.js";
 import { badRequest, conflictError, forbiddenError, notFoundError } from "../utils/errors.js";
 import { createNotification } from "./notificationService.js";
@@ -31,18 +37,21 @@ export const walletAudience = async (walletId) => {
   return [wallet?.userId, ...members.map((m) => m.userId)].filter(Boolean);
 };
 
+/** Bao "du lieu doi" toi chu vi va moi thanh vien cua tung vi (frontend tu tai lai phan lien quan) */
 export const notifyWalletChanged = async (walletIds, payload) => {
   for (const walletId of [...new Set(walletIds.filter(Boolean))]) {
     emitDataChanged(await walletAudience(walletId), { ...payload, walletIds: [walletId] });
   }
 };
 
+/** Vi phai do chinh nguoi nay so huu (chi chu vi moi moi / doi quyen thanh vien) */
 const ownWalletOrThrow = async (ownerId, walletId) => {
   const wallet = await Wallet.findOne({ where: { id: walletId, userId: ownerId } });
   if (!wallet) throw notFoundError("Không tìm thấy ví");
   return wallet;
 };
 
+/** Thanh vien -> JSON tra ve client (kem ten, email, anh cua nguoi duoc moi) */
 const serializeMember = (m) => ({
   id: m.id,
   walletId: m.walletId,
@@ -54,6 +63,7 @@ const serializeMember = (m) => ({
   user: m.member ? { id: m.member.id, displayName: m.member.displayName, email: m.member.email, avatarUrl: m.member.avatarUrl } : null,
 });
 
+/** Chu vi + danh sach thanh vien (ai co quyen xem vi deu xem duoc) */
 export const listMembers = async (userId, walletId) => {
   const { wallet } = await getWalletAccess(userId, walletId);
   const [owner, members] = await Promise.all([
@@ -70,6 +80,10 @@ export const listMembers = async (userId, walletId) => {
   };
 };
 
+/**
+ * Chu vi moi 1 nguoi (da co tai khoan) bang email; nguoi duoc moi nhan thong bao, cho chap nhan.
+ * Toi da 20 thanh vien / vi.
+ */
 export const inviteMember = async (ownerId, walletId, { email, role = "editor" }) => {
   const wallet = await ownWalletOrThrow(ownerId, walletId);
   if (!wallet.isActive) throw badRequest("Ví đã tắt hoạt động, không thể chia sẻ");
@@ -95,6 +109,7 @@ export const inviteMember = async (ownerId, walletId, { email, role = "editor" }
   return serializeMember(member);
 };
 
+/** Loi moi dang cho nguoi dung nay tra loi (bo loi moi cua vi da bi xoa) */
 export const listInvitations = async (userId) => {
   const rows = await WalletMember.findAll({
     where: { userId, status: "pending" },
@@ -115,6 +130,7 @@ export const listInvitations = async (userId) => {
     }));
 };
 
+/** Chap nhan (status = active) hoac tu choi (xoa loi moi), bao lai cho chu vi */
 export const respondInvitation = async (userId, memberId, accept) => {
   const member = await WalletMember.findOne({ where: { id: memberId, userId, status: "pending" } });
   if (!member) throw notFoundError("Không tìm thấy lời mời");
@@ -140,6 +156,7 @@ export const respondInvitation = async (userId, memberId, accept) => {
   return { accepted: accept, walletId: wallet.id };
 };
 
+/** Chu vi doi quyen thanh vien: editor (ghi chep) / viewer (chi xem) */
 export const updateMemberRole = async (ownerId, walletId, memberId, role) => {
   await ownWalletOrThrow(ownerId, walletId);
   const member = await WalletMember.findOne({ where: { id: memberId, walletId } });
@@ -156,6 +173,7 @@ export const removeMember = async (actorId, walletId, memberId) => {
   const member = await WalletMember.findOne({ where: { id: memberId, walletId: wallet.id } });
   if (!member) throw notFoundError("Không tìm thấy thành viên");
   const isOwner = wallet.userId === actorId;
+  // Nguoi khac (khong phai chu, khong phai chinh thanh vien do) -> bao 404, khong lo thong tin
   if (!isOwner && member.userId !== actorId) throw notFoundError("Không tìm thấy thành viên");
   await member.destroy();
   emitDataChanged([wallet.userId, member.userId], { entity: "member", action: "remove", walletIds: [wallet.id] });

@@ -7,6 +7,7 @@ import { withTransaction } from "../../utils/dbTransaction.js";
 import { toCents } from "../../utils/money.js";
 import { csvEscape, parseAmount, parseCsv, parseCsvDate, parseCsvTime, parseTransactionType } from "./parsers.js";
 
+/** Xuat giao dich trong khoang ngay ra CSV (cot tieng Viet, nhap lai duoc bang importTransactionsFromCsv) */
 export const exportTransactionsToCsv = async (userId, fromDate, toDate) => {
   const txs = await Transaction.findAll({
     where: {
@@ -52,6 +53,7 @@ export const exportTransactionsToCsv = async (userId, fromDate, toDate) => {
     .join("\r\n");
 };
 
+/** Nhap giao dich tu CSV (toi da 1000 dong): tim vi / danh muc theo ten, bo qua dong trung neu skipDuplicates */
 export const importTransactionsFromCsv = async (userId, text, { skipDuplicates = true } = {}) => {
   const rows = parseCsv(text);
   if (rows.length === 0) throw badRequest("File CSV không có dữ liệu");

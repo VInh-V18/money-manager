@@ -23,20 +23,20 @@ export const toCents = (value) => {
   return Math.sign(n) * Math.round(scaled) || 0;
 };
 
-/** @param {number} cents @returns {number} */
+/** Cent -> don vi tien (100 -> 1) @param {number} cents @returns {number} */
 export const fromCents = (cents) => cents / 100;
 
 /** Lam tron ve 2 chu so thap phan, tra ve Number @param {MoneyInput} value */
 export const roundMoney = (value) => fromCents(toCents(value));
 
-/** @param {...MoneyInput} values */
+/** Cong nhieu so tien (cong bang cent nen khong lech) @param {...MoneyInput} values */
 export const addMoney = (...values) => {
   let cents = 0;
   for (const value of values) cents += toCents(value);
   return fromCents(cents);
 };
 
-/** @param {MoneyInput} a @param {MoneyInput} b */
+/** a - b (tinh bang cent) @param {MoneyInput} a @param {MoneyInput} b */
 export const subMoney = (a, b) => fromCents(toCents(a) - toCents(b));
 
 /** Nhan don gia x so luong (vd luong gio x so gio), lam tron ve cent @param {MoneyInput} unitPrice @param {number | string} quantity */
@@ -46,7 +46,7 @@ export const mulMoney = (unitPrice, quantity) =>
 /** So sanh: -1 neu a < b, 0 neu bang, 1 neu a > b @param {MoneyInput} a @param {MoneyInput} b */
 export const compareMoney = (a, b) => Math.sign(toCents(a) - toCents(b));
 
-/** @param {unknown} value */
+/** So tien hop le de luu: duong, khong vuot MAX_AMOUNT, toi da 2 chu so thap phan @param {unknown} value */
 export const isValidMoneyAmount = (value) => {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0 || n > MAX_AMOUNT) return false;

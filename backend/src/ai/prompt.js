@@ -1,8 +1,14 @@
+/**
+ * Dung system prompt cho tro ly AI: vai tro, nguyen tac an toan, che do tu van, anh chup tai chinh ngan gon
+ * (vi, danh muc, muc tieu, no) va bo nho dai han cua nguoi dung.
+ */
+
 import { Op } from "sequelize";
 import { Wallet, Category, FinancialGoal, Debt, AiMemory } from "../models/index.js";
 import { todayStr } from "./tools/helpers.js";
 import { PROMPT_MEMORIES } from "./memory.js";
 
+// Goi y cach lam viec theo tung che do nguoi dung chon tren trang AI
 const MODE_HINTS = {
   advisor: "Cố vấn tổng thể: đánh giá sức khỏe tài chính, ưu tiên hành động, giải thích đánh đổi.",
   forecast: "Dự báo: dùng forecast_cashflow / get_upcoming_bills, luôn nêu giả định.",
@@ -25,8 +31,10 @@ export const loadPromptSnapshot = async (userId) => {
   return { wallets, categories, goals, debts, memories };
 };
 
+/** Dinh dang 1 danh sach thanh cac dong; rong thi ghi "(trong)" */
 const line = (rows, fmt) => (rows.length ? rows.map(fmt).join("\n") : "(trống)");
 
+/** System prompt day du cho 1 luot chat (moi luot dung lai de du lieu luon moi) */
 export const buildSystemPrompt = ({ snapshot, mode, userName, sessionSummary = null }) => {
   const today = todayStr();
   const weekday = WEEKDAY[new Date(`${today}T00:00:00`).getDay()];

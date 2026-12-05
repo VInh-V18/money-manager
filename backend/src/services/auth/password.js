@@ -6,6 +6,10 @@ import { comparePassword, hashPassword } from "../../utils/bcrypt.js";
 import { badRequest, notFoundError } from "../../utils/errors.js";
 import { hashToken } from "../../utils/tokenHash.js";
 
+/**
+ * Mat khau du manh: >= 8 ky tu, co chu hoa, chu thuong, so, ky tu dac biet; khong nam trong danh sach
+ * mat khau pho bien; khong chua phan ten email / username.
+ */
 export const assertStrongPassword = (password, { email, username } = {}) => {
   const value = String(password || "");
   const normalized = value.toLowerCase();
@@ -35,6 +39,10 @@ export const assertStrongPassword = (password, { email, username } = {}) => {
   }
 };
 
+/**
+ * Dat lai mat khau bang reset token (nhan sau khi nhap dung OTP): doi mat khau, danh dau token da dung,
+ * mo khoa tai khoan va dang xuat moi thiet bi.
+ */
 export const resetPasswordService = async ({ email, resetToken, newPassword }) => {
   const user = await User.findOne({ where: { email } });
   if (!user) throw badRequest("Reset token không hợp lệ hoặc đã hết hạn");
@@ -83,6 +91,7 @@ export const resetPasswordService = async ({ email, resetToken, newPassword }) =
   return { reset: true };
 };
 
+/** Doi mat khau khi dang dang nhap: can mat khau hien tai; xong thi dang xuat moi thiet bi (ke ca thiet bi nay). */
 export const changePasswordService = async (userId, { currentPassword, newPassword }) => {
   const user = await User.findByPk(userId);
   if (!user) throw notFoundError("User không tồn tại");

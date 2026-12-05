@@ -1,3 +1,5 @@
+/** Ghi nhat ky hoat dong (bang activity_logs). Loi ghi nhat ky khong bao gio lam hong thao tac chinh. */
+
 import { ActivityLog } from "../models/index.js";
 
 /**

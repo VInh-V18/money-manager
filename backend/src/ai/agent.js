@@ -20,17 +20,20 @@ const HISTORY_LIMIT = 12;
 /** Can it nhat bay nhieu tin cu (ngoai cua so HISTORY_LIMIT) chua tom tat moi tom tat lai */
 export const SUMMARY_TRIGGER = 8;
 
+/** Tieu de phien chat = cau hoi dau tien (cat con 60 ky tu) */
 const autoTitle = (message) => {
   const clean = String(message || "").trim().replace(/\s+/g, " ");
   return clean.length <= 60 ? clean : `${clean.slice(0, 57)}...`;
 };
 
+/** So cau hoi nguoi dung da gui AI tu 0h hom nay (moi phien cong lai) */
 export const countUserMessagesToday = async (userId) =>
   AiChatMessage.count({
     where: { role: "user", createdAt: { [Op.gte]: today() } },
     include: [{ model: AiChatSession, attributes: [], where: { userId }, required: true }],
   });
 
+/** Het luot hoi trong ngay (AI_DAILY_MESSAGE_LIMIT) -> 429 */
 export const assertWithinDailyLimit = async (userId) => {
   const limit = env.AI_DAILY_MESSAGE_LIMIT;
   if (!limit) return;
@@ -40,6 +43,7 @@ export const assertWithinDailyLimit = async (userId) => {
   }
 };
 
+/** Tiep tuc phien chat cu (phai cua chinh nguoi dung) hoac tao phien moi */
 const loadOrCreateSession = async (userId, sessionId, message) => {
   if (sessionId) {
     const session = await AiChatSession.findOne({ where: { id: sessionId, userId } });
@@ -153,6 +157,7 @@ export const runAgent = async ({ userId, message, mode = "advisor", sessionId = 
   const actions = [];
   const maxSteps = Math.max(1, env.AI_MAX_STEPS);
 
+  // Gom tung doan chu AI tra ve thanh cau tra loi day du, dong thoi day ngay xuong client (stream)
   const emitText = (delta) => {
     answer += delta;
     onEvent({ type: "text", delta });

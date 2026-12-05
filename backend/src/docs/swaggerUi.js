@@ -1,3 +1,5 @@
+/** Gan trang Swagger UI (tai lieu API tuong tac) vao /api/docs - chi bat khi API_DOCS=true hoac ngoai production. */
+
 import express from "express";
 import { createRequire } from "node:module";
 

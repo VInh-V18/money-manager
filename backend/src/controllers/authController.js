@@ -1,3 +1,9 @@
+/**
+ * Xu ly request /api/auth: dang ky, dang nhap (mat khau, OAuth, passkey, buoc 2FA), refresh token, OTP email,
+ * quen / doi mat khau, ho so, phien dang nhap, 2FA, passkey. Logic nam o services/auth/*, twoFactorService, passkeyService.
+ * Refresh token chi nam trong cookie httpOnly (JS cua trang khong doc duoc); access token tra trong body.
+ */
+
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
   deletePasskey,
@@ -46,6 +52,7 @@ import { safeEqual } from "../utils/tokenHash.js";
 const logAccountAction = (req, action, payload = {}) =>
   writeActivityLog({ userId: req.user.id, action, entityType: "user", entityId: req.user.id, payload, ipAddress: req.ip });
 
+// Cookie refreshToken: httpOnly; production cung ten mien khac (Vercel -> Render) nen can SameSite=None + Secure
 const COOKIE_OPTS = {
   httpOnly: true,
   sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
@@ -54,6 +61,7 @@ const COOKIE_OPTS = {
   path: "/",
 };
 
+// Cookie giu nonce chong gia mao luong OAuth (login CSRF), song 10 phut, chi gui toi /api/auth/oauth
 const OAUTH_STATE_COOKIE = "oauth_state";
 const OAUTH_STATE_COOKIE_OPTS = {
   httpOnly: true,
@@ -64,12 +72,14 @@ const OAUTH_STATE_COOKIE_OPTS = {
   path: "/api/auth/oauth",
 };
 
+/** Bo dau "/" thua o cuoi URL de ghep duong dan khong bi "//" */
 const trimTrailingSlash = (value = "") => value.replace(/\/+$/, "");
 
 /** Chi cho phep duong dan noi bo ("/x"), chan "//evil.com" va URL tuyet doi */
 const safeRedirectPath = (value) =>
   typeof value === "string" && /^\/(?!\/)[^\s\\]*$/.test(value) ? value.slice(0, 200) : "/";
 
+/** POST /api/auth/signup: Dang ky tai khoan */
 export const signUp = asyncHandler(async (req, res) => {
   const { verificationRequired } = await signUpService(req.body);
   return created(
@@ -81,6 +91,7 @@ export const signUp = asyncHandler(async (req, res) => {
   );
 });
 
+/** POST /api/auth/signin: Dang nhap (tra buoc 2FA neu da bat) */
 export const signIn = asyncHandler(async (req, res) => {
   const result = await signInService({
     identifier: req.body.identifier,
@@ -98,18 +109,22 @@ export const signIn = asyncHandler(async (req, res) => {
     );
   }
 
+  // Dang nhap xong: refresh token vao cookie, access token + thong tin nguoi dung tra trong body
   res.cookie("refreshToken", result.refreshToken, COOKIE_OPTS);
   return ok(res, { user: result.user, accessToken: result.accessToken }, "Đăng nhập thành công");
 });
 
+/** URL nha cung cap OAuth goi lai sau khi nguoi dung dong y (phai trung URL da dang ky voi Google / GitHub / Facebook) */
 const getOAuthRedirectUri = (req, provider) =>
   `${trimTrailingSlash(env.API_PUBLIC_URL || `${req.protocol}://${req.get("host")}`)}/api/auth/oauth/${provider}/callback`;
 
+/** Loi OAuth: quay ve trang /oauth/callback cua frontend kem thong bao loi */
 const redirectOAuthError = (res, message) => {
   const params = new URLSearchParams({ error: message });
   return res.redirect(`${trimTrailingSlash(env.CLIENT_URL)}/oauth/callback?${params.toString()}`);
 };
 
+/** GET /api/auth/oauth/:provider: Bat dau dang nhap OAuth */
 export const oauthStart = asyncHandler(async (req, res) => {
   const provider = req.params.provider;
   const from = safeRedirectPath(req.query.from);
@@ -133,6 +148,7 @@ export const oauthStart = asyncHandler(async (req, res) => {
   return res.redirect(url);
 });
 
+/** GET /api/auth/oauth/:provider/callback: Callback OAuth */
 export const oauthCallback = asyncHandler(async (req, res) => {
   const provider = req.params.provider;
 
@@ -147,6 +163,7 @@ export const oauthCallback = asyncHandler(async (req, res) => {
     return redirectOAuthError(res, "Không nhận được mã xác thực OAuth");
   }
 
+  // Giai ma state va so nonce voi cookie: khac nhau = luong OAuth khong do trang nay khoi dong -> tu choi
   let stateData = null;
   try {
     stateData = JSON.parse(Buffer.from(String(req.query.state || ""), "base64url").toString());
@@ -194,6 +211,7 @@ export const oauthCallback = asyncHandler(async (req, res) => {
 });
 
 /**
+ * POST /api/auth/oauth/exchange: Doi ma OAuth mot lan lay phien dang nhap
  * Đổi OAuth one-time code lấy access token + set refresh token cookie.
  * Code chỉ dùng được 1 lần, hết hạn sau 60 giây.
  */
@@ -211,6 +229,7 @@ export const exchangeOAuthCode = asyncHandler(async (req, res) => {
   return ok(res, { accessToken: tokens.accessToken }, "Đăng nhập OAuth thành công");
 });
 
+/** POST /api/auth/signout: Dang xuat phien hien tai */
 export const signOut = asyncHandler(async (req, res) => {
   const token = req.cookies?.refreshToken;
   await signOutService(token);
@@ -218,6 +237,7 @@ export const signOut = asyncHandler(async (req, res) => {
   return ok(res, null, "Đăng xuất thành công");
 });
 
+/** POST /api/auth/refresh: Lam moi access token bang refresh cookie */
 export const refreshToken = asyncHandler(async (req, res) => {
   const token = req.cookies?.refreshToken;
   if (!token) throw unauthorizedError("Không có refresh token");
@@ -232,16 +252,19 @@ export const refreshToken = asyncHandler(async (req, res) => {
   return ok(res, { accessToken: result.accessToken });
 });
 
+/** POST /api/auth/verify-email: Xac nhan email bang OTP */
 export const verifyEmail = asyncHandler(async (req, res) => {
   await verifyOtpService({ ...req.body, purpose: "verify_email" });
   return ok(res, null, "Xác thực email thành công");
 });
 
+/** POST /api/auth/resend-verify-otp: Gui lai OTP xac nhan email */
 export const resendVerifyOtp = asyncHandler(async (req, res) => {
   await resendOtpService({ email: req.body.email, purpose: "verify_email" });
   return ok(res, null, "Nếu email cần xác thực, mã OTP mới đã được gửi");
 });
 
+/** POST /api/auth/forgot-password: Gui OTP khoi phuc mat khau */
 export const forgotPassword = asyncHandler(async (req, res) => {
   const data = await forgotPasswordService(req.body);
   return ok(
@@ -251,6 +274,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   );
 });
 
+/** POST /api/auth/verify-reset-otp: Kiem tra OTP khoi phuc mat khau */
 export const verifyResetOtp = asyncHandler(async (req, res) => {
   const { resetToken } = await verifyOtpService({
     ...req.body,
@@ -259,16 +283,19 @@ export const verifyResetOtp = asyncHandler(async (req, res) => {
   return ok(res, { resetToken }, "OTP hợp lệ. Hãy đặt lại mật khẩu.");
 });
 
+/** POST /api/auth/reset-password: Dat lai mat khau */
 export const resetPassword = asyncHandler(async (req, res) => {
   await resetPasswordService(req.body);
   return ok(res, null, "Đặt lại mật khẩu thành công. Hãy đăng nhập lại.");
 });
 
 // ===== Profile (private) =====
+/** GET /api/auth/me: Thong tin nguoi dung hien tai */
 export const me = asyncHandler(async (req, res) => {
   return ok(res, { user: req.user });
 });
 
+/** PUT /api/auth/profile: Cap nhat ho so */
 export const updateProfile = asyncHandler(async (req, res) => {
   // Explicit field whitelist — never trust req.body shape even after Zod validation
   const { displayName, bio, phone, defaultCurrency, timezone } = req.body;
@@ -278,12 +305,14 @@ export const updateProfile = asyncHandler(async (req, res) => {
   return ok(res, { user: safe }, "Cập nhật hồ sơ thành công");
 });
 
+/** PUT /api/auth/change-password: Doi mat khau */
 export const changePassword = asyncHandler(async (req, res) => {
   await changePasswordService(req.user.id, req.body);
   await logAccountAction(req, "change_password", { allSessionsRevoked: true });
   return ok(res, null, "Đổi mật khẩu thành công. Hãy đăng nhập lại.");
 });
 
+/** POST /api/auth/avatar: Tai anh dai dien */
 export const uploadAvatar = asyncHandler(async (req, res) => {
   if (!req.file) throw badRequest("Không có file upload");
   const previous = req.user.avatarUrl;
@@ -293,11 +322,13 @@ export const uploadAvatar = asyncHandler(async (req, res) => {
   return ok(res, { avatarUrl: url }, "Cập nhật avatar thành công");
 });
 
+/** GET /api/auth/sessions: Danh sach thiet bi/phien dang nhap */
 export const listSessions = asyncHandler(async (req, res) => {
   const sessions = await listSessionsService(req.user.id, req.cookies?.refreshToken);
   return ok(res, { items: sessions });
 });
 
+/** DELETE /api/auth/sessions/:id: Dang xuat mot thiet bi */
 export const revokeSession = asyncHandler(async (req, res) => {
   const { revokedCurrent } = await revokeSessionService(
     req.user.id,
@@ -310,17 +341,20 @@ export const revokeSession = asyncHandler(async (req, res) => {
   return ok(res, { revokedCurrent }, "Đã đăng xuất phiên");
 });
 
+/** DELETE /api/auth/sessions/others: Dang xuat moi thiet bi khac */
 export const revokeOtherSessions = asyncHandler(async (req, res) => {
   const data = await revokeOtherSessionsService(req.user.id, req.cookies?.refreshToken);
   await logAccountAction(req, "revoke_other_sessions", { revokedCount: data.revokedCount });
   return ok(res, data, "Đã đăng xuất các thiết bị khác");
 });
 
+/** GET /api/auth/login-history: Lich su dang nhap */
 export const loginHistory = asyncHandler(async (req, res) => {
   const data = await listLoginHistoryService(req.user.id, req.query);
   return ok(res, data);
 });
 
+/** GET /api/auth/activity-logs: Nhat ky hoat dong */
 export const activityLogs = asyncHandler(async (req, res) => {
   const data = await listActivityLogsService(req.user.id, req.query);
   return ok(res, data);
@@ -328,11 +362,13 @@ export const activityLogs = asyncHandler(async (req, res) => {
 
 // ===== 2FA (Two-Factor Authentication) =====
 
+/** GET /api/auth/2fa/setup: Tao secret + QR de bat 2FA */
 export const setup2FA = asyncHandler(async (req, res) => {
   const data = await generate2FASecret(req.user.id);
   return ok(res, data, "Quét QR code bằng Google Authenticator rồi xác nhận bằng /2fa/enable");
 });
 
+/** POST /api/auth/2fa/enable: Bat 2FA */
 export const enable2FAHandler = asyncHandler(async (req, res) => {
   const { token } = req.body;
   const data = await enable2FA(req.user.id, token);
@@ -344,6 +380,7 @@ export const enable2FAHandler = asyncHandler(async (req, res) => {
   );
 });
 
+/** POST /api/auth/2fa/disable: Tat 2FA */
 export const disable2FAHandler = asyncHandler(async (req, res) => {
   const { password } = req.body;
   const data = await disable2FA(req.user.id, password);
@@ -351,6 +388,7 @@ export const disable2FAHandler = asyncHandler(async (req, res) => {
   return ok(res, data, "Đã tắt 2FA");
 });
 
+/** POST /api/auth/2fa/backup-codes/regenerate: Tao lai ma du phong 2FA */
 export const regenerateBackupCodesHandler = asyncHandler(async (req, res) => {
   const { password } = req.body;
   const data = await regenerateBackupCodes(req.user.id, password);
@@ -358,6 +396,7 @@ export const regenerateBackupCodesHandler = asyncHandler(async (req, res) => {
   return ok(res, data, "Tạo lại backup codes thành công. Backup codes cũ đã bị huỷ");
 });
 
+/** POST /api/auth/2fa/verify: Xac thuc ma 2FA khi dang nhap */
 export const signInWith2FA = asyncHandler(async (req, res) => {
   const { twoFactorToken, token, useBackup } = req.body;
   const { user, accessToken, refreshToken } = await signInWith2FAService({
@@ -372,27 +411,34 @@ export const signInWith2FA = asyncHandler(async (req, res) => {
 });
 
 // ===== Passkey (WebAuthn) =====
+/** POST /api/auth/passkeys/login/options: Bat dau dang nhap bang passkey (challenge) */
 export const passkeyLoginOptions = asyncHandler(async (req, res) => ok(res, await startPasskeyLogin()));
 
+/** POST /api/auth/passkeys/login/verify: Hoan tat dang nhap bang passkey */
 export const passkeyLoginVerify = asyncHandler(async (req, res) => {
   const result = await finishPasskeyLogin(req.body, { userAgent: req.headers["user-agent"], ipAddress: req.ip });
   res.cookie("refreshToken", result.refreshToken, COOKIE_OPTS);
   return ok(res, { user: result.user, accessToken: result.accessToken }, "Đăng nhập bằng passkey thành công");
 });
 
+/** GET /api/auth/passkeys: Danh sach passkey cua toi */
 export const passkeyList = asyncHandler(async (req, res) => ok(res, { items: await listPasskeys(req.user.id) }));
 
+/** POST /api/auth/passkeys/register/options: Bat dau them passkey */
 export const passkeyRegisterOptions = asyncHandler(async (req, res) => ok(res, await startPasskeyRegistration(req.user.id)));
 
+/** POST /api/auth/passkeys/register/verify: Hoan tat them passkey */
 export const passkeyRegisterVerify = asyncHandler(async (req, res) => {
   const passkey = await finishPasskeyRegistration(req.user.id, req.body, { ipAddress: req.ip });
   return ok(res, { passkey }, "Đã thêm passkey");
 });
 
+/** PATCH /api/auth/passkeys/:id: Doi ten passkey */
 export const passkeyRename = asyncHandler(async (req, res) =>
   ok(res, { passkey: await renamePasskey(req.user.id, Number(req.params.id), req.body.name) }, "Đã đổi tên passkey")
 );
 
+/** DELETE /api/auth/passkeys/:id: Xoa passkey */
 export const passkeyDelete = asyncHandler(async (req, res) =>
   ok(res, await deletePasskey(req.user.id, Number(req.params.id), { ipAddress: req.ip }), "Đã xóa passkey")
 );

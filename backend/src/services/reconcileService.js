@@ -1,3 +1,8 @@
+/**
+ * Doi soat so du vi voi thuc te (sao ke, dem tien mat): khop thi chi ghi nhan; lech thi dieu chinh so du
+ * (mode adjust) hoac ghi phan chenh thanh 1 giao dich thu / chi (mode transaction). Luu lich su moi lan doi soat.
+ */
+
 import { WalletReconciliation } from "../models/index.js";
 import { badRequest } from "../utils/errors.js";
 import { fromCents, toCents } from "../utils/money.js";
@@ -96,6 +101,7 @@ export const reconcileWallet = async (userId, walletId, input, dbTx) => {
   return { reconciliation, transaction, wallet: await wallet.reload({ transaction: dbTx }) };
 };
 
+/** Lich su doi soat cua 1 vi (moi nhat truoc) */
 export const listReconciliations = (userId, walletId, limit = 50) =>
   WalletReconciliation.findAll({
     where: { userId, walletId },

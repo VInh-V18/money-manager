@@ -1,3 +1,7 @@
+/**
+ * Kiem thu don vi (unit, ham thuan; bo test van can DB vi global-setup tao schema): createRateLimiter.
+ */
+
 import { describe, it, expect } from "vitest";
 import express from "express";
 import request from "supertest";

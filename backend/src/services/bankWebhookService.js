@@ -29,6 +29,7 @@ import { notifyWalletChanged } from "./sharedWalletService.js";
 export const MAX_CONNECTIONS_PER_USER = 10;
 const TOKEN_PREFIX = "mmw_";
 
+/** Token webhook moi: tien to + 24 byte ngau nhien (chi hien 1 lan, DB chi luu ban hash) */
 const newToken = () => `${TOKEN_PREFIX}${crypto.randomBytes(24).toString("base64url")}`;
 
 /**
@@ -151,6 +152,7 @@ export const parseWebhookPayload = (provider, body) => {
 /** @param {any} connection @param {string | null} accountNumber */
 const walletIdFor = (connection, accountNumber) => {
   const map = Array.isArray(connection.accountMap) ? connection.accountMap : [];
+  // So tai khoan chi giu chu so de so khop (bo khoang trang, dau cham...)
   const digits = (/** @type {unknown} */ v) => String(v ?? "").replace(/\D/g, "");
   const hit = accountNumber ? map.find((/** @type {any} */ m) => digits(m.accountNumber) && digits(m.accountNumber) === digits(accountNumber)) : null;
   return hit?.walletId ?? connection.walletId ?? null;
@@ -159,6 +161,7 @@ const walletIdFor = (connection, accountNumber) => {
 /** @param {number} userId @param {NormalizedEvent} ev @param {number} walletId */
 const findManualTwin = async (userId, ev, walletId) => {
   const from = new Date(`${ev.occurredDate}T00:00:00Z`);
+  // Ngay lech d ngay so voi ngay phat sinh (khop giao dich nhap tay lech toi da 1 ngay)
   const day = (/** @type {number} */ d) => new Date(from.getTime() + d * 86400_000).toISOString().slice(0, 10);
   /** @type {any[]} */
   const candidates = await Transaction.findAll({
@@ -240,6 +243,7 @@ const processEvent = async (connection, ev, existing = null) => {
   }
 
   const category = !payDebt && connection.autoCategorize ? await pickCategory(userId, ev, walletId) : null;
+  // Metadata gan vao giao dich tao tu webhook (truy nguoc su kien ngan hang, chong nhap trung)
   const bankMeta = (/** @type {number} */ eventId) => ({
     provider: connection.provider,
     bankEventId: eventId,

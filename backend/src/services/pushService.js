@@ -20,9 +20,11 @@ import { logger } from "../utils/logger.js";
 
 export const hashEndpoint = (/** @type {string} */ endpoint) => crypto.createHash("sha256").update(endpoint).digest("hex");
 
+/** Da cau hinh cap khoa VAPID cho Web Push chua */
 export const isWebPushConfigured = () => Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
 
 let vapidReady = false;
+/** Nap khoa VAPID vao thu vien web-push 1 lan; tra false neu chua cau hinh */
 const ensureVapid = () => {
   if (vapidReady || !isWebPushConfigured()) return isWebPushConfigured();
   webpush.setVapidDetails(String(env.VAPID_SUBJECT), String(env.VAPID_PUBLIC_KEY), String(env.VAPID_PRIVATE_KEY));
@@ -57,6 +59,7 @@ let fcmToken = null;
 /** @type {Promise<string> | null} gui song song toi nhieu thiet bi -> chi xin token 1 lan */
 let fcmTokenRequest = null;
 
+/** Access token goi FCM (song 1 gio): dung lai ban con han; nhieu request cung luc chi xin 1 lan */
 const fcmAccessToken = async () => {
   if (fcmToken && fcmToken.until > Date.now()) return fcmToken.token;
   if (!fcmTokenRequest) {
@@ -67,6 +70,7 @@ const fcmAccessToken = async () => {
   return fcmTokenRequest;
 };
 
+/** Xin access token tu Google bang JWT ky boi service account Firebase */
 const requestFcmToken = async () => {
   const account = fcmServiceAccount();
   if (!account) throw new Error("FCM chưa cấu hình");
@@ -141,6 +145,7 @@ export const removeSubscription = async (userId, endpoint) => ({
   removed: (await PushSubscription.destroy({ where: { userId, endpointHash: hashEndpoint(endpoint) } })) > 0,
 });
 
+/** Cho frontend biet kenh nao dang bat (va khoa cong khai VAPID de dang ky Web Push) */
 export const pushConfig = () => ({
   webPush: { enabled: isWebPushConfigured(), publicKey: isWebPushConfigured() ? env.VAPID_PUBLIC_KEY : null },
   fcm: { enabled: Boolean(fcmServiceAccount()) },

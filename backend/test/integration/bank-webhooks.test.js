@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Webhook ngan hang — chuan hoa du lieu, Webhook ngan hang — ghi giao dich.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/bank-webhooks.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet, createCategory, balanceOf, today } from "../helpers/factory.js";
 import { sequelize, BankEvent, Notification, Transaction, Wallet } from "../../src/models/index.js";

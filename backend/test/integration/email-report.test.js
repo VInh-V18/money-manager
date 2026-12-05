@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Ky bao cao, So lieu va nhan xet, API xem truoc / gui thu / tat bao cao, Job gui bao cao dinh ky.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/email-report.test.js
+ */
+
 import { describe, it, expect, afterAll, afterEach, beforeEach } from "vitest";
 import { api, createUser, createWallet, createCategory } from "../helpers/factory.js";
 import { createScriptedLlm } from "../helpers/fakeLlm.js";

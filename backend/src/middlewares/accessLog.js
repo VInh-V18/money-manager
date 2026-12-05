@@ -1,5 +1,8 @@
+/** Ghi 1 dong log cho moi request da xu ly xong (thay morgan): phuong thuc, duong dan, ma HTTP, thoi gian. */
+
 import { logger } from "../utils/logger.js";
 
+// Health check bi goi lien tuc (Render, keep-alive) -> khong ghi de do roi log
 const SKIP = new Set(["/api/health", "/api/health/ready"]);
 
 /**
@@ -8,12 +11,14 @@ const SKIP = new Set(["/api/health", "/api/health/ready"]);
  * Khong ghi query string (co the chua email/token reset) - chi path.
  */
 export const accessLog = (req, res, next) => {
-  const started = process.hrtime.bigint();
+  const started = process.hrtime.bigint();  // dong ho do chinh xac nano giay
+  // "finish" = da gui xong response -> luc nay moi biet ma HTTP va tong thoi gian
   res.on("finish", () => {
     const path = req.originalUrl.split("?")[0];
     if (SKIP.has(path)) return;
     const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
     const status = res.statusCode;
+    // 5xx = loi server (error), 4xx = loi phia client (warn), con lai = http
     const level = status >= 500 ? "error" : status >= 400 ? "warn" : "http";
     logger.log(level, `${req.method} ${path} ${status} ${durationMs.toFixed(1)}ms`, {
       type: "access",

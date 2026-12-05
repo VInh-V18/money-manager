@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
 import { getReportByRange } from "../reportService.js";
 
+/** So -> "1.250.000 d" (lam tron, dinh dang Viet Nam) */
 const formatVND = (n) =>
   new Intl.NumberFormat("vi-VN").format(Math.round(Number(n) || 0)) + " đ";
 

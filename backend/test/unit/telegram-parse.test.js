@@ -1,3 +1,7 @@
+/**
+ * Kiem thu don vi (unit, ham thuan; bo test van can DB vi global-setup tao schema): /qr: tach so tien va noi dung, singleLine.
+ */
+
 import { describe, it, expect } from "vitest";
 import { parseQrArgs } from "../../src/services/telegram/telegramBot.js";
 import { singleLine } from "../../src/utils/text.js";

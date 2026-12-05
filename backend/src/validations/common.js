@@ -1,7 +1,13 @@
+/**
+ * Kieu du lieu dung chung cho moi schema zod: so tien, boolean nhan ca chuoi, ngay YYYY-MM-DD,
+ * va bien schema tao moi thanh schema cap nhat (moi truong tuy chon, khong ap mac dinh).
+ */
+
 import { z } from "zod";
 import { MAX_AMOUNT } from "../utils/money.js";
 import { isValidDateOnly } from "../utils/date.js";
 
+/** So co toi da 2 chu so thap phan (cho phep sai so nhi phan rat nho) */
 const hasAtMostTwoDecimals = (n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
 
 /** So tien > 0, toi da MAX_AMOUNT, toi da 2 chu so thap phan */
@@ -39,6 +45,7 @@ export const boolish = () =>
     return value;
   }, z.boolean());
 
+/** Bo lop .default() (ke ca long nhau) de truong cap nhat khong tu nhan gia tri mac dinh */
 const stripDefault = (schema) => (schema instanceof z.ZodDefault ? stripDefault(schema.unwrap()) : schema);
 
 /**

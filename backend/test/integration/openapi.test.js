@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Tai lieu OpenAPI sinh tu route + zod.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/openapi.test.js
+ */
+
 import fs from "node:fs";
 import { describe, it, expect, afterAll } from "vitest";
 import { api } from "../helpers/factory.js";

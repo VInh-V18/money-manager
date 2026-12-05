@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Chi co dinh (cron).
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/fixed-expense.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { createUser, createWallet, balanceOf, countTransactions, today } from "../helpers/factory.js";
 import { sequelize, FixedExpense } from "../../src/models/index.js";

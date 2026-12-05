@@ -32,6 +32,7 @@ const DEFAULT_EXPENSE_CATS = [
   { name: "Khác", icon: "more-horizontal", color: "#6B7280" },
 ];
 
+/** Danh muc thu / chi tao san cho tai khoan moi (isSystem: khong xoa duoc) */
 export const createDefaultCategories = (userId) => [
   ...DEFAULT_INCOME_CATS.map((c, i) => ({
     ...c,

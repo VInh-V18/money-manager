@@ -59,6 +59,7 @@ export const buildTransactionListWhere = async (
 
 // ===== Phan trang keyset (cursor) =====
 const encodeCursor = (payload) => Buffer.from(JSON.stringify(payload)).toString("base64url");
+/** Giai ma con tro phan trang; sai dinh dang -> null (coi nhu trang dau) */
 const decodeCursor = (raw) => {
   try {
     const c = JSON.parse(Buffer.from(String(raw), "base64url").toString("utf8"));

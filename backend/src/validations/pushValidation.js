@@ -1,6 +1,11 @@
+/**
+ * Schema zod cho API dang ky thong bao day (Web Push / FCM): kiem tra va ep kieu du lieu dau vao.
+ * Gan vao route bang validate(schema) (middlewares/validateMiddleware.js); cung la nguon sinh tai lieu OpenAPI.
+ */
+
 import { z } from "zod";
 
-export const pushSubscribeSchema = z.discriminatedUnion("kind", [
+export const pushSubscribeSchema = z.discriminatedUnion("kind", [  // POST /api/push/subscriptions
   z.object({
     kind: z.literal("webpush"),
     subscription: z.object({
@@ -15,4 +20,4 @@ export const pushSubscribeSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-export const pushUnsubscribeSchema = z.object({ endpoint: z.string().min(10).max(1000) });
+export const pushUnsubscribeSchema = z.object({ endpoint: z.string().min(10).max(1000) });  // DELETE /api/push/subscriptions

@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Vi chia se (so chung gia dinh).
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/shared-wallets.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet, createCategory, balanceOf, today } from "../helpers/factory.js";
 import { sequelize, Transaction, WalletMember } from "../../src/models/index.js";

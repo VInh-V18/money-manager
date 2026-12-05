@@ -6,14 +6,16 @@ import { sendOtpEmail } from "../mailService.js";
 import { badRequest, tooManyRequests } from "../../utils/errors.js";
 import { hashToken, safeEqual } from "../../utils/tokenHash.js";
 
-const OTP_TTL_MINUTES = 10;
-const OTP_MAX_ATTEMPTS = 5;
-const OTP_RESEND_COOLDOWN_SECONDS = 60;
-const RESET_TOKEN_TTL_MINUTES = 15;
+const OTP_TTL_MINUTES = 10;  // OTP het han sau 10 phut
+const OTP_MAX_ATTEMPTS = 5;  // nhap sai 5 lan -> OTP bi huy, phai xin ma moi
+const OTP_RESEND_COOLDOWN_SECONDS = 60;  // gui lai ma toi da 1 lan / phut
+const RESET_TOKEN_TTL_MINUTES = 15;  // token dat lai mat khau (sau khi nhap dung OTP) song 15 phut
 
+/** Ma 6 chu so ngau nhien (crypto.randomInt: ngau nhien an toan cho muc dich bao mat) */
 const generateOtp = () =>
   String(crypto.randomInt(100000, 1000000)).padStart(6, "0");
 
+/** Token dat lai mat khau: 32 byte ngau nhien dang hex (chi luu ban hash) */
 const generateResetToken = () =>
   crypto.randomBytes(32).toString("hex");
 
@@ -109,4 +111,5 @@ export const resendOtpService = async ({ email, purpose }) => {
   return { sent: true };
 };
 
+/** Quen mat khau = gui OTP muc dich reset_password (khong cho biet email co ton tai hay khong) */
 export const forgotPasswordService = async ({ email }) => resendOtpService({ email, purpose: "reset_password" });

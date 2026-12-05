@@ -1,3 +1,8 @@
+/**
+ * Xu ly request /api/admin (khu quan tri): thong ke, nguoi dung va vai tro, gop y, nhat ky, suc khoe he thong, job nen.
+ * Route da bat buoc vai tro nhan vien; doi vai tro kiem tra phan cap them o day.
+ */
+
 import { Op, fn, col } from "sequelize";
 import {
   ActivityLog,
@@ -19,12 +24,14 @@ import { getJobsHealth } from "../jobs/jobRunner.js";
 import { getQueueStats } from "../jobs/queue.js";
 import { JOBS, runJobNow } from "../jobs/cronJobs.js";
 
+/** Doc page / limit tu query (page >= 1, limit 1-100) va tinh offset */
 const paginate = (query) => {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
   return { page, limit, offset: (page - 1) * limit };
 };
 
+/** GET /api/admin/dashboard: So lieu quan tri */
 export const dashboard = asyncHandler(async (req, res) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -60,10 +67,12 @@ export const dashboard = asyncHandler(async (req, res) => {
   });
 });
 
+/** GET /api/admin/users: Danh sach nguoi dung */
 export const listUsers = asyncHandler(async (req, res) => {
   const { page, limit, offset } = paginate(req.query);
   const where = {};
   if (req.query.q) {
+    // Tim theo email / username / ten; thoat ky tu dac biet cua LIKE truoc khi ghep
     const safeQ = escapeLike(req.query.q);
     where[Op.or] = [
       { email: { [Op.like]: `%${safeQ}%` } },
@@ -91,6 +100,7 @@ export const listUsers = asyncHandler(async (req, res) => {
 const ADMIN_MANAGEABLE_ROLES = new Set(["USER", "PREMIUM_USER", "SUPPORT", "AUDITOR"]);
 
 /**
+ * PUT /api/admin/users/:id/role: Doi vai tro nguoi dung
  * Doi vai tro theo phan cap:
  *   - Khong ai tu doi vai tro cua chinh minh
  *   - ADMIN chi sua nguoi co vai tro duoi ADMIN va chi gan vai tro duoi ADMIN
@@ -104,6 +114,7 @@ export const updateUserRole = asyncHandler(async (req, res) => {
   if (targetId === actor.id) throw forbiddenError("Không thể tự thay đổi vai trò của chính mình");
 
   const user = await withTransaction(async (dbTx) => {
+    // Khoa dong nguoi dung trong transaction: 2 admin doi cung luc khong ghi de nhau
     const target = await User.findByPk(targetId, { transaction: dbTx, lock: dbTx.LOCK.UPDATE });
     if (!target) throw notFoundError("Không tìm thấy user");
     const oldRole = target.role;
@@ -118,6 +129,7 @@ export const updateUserRole = asyncHandler(async (req, res) => {
       }
     }
     if (oldRole === "SUPER_ADMIN") {
+      // Luon phai con it nhat 1 SUPER_ADMIN
       const superAdmins = await User.count({ where: { role: "SUPER_ADMIN" }, transaction: dbTx });
       if (superAdmins <= 1) throw badRequest("Không thể hạ cấp SUPER_ADMIN cuối cùng");
     }
@@ -138,6 +150,7 @@ export const updateUserRole = asyncHandler(async (req, res) => {
   return ok(res, { user }, "Đã cập nhật role");
 });
 
+/** GET /api/admin/feedback: Gop y cua nguoi dung */
 export const listFeedback = asyncHandler(async (req, res) => {
   const { page, limit, offset } = paginate(req.query);
   const where = {};
@@ -157,6 +170,7 @@ export const listFeedback = asyncHandler(async (req, res) => {
   });
 });
 
+/** PUT /api/admin/feedback/:id/status: Cap nhat trang thai gop y */
 export const updateFeedbackStatus = asyncHandler(async (req, res) => {
   const feedback = await Feedback.findByPk(req.params.id);
   if (!feedback) throw notFoundError("Không tìm thấy feedback");
@@ -164,6 +178,7 @@ export const updateFeedbackStatus = asyncHandler(async (req, res) => {
   return ok(res, { feedback }, "Đã cập nhật feedback");
 });
 
+/** GET /api/admin/system-logs: Nhat ky he thong */
 export const listSystemLogs = asyncHandler(async (req, res) => {
   const { page, limit, offset } = paginate(req.query);
   const { rows, count } = await ActivityLog.findAndCountAll({
@@ -178,7 +193,9 @@ export const listSystemLogs = asyncHandler(async (req, res) => {
   });
 });
 
+/** GET /api/admin/user-growth: Tang truong nguoi dung */
 export const userGrowth = asyncHandler(async (req, res) => {
+  // So nguoi dang ky moi theo ngay, 30 ngay gan nhat
   const rows = await User.findAll({
     attributes: [[fn("DATE", col("createdAt")), "date"], [fn("COUNT", col("id")), "count"]],
     group: [fn("DATE", col("createdAt"))],
@@ -191,11 +208,13 @@ export const userGrowth = asyncHandler(async (req, res) => {
 
 
 // ===== He thong: suc khoe + job nen =====
+/** GET /api/admin/system/health: Suc khoe he thong (DB, Redis, job) */
 export const systemHealth = asyncHandler(async (req, res) => {
   const report = await checkReadiness({ jobs: JOBS });
   return ok(res, report);
 });
 
+/** GET /api/admin/system/jobs: Lich su job nen + hang doi */
 export const systemJobs = asyncHandler(async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 50, 200);
   const where = req.query.job ? { jobName: String(req.query.job) } : {};
@@ -207,7 +226,9 @@ export const systemJobs = asyncHandler(async (req, res) => {
   return ok(res, { jobs, recent, queue });
 });
 
+/** POST /api/admin/system/jobs/:name/run: Chay ngay mot job nen */
 export const runSystemJob = asyncHandler(async (req, res) => {
+  // Chay 1 job nen ngay (co khoa chong chay trung giua cac instance)
   const result = await runJobNow(req.params.name, "manual");
   if (!result) throw notFoundError("Không có job này");
   await writeActivityLog({

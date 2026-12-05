@@ -1,3 +1,9 @@
+/**
+ * Xu ly request /api/transactions: tao / sua / xoa / khoi phuc giao dich (kem cap nhat so du vi trong cung
+ * transaction DB), danh sach, tim kiem, thung rac, anh hoa don, thu nhap theo ngay / gio.
+ * Vi chia se: thanh vien quyen editor ghi vao "so" cua chu vi (userId = chu vi, createdByUserId = nguoi ghi).
+ */
+
 import crypto from "crypto";
 import { Op } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -33,6 +39,7 @@ const learnCategoryChoice = async (book, tx) => {
   }
 };
 
+// Tra giao dich kem vi, danh muc va nguoi tao (frontend hien ngay khong can goi them)
 const transactionInclude = [
   { model: Wallet },
   { model: Category },
@@ -63,12 +70,14 @@ const resolveBookForTransaction = async (req, tx, { write = true } = {}) => {
   return { ownerId: tx.userId, isMember: true };
 };
 
+/** Khoa chong tao trung lay tu body hoac header Idempotency-Key (app offline gui lai khi co mang) */
 const getIdempotencyKey = (req, bodyKey) => {
   const headerKey = req.get("Idempotency-Key") || req.get("x-idempotency-key");
   const value = bodyKey || headerKey;
   return typeof value === "string" && value.trim() ? value.trim() : null;
 };
 
+/** 8-100 ky tu chu / so / : _ - (cung quy tac voi schema zod) */
 const assertValidIdempotencyKey = (key) => {
   if (!key) return;
   if (key.length < 8 || key.length > 100 || !/^[a-zA-Z0-9:_-]+$/.test(key)) {
@@ -76,6 +85,7 @@ const assertValidIdempotencyKey = (key) => {
   }
 };
 
+/** Dau van tay SHA-256 cua noi dung giao dich: phat hien giao dich trung lap (nhap sao ke, webhook ngan hang) */
 const buildTransactionChecksum = (userId, data) => {
   const payload = {
     userId,
@@ -95,17 +105,21 @@ const buildTransactionChecksum = (userId, data) => {
 };
 
 // ===== Danh sach / tim kiem (logic truy van o transactionQueryService) =====
+/** GET /api/transactions: Danh sach giao dich (loc, phan trang) */
 export const listTransactions = asyncHandler(async (req, res) => ok(res, await listTransactionsPage(req.user.id, req.query)));
 
+/** GET /api/transactions/recent: Giao dich gan day */
 export const getRecentTransactions = asyncHandler(async (req, res) => {
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
   return ok(res, { items: await listRecentTransactions(req.user.id, limit) });
 });
 
+/** GET /api/transactions/search: Tim giao dich */
 export const searchTransactions = asyncHandler(async (req, res) =>
   ok(res, { items: await searchTransactionsByText(req.user.id, req.query.q) })
 );
 
+/** GET /api/transactions/:id: Chi tiet giao dich */
 export const getTransaction = asyncHandler(async (req, res) => {
   const tx = await Transaction.findByPk(req.params.id, {
     include: [{ model: Wallet }, { model: Category }],
@@ -115,6 +129,7 @@ export const getTransaction = asyncHandler(async (req, res) => {
   return ok(res, { transaction: tx });
 });
 
+/** POST /api/transactions/receipt: Tai anh hoa don */
 export const uploadTransactionReceipt = asyncHandler(async (req, res) => {
   if (!req.file) {
     throw badRequest("Vui lòng chọn ảnh hóa đơn");
@@ -123,6 +138,7 @@ export const uploadTransactionReceipt = asyncHandler(async (req, res) => {
   return ok(res, { receiptUrl: url }, "Đã tải ảnh hóa đơn");
 });
 
+/** POST /api/transactions/receipt/ocr: Doc hoa don bang AI */
 export const scanReceiptOcr = asyncHandler(async (req, res) => {
   if (!req.file) throw badRequest("Vui lòng chọn ảnh hóa đơn");
   const mimeType = detectImageMime(req.file.buffer);
@@ -131,6 +147,7 @@ export const scanReceiptOcr = asyncHandler(async (req, res) => {
   return ok(res, result, "Đã phân tích hóa đơn");
 });
 
+/** GET /api/transactions/trash: Thung rac giao dich */
 export const listDeletedTransactions = asyncHandler(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
@@ -171,6 +188,7 @@ const assertCategoryMatches = async (userId, categoryId, type) => {
   }
 };
 
+/** Giao dich da tao bang khoa chong trung nay (neu co) */
 const findByIdempotencyKey = (userId, idempotencyKey) =>
   Transaction.findOne({
     where: { userId, idempotencyKey },
@@ -191,12 +209,15 @@ const replayOrConflict = (existing, req, walletId) => {
 };
 
 // ===== Tao giao dich (logic chinh) =====
+/** POST /api/transactions: Tao giao dich (Idempotency-Key chong tao trung) */
 export const createTransaction = asyncHandler(async (req, res) => {
   const { allowNegative, idempotencyKey: bodyIdempotencyKey, ...data } = req.body;
   const idempotencyKey = getIdempotencyKey(req, bodyIdempotencyKey);
   assertValidIdempotencyKey(idempotencyKey);
 
+  // So ghi vao: cua minh, hoac cua chu vi neu day la vi chia se (can quyen editor)
   const book = await resolveBookForWallet(req, data.walletId);
+  // Gui lai cung khoa (mang chap chon, app offline dong bo lai) -> tra giao dich da tao, khong tao them
   if (idempotencyKey) {
     const existing = await findByIdempotencyKey(book.ownerId, idempotencyKey);
     if (existing) {
@@ -205,6 +226,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
   }
 
   data.idempotencyKey = idempotencyKey;
+  // Luu kem khoa chong trung va dau van tay de lan sau doi chieu
   data.checksum = buildTransactionChecksum(book.ownerId, data);
   if (book.isMember) data.createdByUserId = req.user.id;
   // vi chia se: danh muc thuoc chu vi
@@ -241,6 +263,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
     throw err;
   }
 
+  // Doc lai kem vi / danh muc; hoc quy tac phan loai; bao thiet bi khac va thanh vien vi chung tai lai
   const full = await Transaction.findByPk(tx.id, { include: transactionInclude });
   await learnCategoryChoice(book, full);
   await notifyWalletChanged([tx.walletId], { entity: "transaction", action: "create", ids: [tx.id] });
@@ -248,11 +271,13 @@ export const createTransaction = asyncHandler(async (req, res) => {
 });
 
 // ===== Sua giao dich =====
+/** PUT /api/transactions/:id: Sua giao dich */
 export const updateTransaction = asyncHandler(async (req, res) => {
   const current = await Transaction.findByPk(req.params.id);
   if (!current) throw notFoundError("Không tìm thấy giao dịch");
   const book = await resolveBookForTransaction(req, current);
 
+  // allowNegative: nguoi dung da dong y de so du am (vd chi bang the tin dung)
   const { allowNegative, ...data } = req.body;
   if (book.isMember && data.walletId !== undefined && Number(data.walletId) !== Number(current.walletId)) {
     throw badRequest("Thành viên không thể chuyển giao dịch sang ví khác");
@@ -300,6 +325,7 @@ export const updateTransaction = asyncHandler(async (req, res) => {
 });
 
 // ===== Xoa giao dich =====
+/** DELETE /api/transactions/:id: Xoa giao dich (vao thung rac) */
 export const deleteTransaction = asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
   const current = await Transaction.findByPk(id);
@@ -322,11 +348,14 @@ export const deleteTransaction = asyncHandler(async (req, res) => {
 });
 
 // ===== Xoa nhieu giao dich =====
+/** DELETE /api/transactions/bulk: Xoa nhieu giao dich */
 export const deleteTransactionsBulk = asyncHandler(async (req, res) => {
+  // Bo trung va sap xep tang dan: moi request khoa ban ghi theo cung thu tu -> tranh deadlock
   const ids = [...new Set(req.body.ids.map(Number))].sort((a, b) => a - b);
   const count = await Transaction.count({
     where: { id: { [Op.in]: ids }, userId: req.user.id },
   });
+  // Tat ca phai la giao dich cua minh; thieu 1 cai la tu choi ca lo (khong xoa nua chung)
   if (count !== ids.length) {
     throw badRequest("Một số giao dịch không tồn tại hoặc không thuộc về bạn");
   }
@@ -353,6 +382,7 @@ export const deleteTransactionsBulk = asyncHandler(async (req, res) => {
   );
 });
 
+/** POST /api/transactions/:id/restore: Khoi phuc giao dich tu thung rac */
 export const restoreTransaction = asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
   await withTransaction(async (dbTx) => {
@@ -373,9 +403,11 @@ export const restoreTransaction = asyncHandler(async (req, res) => {
 });
 
 // ===== Helper: thu nhap theo ngay =====
+/** POST /api/transactions/daily-wage: Ghi luong theo ngay */
 export const createDailyWage = asyncHandler(async (req, res) => {
   const { walletId, categoryId, dailyRate, numberOfDays, startDate, description } = req.body;
   await assertCategoryMatches(req.user.id, categoryId, "income");
+  // Tong tien = don gia x so ngay (nhan bang cent, khong lech so le)
   const totalAmount = mulMoney(dailyRate, numberOfDays);
 
   const tx = await withTransaction((dbTx) =>
@@ -399,9 +431,11 @@ export const createDailyWage = asyncHandler(async (req, res) => {
 });
 
 // ===== Helper: thu nhap theo gio =====
+/** POST /api/transactions/hourly-wage: Ghi luong theo gio */
 export const createHourlyWage = asyncHandler(async (req, res) => {
   const { walletId, categoryId, hourlyRate, numberOfHours, workDate, shift, description } = req.body;
   await assertCategoryMatches(req.user.id, categoryId, "income");
+  // Tong tien = luong 1 gio x so gio
   const totalAmount = mulMoney(hourlyRate, numberOfHours);
 
   const tx = await withTransaction((dbTx) =>

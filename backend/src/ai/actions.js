@@ -15,6 +15,7 @@ import { contributeToGoal } from "../services/goalService.js";
 import { recordDebtPayment } from "../services/debtService.js";
 import { writeActivityLog } from "../services/activityLogService.js";
 
+/** De xuat -> JSON cho client; de xuat qua han ma chua xu ly thi hien la "expired" */
 export const serializeAction = (a) => {
   const expired = a.status === "pending" && new Date(a.expiresAt) < new Date();
   return {
@@ -86,6 +87,7 @@ const runners = {
   },
 };
 
+/** Khoa de xuat cua chinh nguoi dung trong transaction; bao loi neu da xu ly; qua han thi danh dau expired */
 const lockOwnAction = async (userId, id, dbTx) => {
   const action = await AiPendingAction.findByPk(id, { transaction: dbTx, lock: dbTx.LOCK.UPDATE });
   // khong phan biet "khong ton tai" va "cua nguoi khac" -> khong lo id
@@ -98,6 +100,10 @@ const lockOwnAction = async (userId, id, dbTx) => {
   return { action, expired: false };
 };
 
+/**
+ * Nguoi dung bam "Xac nhan": thuc thi de xuat (tao giao dich, chuyen tien, nap muc tieu, tra no...) trong
+ * 1 transaction; loi thi danh dau failed kem ly do. Chi luc nay du lieu moi thuc su thay doi.
+ */
 export const confirmAction = async (userId, id, { ipAddress } = {}) => {
   let expired = false;
   let action;
@@ -136,6 +142,7 @@ export const confirmAction = async (userId, id, { ipAddress } = {}) => {
   return serializeAction(action);
 };
 
+/** Nguoi dung bam "Huy": danh dau cancelled, khong thay doi du lieu */
 export const cancelAction = async (userId, id) => {
   const action = await withTransaction(async (dbTx) => {
     const { action: a } = await lockOwnAction(userId, id, dbTx);
@@ -145,6 +152,7 @@ export const cancelAction = async (userId, id) => {
   return serializeAction(action);
 };
 
+/** 50 de xuat gan nhat (loc theo trang thai / phien chat); "pending" chi gom de xuat con han */
 export const listActions = async (userId, { status, sessionId } = {}) => {
   const where = { userId };
   if (status) where.status = status;

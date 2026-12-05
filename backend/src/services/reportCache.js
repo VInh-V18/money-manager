@@ -112,6 +112,7 @@ export const cachedReport = async (userId, name, params, compute) => {
  * @param {() => Promise<void>} fn
  */
 const afterCommit = (options, fn) => {
+  // Chay fn, chi ghi canh bao neu loi (xoa cache hong khong duoc lam hong thao tac ghi)
   const run = () => void fn().catch((err) => logger.warn(`[reportCache] ${err.message}`));
   if (options?.transaction?.afterCommit) options.transaction.afterCommit(run);
   else run();

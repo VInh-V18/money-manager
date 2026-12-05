@@ -1,3 +1,5 @@
+/** Nhap sao ke ngan hang / vi dien tu tu file CSV hoac Excel (.xlsx). Xem mo ta cac buoc ngay duoi phan import. */
+
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { Op } from "sequelize";
@@ -23,8 +25,9 @@ import { toSearchKey } from "../utils/text.js";
  * Khong luu file; preview khong ghi gi vao DB.
  */
 
-export const MAX_STATEMENT_ROWS = 2000;
+export const MAX_STATEMENT_ROWS = 2000;  // toi da 2000 giao dich moi lan nhap
 
+/** Chuan hoa chu de so khop ten cot: bo dau, chu thuong, chi giu chu + so */
 const norm = toSearchKey;
 
 // Ten cot thuong gap (da bo dau). exact: chi khop nguyen ven (tranh "co" khop "con lai").
@@ -57,6 +60,7 @@ const COLUMN_SYNONYMS = {
   direction: { exact: ["loai", "loai gd", "type"], contains: ["loai giao dich", "transaction type", "tien vao ra"] },
 };
 
+// Nhan dien ngan hang tu chu o phan dau file (chi de hien ten, khong anh huong cach doc)
 const BANK_HINTS = [
   { bank: "VCB", label: "Vietcombank", keys: ["vietcombank", "vcb", "ngoai thuong"] },
   { bank: "TCB", label: "Techcombank", keys: ["techcombank", "ky thuong"] },
@@ -68,6 +72,7 @@ const BANK_HINTS = [
   { bank: "VPB", label: "VPBank", keys: ["vpbank", "viet nam thinh vuong"] },
 ];
 
+/** Ten 1 o tieu de -> loai cot (date, debit, credit...). Uu tien khop nguyen ven truoc, roi moi khop "chua" */
 const matchColumn = (header) => {
   const h = norm(header);
   if (!h) return null;
@@ -91,11 +96,13 @@ export const detectLayout = (rows) => {
     if (!best || score > best.score) best = { headerRow: r, columns, score };
   }
   if (!best) return null;
+  // Doan ngan hang tu vai dong dau file (ten ngan hang thuong nam o day)
   const topText = norm(rows.slice(0, Math.max(best.headerRow, 1) + 2).flat().join(" "));
   const hint = BANK_HINTS.find((b) => b.keys.some((k) => new RegExp(`(^|\\s)${k}(\\s|$)`).test(topText)));
   return { ...best, bank: hint?.bank || "GENERIC", bankLabel: hint?.label || "Sao kê" };
 };
 
+/** Gia tri 1 o Excel -> chu / so / ngay (o co dinh dang, cong thuc thi lay ket qua hien thi) */
 const cellText = (value) => {
   if (value === null || value === undefined) return "";
   if (value instanceof Date) return value;
@@ -108,7 +115,6 @@ const cellText = (value) => {
   return value;
 };
 
-/** Doc file thanh mang dong (moi dong la mang o). Ho tro .csv va .xlsx */
 /** .xlsx la file zip: 5MB nen co the bung ra hang GB (zip bomb) -> kiem tra truoc khi giai nen */
 export const MAX_XLSX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024;
 const assertSafeXlsx = async (buffer) => {
@@ -120,11 +126,14 @@ const assertSafeXlsx = async (buffer) => {
   }
   const entries = Object.values(zip.files);
   if (entries.length > 2000) throw badRequest("File Excel có cấu trúc bất thường");
+  // Cong kich thuoc sau giai nen cua moi file ben trong .xlsx
   const total = entries.reduce((sum, f) => sum + (f._data?.uncompressedSize || 0), 0);
   if (total > MAX_XLSX_UNCOMPRESSED_BYTES) throw badRequest("File Excel quá lớn sau khi giải nén (tối đa 40MB)");
 };
 
+/** Doc file thanh mang dong (moi dong la mang o). Ho tro .csv va .xlsx */
 export const readStatementFile = async (buffer, filename = "") => {
+  // .xlsx nhan bang duoi file hoac chu ky "PK" cua file zip
   const isXlsx = /\.xlsx$/i.test(filename) || (buffer[0] === 0x50 && buffer[1] === 0x4b);
   if (isXlsx) {
     await assertSafeXlsx(buffer);
@@ -150,6 +159,7 @@ export const readStatementFile = async (buffer, filename = "") => {
   return parseCsvRecords(text).map((r) => r.cells);
 };
 
+/** O so tien -> { amount (luon duong), negative }. Hieu ca "-100" va "(100)" (cach ke toan ghi so am) */
 const readAmount = (value) => {
   if (typeof value === "number") return { amount: Math.abs(value), negative: value < 0 };
   const text = String(value ?? "").trim();
@@ -159,6 +169,7 @@ const readAmount = (value) => {
   return amount ? { amount, negative } : null;
 };
 
+/** Doan thu / chi tu cot "Loai giao dich" (vd "Chuyen tien" = chi, "Nhan tien" = thu) */
 const directionOf = (value) => {
   const t = ` ${norm(value)} `;
   if (!t.trim()) return null;
@@ -181,6 +192,7 @@ export const parseStatementRows = (rows, layout) => {
     if (!date) continue; // dong tong cong / so du dau ky / chu thich
     let type = null;
     let amount = null;
+    // Sao ke co 2 cot No / Co: co so o cot nao thi la chi / thu; chi co 1 cot so tien thi dua vao dau am hoac cot Loai
     const debit = readAmount(get("debit"));
     const credit = readAmount(get("credit"));
     if (debit?.amount) {
@@ -209,8 +221,10 @@ export const parseStatementRows = (rows, layout) => {
 };
 
 // ---------------------------------------------------------------- goi y danh muc
+/** Tap tu (>= 3 ky tu) cua mo ta da chuan hoa */
 const tokens = (text) => new Set(normalizeDescription(text).split(" ").filter((t) => t.length >= 3));
 
+/** Do giong nhau cua 2 tap tu: so tu chung / tong so tu khac nhau (0..1) */
 const jaccard = (a, b) => {
   if (!a.size || !b.size) return 0;
   let inter = 0;
@@ -218,6 +232,7 @@ const jaccard = (a, b) => {
   return inter / (a.size + b.size - inter);
 };
 
+/** Chi muc tu giao dich 1 nam gan nhat: moi mo ta (da chuan hoa) -> danh muc nguoi dung hay chon nhat */
 const buildHistoryIndex = async (userId) => {
   const rows = await Transaction.findAll({
     where: { userId, categoryId: { [Op.ne]: null }, transactionDate: { [Op.gte]: formatDate(addDays(today(), -365)) } },
@@ -236,6 +251,7 @@ const buildHistoryIndex = async (userId) => {
   return [...byKey.values()].map((e) => ({ ...e, categoryId: [...e.counts.entries()].sort((a, b) => b[1] - a[1])[0][0] }));
 };
 
+/** Goi y danh muc tu lich su: trung mo ta thi lay ngay; khong thi lay mo ta giong nhat (Jaccard >= 0,6) */
 const fromHistory = (index, type, description) => {
   const key = normalizeDescription(description);
   if (key.length < 3) return null;
@@ -285,6 +301,7 @@ const classifyWithAi = async (items, categories) => {
 };
 
 // ---------------------------------------------------------------- trung lap
+/** Danh dau dong co ve da co trong vi: trung so tham chieu da nhap, hoac cung loai + so tien + lech <= 1 ngay */
 const findDuplicates = async (userId, walletId, items) => {
   if (!items.length) return new Map();
   const dates = items.map((it) => it.date).sort();
@@ -356,6 +373,7 @@ export const previewStatement = async (userId, { buffer, filename, walletId, use
     let categoryId = null;
     let categorySource = null;
     if (it.description) {
+      // Thu tu goi y danh muc: quy tac nguoi dung -> lich su -> tu khoa -> (tuy chon) AI
       const rule = await matchCategoryRule(userId, { description: it.description, type: it.type, amount: it.amount, walletId: wallet.id });
       if (rule && validIds.has(rule.categoryId)) {
         categoryId = rule.categoryId;
@@ -377,6 +395,7 @@ export const previewStatement = async (userId, { buffer, filename, walletId, use
     out.push({ ...it, categoryId, categorySource, duplicateOfId, selected: !duplicateOfId });
   }
 
+  // Chi hoi AI cho cac mo ta chua doan duoc, moi mo ta khac nhau 1 lan
   if (useAi) {
     const unique = new Map();
     for (const row of out) if (!row.categoryId && row.description && !unique.has(row.description)) unique.set(row.description, row);

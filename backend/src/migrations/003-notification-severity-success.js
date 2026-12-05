@@ -1,3 +1,5 @@
+/** Migration 003: them muc do "success" cho thong bao (notifications.severity). */
+
 import { DataTypes } from "sequelize";
 
 export const up = async ({ context: qi }) => {

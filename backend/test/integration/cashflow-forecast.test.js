@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Du bao dong tien.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/cashflow-forecast.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet, today } from "../helpers/factory.js";
 import { sequelize, Transaction, FixedExpense, Notification } from "../../src/models/index.js";

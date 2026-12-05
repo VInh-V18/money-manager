@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Tai san rong.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/net-worth.test.js
+ */
+
 import { describe, it, expect, afterAll, beforeEach } from "vitest";
 import { api, createUser, createWallet, today } from "../helpers/factory.js";
 import { sequelize, Debt, ExchangeRate, NetWorthSnapshot } from "../../src/models/index.js";

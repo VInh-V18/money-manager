@@ -14,11 +14,13 @@ import { logger } from "../utils/logger.js";
  */
 
 /**
+ * Loi chi ghi canh bao, khong chan khoi dong server.
  * Tao index neu chua co. Truoc day dung "CREATE INDEX IF NOT EXISTS" - chi MariaDB hieu,
  * MySQL 8 (Aiven, CI) bao loi cu phap va loi bi nuot -> index khong bao gio duoc tao.
  */
 const ensureIndex = async (tableName, indexName, columns, { unique = false } = {}) => {
   try {
+    // Hoi information_schema xem index da ton tai chua (cach duy nhat chay ca tren MySQL lan MariaDB)
     const [rows] = await sequelize.query(
       "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1",
       { replacements: [tableName, indexName] }
@@ -30,6 +32,7 @@ const ensureIndex = async (tableName, indexName, columns, { unique = false } = {
   }
 };
 
+/** Buoc 4: index toi uu truy van khong khai bao trong model (tao song song, moi cai doc lap) */
 const ensureIndexes = async () => {
   await Promise.all([
     ensureIndex("budgets",          "idx_budgets_user_active",       ["`userId`", "`isActive`"]),
@@ -48,6 +51,7 @@ const ensureIndexes = async () => {
 const existingTables = async () =>
   new Set((await sequelize.getQueryInterface().showAllTables()).map((t) => (typeof t === "string" ? t : t.tableName)));
 
+/** "Chu ky" cua index = danh sach cot noi bang dau phay; dung de nhan ra index da co duoi ten khac */
 const indexSignature = (fields = []) => fields.map((f) => (typeof f === "string" ? f : f.attribute || f.name)).join(",");
 
 /** Buoc 3: index khai bao trong model ma bang cu chua co (so theo ten hoac theo danh sach cot) */
@@ -57,6 +61,7 @@ const ensureModelIndexes = async (tables) => {
     const table = model.getTableName();
     const declared = model._indexes || [];
     if (!tables.has(table) || !declared.length) continue;
+    // Index hien co tren bang: so ca theo ten lan theo danh sach cot
     const existing = await qi.showIndex(table);
     const names = new Set(existing.map((i) => i.name));
     const signatures = new Set(existing.map((i) => indexSignature(i.fields)));
@@ -73,8 +78,10 @@ const ensureModelIndexes = async (tables) => {
   }
 };
 
+/** Goi 1 lan luc khoi dong (server.js) va trong test. force = xoa sach va tao lai moi bang (chi dung cho test). */
 export const syncModels = async ({ force = false } = {}) => {
   const tablesBefore = force ? new Set() : await existingTables();
+  // Buoc 1: tam an index cua model cho cac bang DA CO (xem chu thich dau file), sync xong tra lai
   const hidden = [];
   for (const model of Object.values(sequelize.models)) {
     if (tablesBefore.has(model.getTableName()) && model._indexes?.length) {
@@ -87,6 +94,7 @@ export const syncModels = async ({ force = false } = {}) => {
   } finally {
     for (const [model, indexes] of hidden) model._indexes = indexes;
   }
+  // Buoc 2-4
   await runMigrations();
   await ensureModelIndexes(tablesBefore);
   await ensureIndexes();

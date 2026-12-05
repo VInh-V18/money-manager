@@ -8,9 +8,11 @@ import { AiPendingAction, Budget, Category, Debt, FinancialGoal, FixedExpense, T
 import { addDays, formatDate, today } from "../utils/date.js";
 import { runAgent } from "./agent.js";
 
+/** Bo cau hoi danh gia AI (evals/cases.json): moi cau co tool can goi va ket qua mong doi */
 export const loadEvalCases = () =>
   JSON.parse(fs.readFileSync(new URL("../../evals/cases.json", import.meta.url), "utf8"));
 
+/** Gia tri mong doi dang bien ($today, $yesterday) -> ngay cu the luc chay */
 const resolveExpected = (value) => {
   if (value === "$today") return formatDate(today());
   if (value === "$yesterday") return formatDate(addDays(today(), -1));
@@ -66,6 +68,7 @@ export const seedEvalUser = async () => {
   for (const [name, type] of [["Ăn uống", "expense"], ["Di chuyển", "expense"], ["Mua sắm", "expense"], ["Hóa đơn", "expense"], ["Lương", "income"]]) {
     cats[name] = await Category.create({ userId: user.id, name, type });
   }
+  // Ngay cach hom nay n ngay (du lieu mau 60 ngay gan nhat)
   const day = (n) => formatDate(addDays(today(), -n));
   const rows = [];
   for (let d = 0; d < 60; d += 1) {

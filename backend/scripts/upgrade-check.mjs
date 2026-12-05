@@ -46,13 +46,17 @@ const BASE = `http://127.0.0.1:${PORT}/api`;
 const LOG_DIR = path.resolve(process.env.UPGRADE_LOG_DIR || "upgrade-logs");
 fs.mkdirSync(LOG_DIR, { recursive: true });
 
+// Cac kiem tra that bai (cuoi cung co phan tu nao thi thoat voi ma loi)
 const failures = [];
+/** In 1 dong ket qua kiem tra (dau tick / dau x) va ghi nhan neu that bai */
 const check = (ok, label, detail = "") => {
   console.log(`${ok ? "  ✓" : "  ✗"} ${label}${detail ? ` — ${detail}` : ""}`);
   if (!ok) failures.push(label);
 };
+/** In tieu de 1 buoc */
 const step = (title) => console.log(`\n== ${title}`);
 
+// Bien moi truong cho ca 2 ban backend: production, khong job nen, khong goi dich vu ngoai
 const serverEnv = {
   ...process.env,
   NODE_ENV: "production",
@@ -128,6 +132,7 @@ const startServer = async (dir, label) => {
   throw new Error(`${label} không khởi động được (exit=${exited}). 40 dòng log cuối:\n${tail}`);
 };
 
+/** Goi API cua ban dang chay; tra { status, data, type } (khong nem loi) */
 const api = async (method, url, { token, body } = {}) => {
   const res = await fetch(`${BASE}${url}`, {
     method,
@@ -141,19 +146,26 @@ const api = async (method, url, { token, body } = {}) => {
   const data = type.includes("json") ? await res.json() : await res.arrayBuffer();
   return { status: res.status, data, type };
 };
+/** Goi API va bat buoc thanh cong (>= 400 thi nem loi), tra phan data */
 const must = async (method, url, opts) => {
   const res = await api(method, url, opts);
   if (res.status >= 400) throw new Error(`${method} ${url} -> ${res.status}: ${JSON.stringify(res.data).slice(0, 300)}`);
   return res.data?.data ?? res.data;
 };
 
+/** Date -> "YYYY-MM-DD" theo gio may */
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Ngay cach hom nay n ngay */
 const daysAgo = (n) => {
   const d = new Date();
   d.setDate(d.getDate() - n);
   return ymd(d);
 };
 
+/**
+ * Chup so lieu cua nguoi dung bang SQL truc tiep (so giao dich, tong thu chi, so du tung vi, so ban ghi cac bang)
+ * de so sanh truoc / sau khi nang cap
+ */
 const snapshot = async (conn, userId) => {
   const [[tx]] = await conn.query(
     "SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN type='income' THEN amount END),0) AS income, COALESCE(SUM(CASE WHEN type='expense' THEN amount END),0) AS expense FROM transactions WHERE userId=? AND deletedAt IS NULL",
@@ -176,6 +188,10 @@ const snapshot = async (conn, userId) => {
   };
 };
 
+/**
+ * Kich ban: tao DB rong -> chay ban cu, tao du lieu qua API -> tat -> chay ban moi tren cung DB ->
+ * so sanh du lieu, goi thu cac API -> khoi dong lai lan 2 (khong duoc chay migration nao nua)
+ */
 const main = async () => {
   console.log(`Nâng cấp: ${OLD_DIR}  ->  ${NEW_DIR}`);
   console.log(`DB: ${DB.user}@${DB.host}:${DB.port}/${DB.database}`);

@@ -1,3 +1,8 @@
+/**
+ * Xu ly request /api/fixed-expenses: khoan chi co dinh lap lai (CRUD, chay tay ky den han) va goi y
+ * khoan lap lai phat hien tu lich su giao dich (services/recurringService.js).
+ */
+
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
 import { notFoundError, badRequest } from "../utils/errors.js";
@@ -7,6 +12,7 @@ import { generateDueFixedExpenses, firstDueOnOrAfter } from "../services/fixedEx
 import { detectRecurring, dismissSuggestion } from "../services/recurringService.js";
 import { formatDate, today, addDays, parseDateOnly } from "../utils/date.js";
 
+/** GET /api/fixed-expenses: Danh sach khoan chi co dinh */
 export const listFixedExpenses = asyncHandler(async (req, res) => {
   const items = await FixedExpense.findAll({
     where: { userId: req.user.id },
@@ -19,11 +25,13 @@ export const listFixedExpenses = asyncHandler(async (req, res) => {
   return ok(res, { items });
 });
 
+/** GET /api/fixed-expenses/:id: Chi tiet khoan chi co dinh */
 export const getFixedExpense = asyncHandler(async (req, res) => {
   const fe = await findOwnedOrThrow(FixedExpense, req.params.id, req.user.id, { notFound: "Không tìm thấy khoản chi cố định", include: [{ model: Wallet }, { model: Category }] });
   return ok(res, { fixedExpense: fe });
 });
 
+/** Lich lap hop le: chu ky tuy chinh can so ngay; ngay ket thuc khong truoc ngay bat dau */
 const assertSchedule = ({ frequency, customIntervalDays, startDate, endDate }) => {
   if (frequency === "custom" && !customIntervalDays) {
     throw badRequest("Chu kỳ tùy chỉnh cần số ngày lặp lại");
@@ -31,6 +39,7 @@ const assertSchedule = ({ frequency, customIntervalDays, startDate, endDate }) =
   if (endDate && endDate < startDate) throw badRequest("Ngày kết thúc phải sau ngày bắt đầu");
 };
 
+/** POST /api/fixed-expenses: Tao khoan chi co dinh */
 export const createFixedExpense = asyncHandler(async (req, res) => {
   await assertOwnedRefs(req.user.id, {
     walletId: req.body.walletId,
@@ -48,6 +57,7 @@ export const createFixedExpense = asyncHandler(async (req, res) => {
   return created(res, { fixedExpense: fe }, "Tạo thành công");
 });
 
+/** PUT /api/fixed-expenses/:id: Sua khoan chi co dinh */
 export const updateFixedExpense = asyncHandler(async (req, res) => {
   const fe = await findOwnedOrThrow(FixedExpense, req.params.id, req.user.id, { notFound: "Không tìm thấy khoản chi cố định" });
 
@@ -64,6 +74,7 @@ export const updateFixedExpense = asyncHandler(async (req, res) => {
     endDate: req.body.endDate !== undefined ? req.body.endDate : fe.endDate,
   };
   assertSchedule(schedule);
+  // Doi lich (ngay bat dau / chu ky) thi phai tinh lai ky den han tiep theo
   const scheduleChanged =
     schedule.startDate !== fe.startDate ||
     schedule.frequency !== fe.frequency ||
@@ -79,6 +90,7 @@ export const updateFixedExpense = asyncHandler(async (req, res) => {
   return ok(res, { fixedExpense: fe }, "Cập nhật thành công");
 });
 
+/** DELETE /api/fixed-expenses/:id: Xoa khoan chi co dinh */
 export const deleteFixedExpense = asyncHandler(async (req, res) => {
   const fe = await findOwnedOrThrow(FixedExpense, req.params.id, req.user.id);
   await fe.destroy();
@@ -86,6 +98,7 @@ export const deleteFixedExpense = asyncHandler(async (req, res) => {
 });
 
 /**
+ * POST /api/fixed-expenses/generate-due: Sinh ngay cac khoan den han
  * Endpoint chay tay - de test cron logic ngay
  */
 export const generateDue = asyncHandler(async (req, res) => {
@@ -99,19 +112,25 @@ export const generateDue = asyncHandler(async (req, res) => {
 
 
 // ===== Goi y khoan lap lai =====
+/** GET /api/fixed-expenses/suggestions: Khoan lap lai phat hien tu lich su */
 export const listSuggestions = asyncHandler(async (req, res) => {
   const type = req.query.type === "income" ? "income" : "expense";
   const items = await detectRecurring(req.user.id, { type });
   return ok(res, { items });
 });
 
+/** POST /api/fixed-expenses/suggestions/dismiss: Bo qua goi y khoan lap lai */
 export const dismissRecurringSuggestion = asyncHandler(async (req, res) => {
   await dismissSuggestion(req.user.id, req.body.key);
   return ok(res, null, "Đã bỏ qua gợi ý");
 });
 
-/** Tao khoan chi co dinh tu goi y (co the sua vi/danh muc/tu dong tru) */
+/**
+ * POST /api/fixed-expenses/suggestions/accept: Theo doi khoan lap lai duoc goi y
+ * Tao khoan chi co dinh tu goi y (co the sua vi/danh muc/tu dong tru)
+ */
 export const acceptSuggestion = asyncHandler(async (req, res) => {
+  // Tinh lai goi y tu du lieu hien tai (khong tin du lieu client gui), tim dung goi y theo key
   const suggestion = (await detectRecurring(req.user.id, { type: "expense" })).find((s) => s.key === req.body.key);
   if (!suggestion) throw notFoundError("Gợi ý không còn hiệu lực");
   const walletId = req.body.walletId ?? suggestion.walletId;
@@ -130,7 +149,7 @@ export const acceptSuggestion = asyncHandler(async (req, res) => {
     name: (req.body.name || suggestion.name).slice(0, 150),
     amount: req.body.amount ?? suggestion.amount,
     ...schedule,
-    autoDeduct: req.body.autoDeduct ?? false,
+    autoDeduct: req.body.autoDeduct ?? false,  // mac dinh chi nhac, khong tu tru tien
     remindDaysBefore: req.body.remindDaysBefore ?? 2,
     note: `Tạo từ gợi ý (${suggestion.occurrences} lần ${suggestion.frequencyLabel})`,
     nextDueDate: firstDueOnOrAfter(schedule, formatDate(today())),

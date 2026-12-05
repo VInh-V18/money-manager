@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Phat hien khoan lap lai.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/recurring.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet, createCategory, today } from "../helpers/factory.js";
 import { sequelize, Transaction, FixedExpense } from "../../src/models/index.js";

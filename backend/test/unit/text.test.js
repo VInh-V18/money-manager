@@ -1,3 +1,7 @@
+/**
+ * Kiem thu don vi (unit, ham thuan; bo test van can DB vi global-setup tao schema): utils/text, utils/async.
+ */
+
 import { describe, it, expect } from "vitest";
 import { dropTimeWords, escapeHtml, foldText, stripDiacritics, toLetterKey, toSearchKey } from "../../src/utils/text.js";
 import { withTimeout, sleep } from "../../src/utils/async.js";

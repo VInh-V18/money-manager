@@ -1,3 +1,8 @@
+/**
+ * Xu ly request /api/goals: muc tieu tiet kiem (CRUD, nap / rut tien). Nap / rut co the tru / cong vi
+ * nen nam o services/goalService.js (dung chung voi tro ly AI).
+ */
+
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { assertOwnedWallet, findOwnedOrThrow } from "../services/ownershipService.js";
 import { ok, created } from "../utils/response.js";
@@ -6,6 +11,7 @@ import { contributeToGoal, withdrawFromGoalBalance } from "../services/goalServi
 import { withTransaction } from "../utils/dbTransaction.js";
 import { daysBetween, today } from "../utils/date.js";
 
+/** Them so lieu tinh san cho frontend: % hoan thanh, con thieu, so ngay con lai, nen de danh moi ngay */
 const enrichGoal = (g) => {
   const target = Number(g.targetAmount);
   const current = Number(g.currentAmount);
@@ -28,6 +34,7 @@ const enrichGoal = (g) => {
   };
 };
 
+/** GET /api/goals: Danh sach muc tieu */
 export const listGoals = asyncHandler(async (req, res) => {
   const goals = await FinancialGoal.findAll({
     where: { userId: req.user.id },
@@ -39,6 +46,7 @@ export const listGoals = asyncHandler(async (req, res) => {
   return ok(res, { items: goals.map(enrichGoal) });
 });
 
+/** GET /api/goals/:id: Chi tiet muc tieu */
 export const getGoal = asyncHandler(async (req, res) => {
   const g = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
   return ok(res, { goal: enrichGoal(g) });
@@ -50,12 +58,14 @@ const deriveGoalStatus = (current, data) => {
   const target = Number(data.targetAmount ?? current?.targetAmount);
   const amount = Number(data.currentAmount ?? current?.currentAmount ?? 0);
   const status = current?.status ?? "active";
+  // Da huy / tam dung thi giu nguyen; du tien -> hoan thanh; sua lai thieu tien -> quay ve dang thuc hien
   if (["cancelled", "paused"].includes(status)) return status;
   if (target > 0 && amount >= target) return "completed";
   if (status === "completed") return "active";
   return status;
 };
 
+/** POST /api/goals: Tao muc tieu */
 export const createGoal = asyncHandler(async (req, res) => {
   await assertOwnedWallet(req.user.id, req.body.walletId);
   const g = await FinancialGoal.create({
@@ -66,6 +76,7 @@ export const createGoal = asyncHandler(async (req, res) => {
   return created(res, { goal: enrichGoal(g) }, "Tạo mục tiêu thành công");
 });
 
+/** PUT /api/goals/:id: Sua muc tieu */
 export const updateGoal = asyncHandler(async (req, res) => {
   const g = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
   await assertOwnedWallet(req.user.id, req.body.walletId);
@@ -73,12 +84,14 @@ export const updateGoal = asyncHandler(async (req, res) => {
   return ok(res, { goal: enrichGoal(g) }, "Cập nhật thành công");
 });
 
+/** DELETE /api/goals/:id: Xoa muc tieu */
 export const deleteGoal = asyncHandler(async (req, res) => {
   const g = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
   await g.destroy();
   return ok(res, null, "Đã xóa mục tiêu");
 });
 
+/** POST /api/goals/:id/add: Nap tien vao muc tieu */
 export const addToGoal = asyncHandler(async (req, res) => {
   const goal = await withTransaction((dbTx) =>
     contributeToGoal(req.user.id, req.params.id, req.body.amount, dbTx)
@@ -86,6 +99,7 @@ export const addToGoal = asyncHandler(async (req, res) => {
   return ok(res, { goal: enrichGoal(goal) }, "Đã cập nhật tiền tiết kiệm");
 });
 
+/** POST /api/goals/:id/withdraw: Rut tien khoi muc tieu */
 export const withdrawFromGoal = asyncHandler(async (req, res) => {
   const goal = await withTransaction((dbTx) =>
     withdrawFromGoalBalance(req.user.id, req.params.id, req.body.amount, dbTx)

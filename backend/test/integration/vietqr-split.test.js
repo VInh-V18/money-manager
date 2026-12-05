@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): VietQR — noi dung ma, Chia tien — tinh phan, Tai khoan nhan tien + QR, Chia tien nhom.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/vietqr-split.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet, createCategory, balanceOf, today } from "../helpers/factory.js";
 import { sequelize, Debt, Transaction, BankEvent, Notification } from "../../src/models/index.js";

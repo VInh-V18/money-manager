@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Passkey (WebAuthn).
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/passkeys.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser } from "../helpers/factory.js";
 import { createSoftAuthenticator } from "../helpers/softAuthenticator.js";

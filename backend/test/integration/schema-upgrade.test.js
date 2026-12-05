@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Nang cap schema tu ban truoc.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/schema-upgrade.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { sequelize, syncModels, Notification, Transaction } from "../../src/models/index.js";
 import { createUser, createWallet, today } from "../helpers/factory.js";

@@ -1,3 +1,8 @@
+/**
+ * Xac thuc 2 buoc bang ung dung TOTP (Google Authenticator...): tao bi mat + ma QR, bat / tat 2FA,
+ * kiem tra ma khi dang nhap (chong dung lai ma), 10 ma du phong dung 1 lan.
+ */
+
 import crypto from "crypto";
 import { Op } from "sequelize";
 import * as OTPAuth from "otpauth";
@@ -11,6 +16,7 @@ const BACKUP_CODE_COUNT = 10;
 
 const generateRawCode = () => crypto.randomBytes(5).toString("hex"); // 10 ky tu hex
 
+/** Bo sinh ma TOTP chuan: 6 so, doi moi 30 giay, SHA1 (tuong thich moi ung dung xac thuc) */
 const makeTOTP = (secret) =>
   new OTPAuth.TOTP({ issuer: APP_NAME, algorithm: "SHA1", digits: 6, period: 30, secret });
 

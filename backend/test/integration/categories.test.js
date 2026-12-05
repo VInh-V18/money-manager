@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): Danh muc: tao va doc, Danh muc: sua, Danh muc: xoa.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/categories.test.js
+ */
+
 import { describe, it, expect, afterAll } from "vitest";
 import { api, createUser, createWallet, createCategory, today } from "../helpers/factory.js";
 import { sequelize, Category } from "../../src/models/index.js";

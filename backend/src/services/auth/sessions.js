@@ -16,6 +16,7 @@ import { getClientInfo } from "./history.js";
 // (nhieu tab cung refresh mot luc) nhung KHONG duoc xoay vong lan nua.
 const REFRESH_GRACE_SECONDS = 30;
 
+/** Thong tin nguoi dung tra ve client (bo mat khau) */
 const safeUserJson = (user) => {
   const safeUser = user.toJSON();
   delete safeUser.hashedPassword;
@@ -28,9 +29,14 @@ const findSessionByToken = (rawToken, extraWhere = {}) =>
     where: { token: { [Op.in]: [hashToken(rawToken), String(rawToken)] }, ...extraWhere },
   });
 
+/** Refresh token nay co phai cua phien `row` khong (so ca ban hash lan ban ro cu) */
 const isTokenOfRow = (row, rawToken) =>
   Boolean(rawToken) && (row.token === hashToken(rawToken) || row.token === String(rawToken));
 
+/**
+ * Tao phien dang nhap moi: luu ban hash cua refresh token + thong tin thiet bi, tra access / refresh token.
+ * Phien het han sau 7 ngay ke tu luc dang nhap.
+ */
 export const issueSession = async (user, { userAgent, ipAddress } = {}) => {
   const refreshToken = signRefreshToken({ id: user.id });
   const clientInfo = getClientInfo(userAgent);
@@ -111,6 +117,7 @@ export const refreshTokenService = async (rawToken) => {
   return { accessToken: signAccessToken({ id: user.id, sid: row.id }), refreshToken: newRefreshToken };
 };
 
+/** Dang xuat: thu hoi phien cua refresh token nay (ke ca khi trinh duyet gui token lien truoc) */
 export const signOutService = async (refreshToken) => {
   if (!refreshToken) return;
   const hashed = hashToken(refreshToken);
@@ -120,6 +127,7 @@ export const signOutService = async (refreshToken) => {
   );
 };
 
+/** Danh sach phien con hieu luc (Cai dat -> Thiet bi), danh dau phien cua thiet bi dang xem */
 export const listSessionsService = async (userId, currentRefreshToken) => {
   const rows = await RefreshToken.findAll({
     where: {
@@ -143,6 +151,7 @@ export const listSessionsService = async (userId, currentRefreshToken) => {
   }));
 };
 
+/** Dang xuat 1 thiet bi; kickSessions ngat socket cua thiet bi do ngay lap tuc */
 export const revokeSessionService = async (userId, sessionId, currentRefreshToken) => {
   const row = await RefreshToken.findOne({
     where: { id: sessionId, userId, revoked: false },
@@ -153,6 +162,7 @@ export const revokeSessionService = async (userId, sessionId, currentRefreshToke
   return { revokedCurrent: isTokenOfRow(row, currentRefreshToken) };
 };
 
+/** Dang xuat moi thiet bi khac, giu lai phien hien tai */
 export const revokeOtherSessionsService = async (userId, currentRefreshToken) => {
   const where = { userId, revoked: false };
   if (currentRefreshToken) {

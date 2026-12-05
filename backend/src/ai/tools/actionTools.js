@@ -11,14 +11,17 @@ import { dateArg, idArg, todayStr } from "./helpers.js";
 
 export const ACTION_TTL_MS = 30 * 60 * 1000;
 
+/** Loi do tham so AI truyen vao khong hop le: tra lai cho AI tu sua (khong phai loi he thong) */
 class ToolInputError extends Error {}
 const fail = (msg) => {
   throw new ToolInputError(msg);
 };
 
+/** Dinh dang so tien cho the xac nhan ("1.250.000 d", "12,5 USD") */
 const fmt = (v, currency = "VND") =>
   `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(Number(v))} ${currency === "VND" ? "đ" : currency}`;
 
+/** Vi phai cua nguoi dung va dang hoat dong; sai thi bao AI chon lai id vi trong danh sach */
 const ownWallet = async (userId, id, label = "Ví") => {
   const w = await Wallet.findOne({ where: { id, userId } });
   if (!w) fail(`${label} #${id} không tồn tại hoặc không thuộc người dùng. Hãy dùng id ví trong danh sách.`);
@@ -26,6 +29,7 @@ const ownWallet = async (userId, id, label = "Ví") => {
   return w;
 };
 
+/** Luu de xuat cho nguoi dung xac nhan (het han sau ACTION_TTL_MS); AI khong tu ghi du lieu */
 const savePending = async ({ userId, sessionId }, kind, payload, preview) => {
   const action = await AiPendingAction.create({
     userId,

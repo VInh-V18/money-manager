@@ -1,3 +1,8 @@
+/**
+ * Cau hinh Vitest cho backend: nap bien moi truong test truoc moi file, tao lai schema 1 lan,
+ * chay tuan tu tung file (moi file dung chung 1 DB test), do coverage cho src/.
+ */
+
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

@@ -1,3 +1,5 @@
+/** Bang feedbacks: gop y / bao loi / de xuat tinh nang nguoi dung gui tu trang Gop y; admin xu ly theo status. */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {

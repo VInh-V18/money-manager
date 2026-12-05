@@ -1,3 +1,8 @@
+/**
+ * Danh sach moi tool cua AI agent (doc du lieu, de xuat ghi, bo nho) va bo chay tool: kiem tra tham so bang zod,
+ * ep userId cua nguoi dang chat, cat ket qua qua dai, doi loi thanh thong bao AI hieu duoc.
+ */
+
 import { ZodError } from "zod";
 import { readTools } from "./readTools.js";
 import { actionTools, ToolInputError } from "./actionTools.js";
@@ -5,6 +10,7 @@ import { memoryTools } from "./memoryTools.js";
 import { AppError } from "../../utils/errors.js";
 import { logger } from "../../utils/logger.js";
 
+// Tool doc (tra cuu), tool hanh dong (chi tao de xuat cho nguoi dung xac nhan), tool bo nho
 export const ALL_TOOLS = [...readTools, ...actionTools, ...memoryTools];
 const byName = new Map(ALL_TOOLS.map((t) => [t.name, t]));
 
@@ -12,9 +18,10 @@ const byName = new Map(ALL_TOOLS.map((t) => [t.name, t]));
 export const toolDeclarations = () =>
   ALL_TOOLS.map(({ name, description, parameters }) => ({ name, description, parameters }));
 
+/** Ten tieng Viet cua tool (hien "Dang tra cuu ..." tren giao dien) */
 export const toolLabel = (name) => byName.get(name)?.label || name;
 
-const MAX_RESULT_CHARS = 14_000;
+const MAX_RESULT_CHARS = 14_000;  // ket qua tool toi da ~14.000 ky tu (giu prompt gon, it ton token)
 
 /** Cat bot mang dai nhat cho toi khi JSON du nho */
 const shrink = (value) => {

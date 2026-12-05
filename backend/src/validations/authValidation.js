@@ -1,6 +1,11 @@
+/**
+ * Schema zod cho API dang ky, dang nhap, OTP, mat khau, 2FA, passkey: kiem tra va ep kieu du lieu dau vao.
+ * Gan vao route bang validate(schema) (middlewares/validateMiddleware.js); cung la nguon sinh tai lieu OpenAPI.
+ */
+
 import { z } from "zod";
 
-export const signUpSchema = z.object({
+export const signUpSchema = z.object({  // POST /api/auth/signup
   username: z
     .string()
     .min(3, "Username tối thiểu 3 ký tự")
@@ -14,41 +19,41 @@ export const signUpSchema = z.object({
   displayName: z.string().min(1, "Vui lòng nhập họ tên").max(255),
 });
 
-export const signInSchema = z.object({
+export const signInSchema = z.object({  // POST /api/auth/signin
   // co the dang nhap bang username hoac email
   identifier: z.string().min(1, "Vui lòng nhập email hoặc username"),
   password: z.string().min(1, "Vui lòng nhập mật khẩu"),
 });
 
-export const verifyOtpSchema = z.object({
+export const verifyOtpSchema = z.object({  // POST /api/auth/verify-email, POST /api/auth/verify-reset-otp (bo truong purpose)
   email: z.string().email(),
   code: z.string().length(6, "OTP gồm 6 ký tự số"),
   // verify_email | reset_password
   purpose: z.enum(["verify_email", "reset_password"]),
 });
 
-export const resendOtpSchema = z.object({
+export const resendOtpSchema = z.object({  // POST /api/auth/resend-verify-otp (bo truong purpose)
   email: z.string().email(),
   purpose: z.enum(["verify_email", "reset_password"]),
 });
 
-export const forgotPasswordSchema = z.object({
+export const forgotPasswordSchema = z.object({  // POST /api/auth/forgot-password
   email: z.string().email(),
 });
 
-export const resetPasswordSchema = z.object({
+export const resetPasswordSchema = z.object({  // POST /api/auth/reset-password
   email: z.string().email(),
   // resetToken duoc tra ve sau khi verify OTP thanh cong
   resetToken: z.string().min(10),
   newPassword: z.string().min(8).max(100),
 });
 
-export const changePasswordSchema = z.object({
+export const changePasswordSchema = z.object({  // PUT /api/auth/change-password
   currentPassword: z.string().min(1),
   newPassword: z.string().min(8).max(100),
 });
 
-export const updateProfileSchema = z.object({
+export const updateProfileSchema = z.object({  // PUT /api/auth/profile
   displayName: z.string().min(1).max(255).optional(),
   bio: z.string().max(500).optional(),
   phone: z.string().max(20).optional().nullable(),
@@ -57,17 +62,17 @@ export const updateProfileSchema = z.object({
 });
 
 // ===== 2FA =====
-export const twoFactorVerifySchema = z.object({
+export const twoFactorVerifySchema = z.object({  // POST /api/auth/2fa/verify
   twoFactorToken: z.string().min(10).max(2000),
   token: z.string().trim().min(6).max(32),
   useBackup: z.boolean().optional().default(false),
 });
 
-export const twoFactorEnableSchema = z.object({
+export const twoFactorEnableSchema = z.object({  // POST /api/auth/2fa/enable
   token: z.string().trim().regex(/^\d{6}$/, "Mã TOTP gồm 6 chữ số"),
 });
 
-export const passwordConfirmSchema = z.object({
+export const passwordConfirmSchema = z.object({  // POST /api/auth/2fa/disable, POST /api/auth/2fa/backup-codes/regenerate
   password: z.string().min(1, "Vui lòng nhập mật khẩu"),
 });
 
@@ -77,15 +82,15 @@ const webauthnResponse = z
   .object({ id: z.string().min(1).max(1024), rawId: z.string().max(1024), type: z.literal("public-key") })
   .loose();
 
-export const passkeyRegisterSchema = z.object({
+export const passkeyRegisterSchema = z.object({  // POST /api/auth/passkeys/register/verify
   challengeId: z.uuid(),
   response: webauthnResponse,
   name: z.string().trim().max(100).optional(),
 });
 
-export const passkeyLoginSchema = z.object({
+export const passkeyLoginSchema = z.object({  // POST /api/auth/passkeys/login/verify
   challengeId: z.uuid(),
   response: webauthnResponse,
 });
 
-export const passkeyRenameSchema = z.object({ name: z.string().trim().min(1).max(100) });
+export const passkeyRenameSchema = z.object({ name: z.string().trim().min(1).max(100) });  // PATCH /api/auth/passkeys/:id

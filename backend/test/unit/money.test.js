@@ -1,3 +1,7 @@
+/**
+ * Kiem thu don vi (unit, ham thuan; bo test van can DB vi global-setup tao schema): utils/money.
+ */
+
 import { describe, it, expect } from "vitest";
 import {
   toCents,

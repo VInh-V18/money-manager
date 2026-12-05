@@ -4,6 +4,7 @@
  */
 import crypto from "node:crypto";
 
+/** Ma hoa dau muc CBOR (loai + do dai) - du dung cho attestation "none" */
 const head = (major, n) => {
   if (n < 24) return Buffer.from([(major << 5) | n]);
   if (n < 256) return Buffer.from([(major << 5) | 24, n]);
@@ -29,8 +30,10 @@ export const cbor = (value) => {
   throw new Error(`CBOR không hỗ trợ: ${typeof value}`);
 };
 
+/** Buffer -> base64url (dinh dang WebAuthn dung) */
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
 
+/** Tao 1 "thiet bi" passkey ao: dang ky (tao khoa) va dang nhap (ky challenge) giong trinh duyet that */
 export const createSoftAuthenticator = ({ rpId = "localhost", origin = "http://localhost:5173" } = {}) => {
   const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
   const jwk = publicKey.export({ format: "jwk" });
@@ -38,6 +41,7 @@ export const createSoftAuthenticator = ({ rpId = "localhost", origin = "http://l
   const rpIdHash = crypto.createHash("sha256").update(rpId).digest();
   let signCount = 0;
 
+  // clientDataJSON trinh duyet gui kem: loai thao tac, challenge, origin
   const clientData = (type, challenge, originOverride) =>
     Buffer.from(JSON.stringify({ type, challenge, origin: originOverride || origin, crossOrigin: false }));
 

@@ -1,4 +1,6 @@
 // @ts-check
+/** Tien ich bat dong bo nho: cho (sleep) va dat gioi han thoi gian cho 1 promise (withTimeout). */
+
 /** Cho ms mili giay @param {number} ms @returns {Promise<void>} */
 export const sleep = (ms) =>
   new Promise((resolve) => {

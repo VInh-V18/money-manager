@@ -1,3 +1,8 @@
+/**
+ * Kiem thu tich hop (API + MySQL that): AI memory — cong cu remember/forget, AI memory — REST /api/ai/memories, AI agent — tom tat phien dai.
+ * Chay: DB_USER=... DB_PASSWORD=... npx vitest run test/integration/ai-memory.test.js
+ */
+
 import { describe, it, expect, afterAll, afterEach } from "vitest";
 import { api, createUser, createWallet } from "../helpers/factory.js";
 import { createScriptedLlm, lastToolResult } from "../helpers/fakeLlm.js";

@@ -9,6 +9,7 @@ import { createTransactionWithBalance } from "../services/transactionService.js"
 import { withTransaction } from "../utils/dbTransaction.js";
 import { classifyTransactionText, inferType, normalizeText } from "./classify.js";
 
+/** Tach so tien tu cau tieng Viet: "50k", "1.5tr", "2 trieu", "120000d"... (dung khi khong co AI) */
 const parseMoneyFromText = (text) => {
   const normalized = normalizeText(text).replace(/,/g, ".").replace(/\s+/g, " ");
   const match = normalized.match(/(\d+(?:\.\d+)?)\s*(trieu|tr|m|k|nghin|ngan|dong|vnd)?/);
@@ -21,6 +22,7 @@ const parseMoneyFromText = (text) => {
   return Math.round(raw);
 };
 
+/** Ngay giao dich tu cau: "hom qua", "ngay mai", "12/11"...; khong co thi la hom nay */
 const resolveNaturalDate = (text) => {
   const normalized = normalizeText(text);
   if (normalized.includes("hom qua")) return formatDate(addDays(today(), -1));
@@ -37,6 +39,7 @@ const resolveNaturalDate = (text) => {
   return formatDate(today());
 };
 
+/** Nho LLM tach cau thanh giao dich (loai, so tien, vi, danh muc, ngay); null neu chua cau hinh AI / loi */
 const parseNaturalTextWithLlm = async (text, wallets, categories, todayStr) => {
   if (!isAiConfigured()) return null;
   const walletList = wallets.map((w) => `${w.id}:${w.name}`).join(", ");
@@ -109,6 +112,7 @@ export const parseNaturalTransaction = async (userId, text) => {
   };
 };
 
+/** Ghi nhanh bang loi noi: tach cau thanh giao dich roi tao luon (vi / danh muc phai cua nguoi dung) */
 export const createTransactionFromNaturalText = async (userId, text) => {
   const draft = await parseNaturalTransaction(userId, text);
   const { type, amount, transactionDate, description, confidence } = draft;

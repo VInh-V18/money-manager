@@ -28,6 +28,7 @@ import { singleLine } from "../../utils/text.js";
 const LINK_TTL_MS = 10 * 60 * 1000;
 const AI_PER_MINUTE = 12;
 
+/** Bot duoc bat khi co ca token lan username */
 export const telegramEnabled = () => telegramConfigured() && Boolean(env.TELEGRAM_BOT_USERNAME);
 
 // ------------------------------------------------------------ lien ket (tu trang web)
@@ -91,6 +92,7 @@ const aiCalls = new Map();
 const allowAi = (chatId) => {
   const key = String(chatId);
   const now = Date.now();
+  // Cac lan goi AI trong 60 giay gan nhat cua chat nay (gioi han tan suat don gian trong RAM)
   const recent = (aiCalls.get(key) || []).filter((t) => now - t < 60_000);
   if (recent.length >= AI_PER_MINUTE) return false;
   recent.push(now);
@@ -99,6 +101,7 @@ const allowAi = (chatId) => {
   return true;
 };
 
+/** Chi dung trong test: xoa trang thai trong RAM (gioi han tan suat, ban nhap...) */
 export const resetTelegramStateForTesting = () => {
   seenUpdates.clear();
   aiCalls.clear();
@@ -167,6 +170,7 @@ const sumsBetween = async (userId, from, to) => {
     order: [["transactionDate", "DESC"], ["id", "DESC"]],
     limit: 2000,
   });
+  // So tien quy doi tien te chinh (giao dich cu thieu baseAmount thi dung amount)
   const value = (/** @type {any} */ t) => Number(t.baseAmount ?? t.amount);
   const income = rows.filter((t) => t.type === "income").reduce((s, t) => s + value(t), 0);
   const expense = rows.filter((t) => t.type === "expense").reduce((s, t) => s + value(t), 0);
@@ -223,6 +227,7 @@ export const parseQrArgs = (args) => {
   const rest = m ? text.slice(m[0].length) : "";
   if (!m || (rest && !/^\s/.test(rest))) return { amount: null, message: text || null };
   const base = Number(m[1].replace(/[.,](?=\d{3}\b)/g, "").replace(",", "."));
+  // Hau to don vi: k / nghin / ngan = nghin, tr / trieu / m = trieu
   const unit = (m[2] || "").toLowerCase();
   const mult = ["k", "nghin", "ngan"].includes(unit) ? 1000 : ["tr", "trieu", "m"].includes(unit) ? 1_000_000 : 1;
   const amount = Number.isFinite(base) && base > 0 ? Math.round(base * mult) : null;

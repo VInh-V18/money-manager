@@ -1,4 +1,6 @@
 // @ts-check
+/** Bo nho dai han cua tro ly AI: them / liet ke / xoa ghi nho, chan luu thong tin bi mat (mat khau, so the...). */
+
 import { AiMemory } from "../models/index.js";
 import { badRequest, notFoundError } from "../utils/errors.js";
 

@@ -1,3 +1,8 @@
+/**
+ * Schema zod cho API tai san rong (tai san / khoan vay ngoai vi): kiem tra va ep kieu du lieu dau vao.
+ * Gan vao route bang validate(schema) (middlewares/validateMiddleware.js); cung la nguon sinh tai lieu OpenAPI.
+ */
+
 import { z } from "zod";
 import { moneyNonNegative } from "./common.js";
 import { ASSET_CATEGORIES, LIABILITY_CATEGORIES } from "../models/NetWorthItem.js";
@@ -5,7 +10,7 @@ import { ASSET_CATEGORIES, LIABILITY_CATEGORIES } from "../models/NetWorthItem.j
 const category = z.enum([...ASSET_CATEGORIES, ...LIABILITY_CATEGORIES]);
 const currency = z.string().trim().length(3).toUpperCase();
 
-export const createNetWorthItemSchema = z.object({
+export const createNetWorthItemSchema = z.object({  // POST /api/net-worth/items
   kind: z.enum(["asset", "liability"]),
   category: category.optional(),
   name: z.string().trim().min(1, "Nhập tên").max(120),
@@ -14,7 +19,7 @@ export const createNetWorthItemSchema = z.object({
   note: z.string().trim().max(500).nullable().optional(),
 });
 
-export const updateNetWorthItemSchema = z
+export const updateNetWorthItemSchema = z  // PUT /api/net-worth/items/:id
   .object({
     category: category.optional(),
     name: z.string().trim().min(1).max(120).optional(),
