@@ -346,7 +346,8 @@ export type NotificationType =
   | "goal_progress"
   | "debt_due"
   | "remind_log"
-  | "system";
+  | "system"
+  | "bank_transaction";
 
 export interface Notification {
   id: number;

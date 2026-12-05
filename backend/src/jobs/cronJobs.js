@@ -7,6 +7,7 @@ import { createNotification } from "../services/notificationService.js";
 import {
   AiChatSession,
   AiPendingAction,
+  BankEvent,
   Budget,
   ExchangeRate,
   JobRun,
@@ -218,11 +219,16 @@ const securityCleanupJob = async () => {
     { where: { status: "pending", expiresAt: { [Op.lt]: now } } },
   );
 
+  // bien dong ngan hang da xu ly: giu 180 ngay (giao dich da ghi van con trong so)
+  const prunedBankEvents = await BankEvent.destroy({
+    where: { createdAt: { [Op.lt]: new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000) } },
+  });
+
   // lich su job: giu 30 ngay
   const prunedJobRuns = await JobRun.destroy({
     where: { startedAt: { [Op.lt]: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) } },
   });
-  return { deletedOtp, revokedSessions, orphanReceipts, expiredActions, prunedJobRuns, expiredPasskeyChallenges };
+  return { deletedOtp, revokedSessions, orphanReceipts, expiredActions, prunedJobRuns, expiredPasskeyChallenges, prunedBankEvents };
 };
 
 /**

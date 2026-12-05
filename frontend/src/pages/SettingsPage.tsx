@@ -15,6 +15,7 @@ import { AiMemoryCard } from "@/components/settings/AiMemoryCard";
 import { ReportEmailSettings } from "@/components/settings/ReportEmailSettings";
 import { SecurityCard } from "@/components/settings/SecurityCard";
 import { PushSettings } from "@/components/settings/PushSettings";
+import { BankSyncCard } from "@/components/settings/BankSyncCard";
 import { authService } from "@/services/authService";
 import { notificationService } from "@/services/moduleServices";
 import { getErrorMessage } from "@/lib/axios";
@@ -54,6 +55,7 @@ const notificationLabels: Record<NotificationType, string> = {
   debt_due: "Nợ đến hạn",
   remind_log: "Nhắc nhập giao dịch",
   system: "Thông báo hệ thống",
+  bank_transaction: "Biến động số dư ngân hàng",
 };
 
 export default function SettingsPage() {
@@ -451,6 +453,10 @@ export default function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <div className="mt-6">
+        <BankSyncCard />
+      </div>
 
       <div className="mt-6">
         <AiMemoryCard />

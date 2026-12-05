@@ -27,6 +27,7 @@ import currencyRoute from "./routes/currencyRoute.js";
 import importRoute from "./routes/importRoute.js";
 import pushRoute from "./routes/pushRoute.js";
 import categoryRuleRoute from "./routes/categoryRuleRoute.js";
+import { bankConnectionRouter, bankWebhookRouter } from "./routes/bankRoute.js";
 import { buildOpenApiDocument } from "./docs/openapiGenerator.js";
 import * as models from "./models/index.js";
 import { registerReportCacheHooks } from "./services/reportCache.js";
@@ -40,10 +41,17 @@ import {
   notifRouter,
 } from "./routes/moduleRoutes.js";
 
+/**
+ * Webhook tu may chu doi tac (SePay/Casso, Telegram): nhieu nguoi dung chung vai IP cua doi tac
+ * -> khong ap gioi han theo IP o day (route co gioi han rieng theo token).
+ */
+const isPartnerWebhook = (req) => req.path.startsWith("/bank-webhooks/") || req.path.startsWith("/telegram/webhook");
+
 // Global rate limiters
 const globalLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 300,
+  skip: isPartnerWebhook,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "Quá nhiều yêu cầu, vui lòng thử lại sau" },
@@ -56,7 +64,7 @@ const writeLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "Quá nhiều yêu cầu ghi, vui lòng thử lại sau" },
-  skip: (req) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS",
+  skip: (req) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS" || isPartnerWebhook(req),
 });
 
 // cache bao cao tu bo khi du lieu doi (hook model) - dang ky 1 lan khi nap app
@@ -83,6 +91,8 @@ export const API_ROUTES = [
   ["/currencies", currencyRoute, "Currencies"],
   ["/imports", importRoute, "Imports"],
   ["/push", pushRoute, "Push"],
+  ["/bank-connections", bankConnectionRouter, "Bank sync"],
+  ["/bank-webhooks", bankWebhookRouter, "Bank sync"],
   ["/health", healthRoute, "System"],
 ];
 

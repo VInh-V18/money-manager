@@ -35,6 +35,8 @@ import PasskeyModel from "./Passkey.js";
 import PasskeyChallengeModel from "./PasskeyChallenge.js";
 import PushSubscriptionModel from "./PushSubscription.js";
 import CategoryRuleModel from "./CategoryRule.js";
+import BankConnectionModel from "./BankConnection.js";
+import BankEventModel from "./BankEvent.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -70,6 +72,8 @@ const Passkey = PasskeyModel(sequelize);
 const PasskeyChallenge = PasskeyChallengeModel(sequelize);
 const PushSubscription = PushSubscriptionModel(sequelize);
 const CategoryRule = CategoryRuleModel(sequelize);
+const BankConnection = BankConnectionModel(sequelize);
+const BankEvent = BankEventModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -133,6 +137,11 @@ User.hasMany(CategoryRule, { foreignKey: "userId", onDelete: "CASCADE" });
 CategoryRule.belongsTo(User, { foreignKey: "userId" });
 Category.hasMany(CategoryRule, { foreignKey: "categoryId", onDelete: "CASCADE" });
 CategoryRule.belongsTo(Category, { foreignKey: "categoryId" });
+User.hasMany(BankConnection, { foreignKey: "userId", onDelete: "CASCADE" });
+BankConnection.belongsTo(User, { foreignKey: "userId" });
+BankConnection.hasMany(BankEvent, { foreignKey: "connectionId", onDelete: "CASCADE" });
+BankEvent.belongsTo(BankConnection, { foreignKey: "connectionId" });
+BankEvent.belongsTo(Transaction, { foreignKey: "transactionId", constraints: false });
 PushSubscription.belongsTo(User, { foreignKey: "userId" });
 Passkey.belongsTo(User, { foreignKey: "userId" });
 
@@ -276,6 +285,8 @@ export {
   PasskeyChallenge,
   PushSubscription,
   CategoryRule,
+  BankConnection,
+  BankEvent,
 };
 
 export default {
@@ -313,4 +324,6 @@ export default {
   PasskeyChallenge,
   PushSubscription,
   CategoryRule,
+  BankConnection,
+  BankEvent,
 };
