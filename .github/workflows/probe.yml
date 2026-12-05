@@ -6,32 +6,22 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Frontend candidates
+      - name: Backend headers (2 lan, 150s)
+        shell: bash {0}
         run: |
-          for d in money-manager-vinh-v18s-projects.vercel.app money-manager-git-main-vinh-v18s-projects.vercel.app money-manager.vercel.app money-manager-pn0vrog18-vinh-v18s-projects.vercel.app money-manager-l168.vercel.app; do
-            code=$(curl -s -m 30 -o /tmp/p.html -w "%{http_code} %{redirect_url}" "https://$d/")
-            echo "== $d -> $code"
-            if grep -q 'id="root"' /tmp/p.html 2>/dev/null; then
-              for js in $(grep -o 'src="/assets/[^"]*\.js"' /tmp/p.html | sed 's/src="//;s/"$//'); do
-                curl -s -m 30 "https://$d$js" | grep -o 'https://[a-z0-9.-]*\.\(onrender\.com\|railway\.app\|up\.railway\.app\)[^"`]*' | sort -u | head -3
-              done
-            fi
+          for i in 1 2; do
+            echo "== lan $i"
+            curl -sS -m 150 -D - -o /tmp/b.txt -w "HTTP %{http_code} %{time_total}s\n" https://money-manager-l168.onrender.com/api/health
+            echo "exit=$?"; head -c 400 /tmp/b.txt; echo
           done
-      - name: Backend (wake up + health)
+          echo "== ready"; curl -sS -m 120 -w "\nHTTP %{http_code}\n" https://money-manager-l168.onrender.com/api/health/ready | tail -c 600
+          echo "== ten mien khac"; curl -sS -m 30 -D - -o /dev/null https://money-manager-api.onrender.com/api/health | head -5
+      - name: money-manager.vercel.app
+        shell: bash {0}
         run: |
-          for i in 1 2 3 4 5 6; do
-            out=$(curl -s -m 100 -w "\nHTTP %{http_code} %{time_total}s" https://money-manager-l168.onrender.com/api/health); echo "$out" | tail -c 600; echo
-            echo "$out" | grep -q "HTTP 200" && break; sleep 20
+          curl -sS -m 30 -o /tmp/h.html https://money-manager.vercel.app/; grep -o '<title>[^<]*</title>' /tmp/h.html; grep -c 'id="root"' /tmp/h.html
+          for js in $(grep -o 'src="/assets/[^"]*\.js"' /tmp/h.html | sed 's/src="//;s/"$//'); do
+            echo "-- $js"; curl -sS -m 30 "https://money-manager.vercel.app$js" -o /tmp/a.js; grep -o 'https://[a-zA-Z0-9.-]*\(onrender\.com\|railway\.app\|vercel\.app\|fly\.dev\|herokuapp\.com\)[^"`]*' /tmp/a.js | sort -u | head -5
+            grep -o '"/api"\|VITE_API_URL\|localhost:5001' /tmp/a.js | sort | uniq -c | head
           done
-          curl -s -m 60 -w "\nHTTP %{http_code}\n" https://money-manager-l168.onrender.com/api/health/ready | tail -c 800
-      - name: Smoke (current production)
-        continue-on-error: true
-        env:
-          API_URL: https://money-manager-l168.onrender.com
-          APP_URL: https://money-manager-vinh-v18s-projects.vercel.app
-          WAIT_SECONDS: "120"
-        run: node scripts/smoke-prod.mjs
+          curl -sS -m 30 -D - -o /dev/null https://money-manager.vercel.app/ | grep -i "content-security-policy\|x-vercel-id\|server" | cut -c1-200
