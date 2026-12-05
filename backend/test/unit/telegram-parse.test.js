@@ -18,12 +18,15 @@ describe("/qr: tách số tiền và nội dung", () => {
   it("không có số tiền hợp lệ thì cả chuỗi là nội dung", () => {
     expect(parseQrArgs("50kcafe")).toEqual({ amount: null, message: "50kcafe" });
     expect(parseQrArgs("tien an")).toEqual({ amount: null, message: "tien an" });
+    expect(parseQrArgs("50000tien")).toEqual({ amount: null, message: "50000tien" });
+    expect(parseQrArgs("50k tiền\ncafe")).toEqual({ amount: 50_000, message: "tiền\ncafe" });
   });
 
   it("chuỗi dài nhiều khoảng trắng không làm regex chạy chậm", () => {
     const started = performance.now();
     parseQrArgs(`1${" ".repeat(50_000)}x`);
     parseQrArgs(`1${" ".repeat(50_000)}`);
+    parseQrArgs(`1${" ".repeat(50_000)}\nx\ny`);
     expect(performance.now() - started).toBeLessThan(100);
   });
 });

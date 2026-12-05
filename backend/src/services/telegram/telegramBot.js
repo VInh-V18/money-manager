@@ -216,14 +216,17 @@ const monthText = async (userId) => {
 
 /** "/qr 50000 tien an" | "/qr 50k cafe" -> { so tien, noi dung } @param {string} args */
 export const parseQrArgs = (args) => {
-  // don vi chi khop khi co; sau so / don vi la khoang trang hoac het chuoi -> khong backtrack da thuc
-  const m = args.trim().match(/^(\d[\d.,]*)(?:\s*(k|nghin|ngan|tr|trieu|m)\b)?(?:\s+(.*))?$/i);
-  if (!m) return { amount: null, message: args.trim() || null };
+  const text = args.trim();
+  // chi dung regex cho phan so tien (+ don vi) o dau chuoi; phan con lai cat bang slice -> khong co
+  // backtrack da thuc voi chuoi nhieu khoang trang / xuong dong. Sau so tien phai la khoang trang hoac het.
+  const m = /^(\d[\d.,]*)(?:\s*(k|nghin|ngan|tr|trieu|m)\b)?/i.exec(text);
+  const rest = m ? text.slice(m[0].length) : "";
+  if (!m || (rest && !/^\s/.test(rest))) return { amount: null, message: text || null };
   const base = Number(m[1].replace(/[.,](?=\d{3}\b)/g, "").replace(",", "."));
   const unit = (m[2] || "").toLowerCase();
   const mult = ["k", "nghin", "ngan"].includes(unit) ? 1000 : ["tr", "trieu", "m"].includes(unit) ? 1_000_000 : 1;
   const amount = Number.isFinite(base) && base > 0 ? Math.round(base * mult) : null;
-  return { amount, message: m[3]?.trim() || null };
+  return { amount, message: rest.trim() || null };
 };
 
 // ------------------------------------------------------------ xu ly update
