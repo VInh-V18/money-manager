@@ -3,7 +3,11 @@
  * Moi lan thuc thi deu chay lai qua service chuan (khoa vi, kiem tra so du, quyen so huu).
  */
 import { Op } from "sequelize";
-import { AiPendingAction } from "../models/index.js";
+import { AiPendingAction, FixedExpense } from "../models/index.js";
+import { assertOwnedRefs } from "../services/ownershipService.js";
+import { firstDueOnOrAfter } from "../services/fixedExpenseService.js";
+import { assertOwnReceiptUrl } from "../services/fileService.js";
+import { formatDate, today } from "../utils/date.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { AppError, badRequest, notFoundError, conflictError } from "../utils/errors.js";
 import { createTransactionWithBalance, transferBetweenWallets } from "../services/transactionService.js";
@@ -27,6 +31,8 @@ export const serializeAction = (a) => {
 
 const runners = {
   create_transaction: async (userId, p, dbTx) => {
+    // anh hoa don phai la file cua chinh user (payload do server tao, kiem tra lai cho chac)
+    if (p.receiptUrl) await assertOwnReceiptUrl(userId, p.receiptUrl);
     const tx = await createTransactionWithBalance(
       userId,
       {
@@ -38,9 +44,11 @@ const runners = {
         description: p.description,
         note: p.note,
         transactionDate: p.transactionDate,
-        metadata: { source: "ai_agent" },
+        receiptUrl: p.receiptUrl || null,
+        metadata: { source: p.source || "ai_agent" },
       },
-      dbTx
+      dbTx,
+      { enforceBudget: true }
     );
     return { entity: "transaction", transactionId: tx.id };
   },
@@ -51,6 +59,26 @@ const runners = {
   goal_contribution: async (userId, p, dbTx) => {
     const g = await contributeToGoal(userId, p.goalId, p.amount, dbTx);
     return { entity: "goal", goalId: g.id, currentAmount: Number(g.currentAmount), status: g.status };
+  },
+  create_fixed_expense: async (userId, p, dbTx) => {
+    await assertOwnedRefs(userId, { walletId: p.walletId, categoryId: p.categoryId, categoryType: "expense" }, { transaction: dbTx });
+    const schedule = { frequency: p.frequency, customIntervalDays: p.customIntervalDays, startDate: p.startDate };
+    const fe = await FixedExpense.create(
+      {
+        userId,
+        walletId: p.walletId,
+        categoryId: p.categoryId || null,
+        name: p.name,
+        amount: p.amount,
+        ...schedule,
+        autoDeduct: Boolean(p.autoDeduct),
+        remindDaysBefore: 2,
+        note: "Tạo bởi AI (đã xác nhận)",
+        nextDueDate: firstDueOnOrAfter(schedule, formatDate(today())),
+      },
+      { transaction: dbTx }
+    );
+    return { entity: "fixed_expense", fixedExpenseId: fe.id };
   },
   debt_payment: async (userId, p, dbTx) => {
     const { debt, transaction } = await recordDebtPayment(userId, p.debtId, p, dbTx);

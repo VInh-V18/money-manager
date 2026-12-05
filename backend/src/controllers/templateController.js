@@ -1,6 +1,7 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { assertOwnedRefs, findOwnedOrThrow } from "../services/ownershipService.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import { badRequest } from "../utils/errors.js";
 import {
   ExpenseTemplate,
   Wallet,
@@ -27,13 +28,16 @@ export const listTemplates = asyncHandler(async (req, res) => {
 });
 
 export const getTemplate = asyncHandler(async (req, res) => {
-  const t = await ExpenseTemplate.findByPk(req.params.id);
-  if (!t) throw notFoundError();
-  if (t.userId !== req.user.id) throw forbiddenError();
+  const t = await findOwnedOrThrow(ExpenseTemplate, req.params.id, req.user.id);
   return ok(res, { template: t });
 });
 
 export const createTemplate = asyncHandler(async (req, res) => {
+  await assertOwnedRefs(req.user.id, {
+    walletId: req.body.walletId,
+    categoryId: req.body.categoryId,
+    categoryType: req.body.type || "expense",
+  });
   const t = await ExpenseTemplate.create({
     ...req.body,
     userId: req.user.id,
@@ -42,17 +46,20 @@ export const createTemplate = asyncHandler(async (req, res) => {
 });
 
 export const updateTemplate = asyncHandler(async (req, res) => {
-  const t = await ExpenseTemplate.findByPk(req.params.id);
-  if (!t) throw notFoundError();
-  if (t.userId !== req.user.id) throw forbiddenError();
+  const t = await findOwnedOrThrow(ExpenseTemplate, req.params.id, req.user.id);
+  const type = req.body.type ?? t.type;
+  await assertOwnedRefs(req.user.id, {
+    walletId: req.body.walletId,
+    // doi loai ma giu danh muc cu -> danh muc cu cung phai khop
+    categoryId: req.body.categoryId !== undefined ? req.body.categoryId : req.body.type ? t.categoryId : undefined,
+    categoryType: type,
+  });
   await t.update(req.body);
   return ok(res, { template: t });
 });
 
 export const deleteTemplate = asyncHandler(async (req, res) => {
-  const t = await ExpenseTemplate.findByPk(req.params.id);
-  if (!t) throw notFoundError();
-  if (t.userId !== req.user.id) throw forbiddenError();
+  const t = await findOwnedOrThrow(ExpenseTemplate, req.params.id, req.user.id);
   await t.destroy();
   return ok(res, null, "Đã xóa");
 });
@@ -62,9 +69,7 @@ export const deleteTemplate = asyncHandler(async (req, res) => {
  * Body co the override amount/wallet/desc/date; mac dinh dung gia tri tu mau.
  */
 export const useTemplate = asyncHandler(async (req, res) => {
-  const t = await ExpenseTemplate.findByPk(req.params.id);
-  if (!t) throw notFoundError();
-  if (t.userId !== req.user.id) throw forbiddenError();
+  const t = await findOwnedOrThrow(ExpenseTemplate, req.params.id, req.user.id);
 
   const walletId = req.body.walletId ?? t.walletId;
   const amount = req.body.amount ?? t.defaultAmount;
@@ -85,7 +90,8 @@ export const useTemplate = asyncHandler(async (req, res) => {
         note: t.defaultNote,
         transactionDate: req.body.transactionDate || formatDate(today()),
       },
-      dbTx
+      dbTx,
+      { enforceBudget: true }
     );
     // tang dem su dung
     await t.increment("usageCount", { by: 1, transaction: dbTx });

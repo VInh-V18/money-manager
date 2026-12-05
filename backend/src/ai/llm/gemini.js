@@ -16,7 +16,13 @@ export const toGeminiContents = (messages) => {
   const contents = [];
   for (const msg of messages) {
     if (msg.role === "user") {
-      contents.push({ role: "user", parts: [{ text: String(msg.content ?? "") }] });
+      contents.push({
+        role: "user",
+        parts: [
+          { text: String(msg.content ?? "") },
+          ...(msg.images || []).map((img) => ({ inlineData: { mimeType: img.mimeType, data: img.data } })),
+        ],
+      });
     } else if (msg.role === "assistant") {
       const parts = msg.raw?.length
         ? msg.raw

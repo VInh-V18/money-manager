@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authService } from "@/services/authService";
-import { getErrorMessage } from "@/lib/axios";
+import { toastError } from "@/lib/notify";
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate();
@@ -24,7 +24,7 @@ export default function VerifyEmailPage() {
       toast.success("Xác thực thành công! Hãy đăng nhập.");
       navigate("/signin");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -37,7 +37,7 @@ export default function VerifyEmailPage() {
       await authService.resendVerifyOtp(email);
       toast.success("Đã gửi lại OTP. Hãy kiểm tra email.");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setResending(false);
     }
@@ -50,7 +50,7 @@ export default function VerifyEmailPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Xác thực email</CardTitle>
+          <CardTitle className="text-2xl"><h1>Xác thực email</h1></CardTitle>
           <CardDescription>
             Nhập mã OTP 6 chữ số đã gửi đến email của bạn.
             <br />

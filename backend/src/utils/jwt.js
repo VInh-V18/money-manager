@@ -33,3 +33,18 @@ export const verify2FAChallengeToken = (token) => {
   if (payload.scope !== "2fa_challenge") throw new Error("Invalid 2FA token scope");
   return payload;
 };
+
+/**
+ * Token huy dang ky bao cao email (link trong thu + header List-Unsubscribe).
+ * Ky bang khoa DAN XUAT rieng -> khong bao gio verify duoc nhu access token.
+ */
+const unsubscribeKey = () => crypto.createHmac("sha256", env.JWT_ACCESS_SECRET).update("report-unsubscribe:v1").digest();
+
+export const signUnsubscribeToken = (userId) =>
+  jwt.sign({ id: userId, scope: "report_unsubscribe" }, unsubscribeKey(), { expiresIn: "180d" });
+
+export const verifyUnsubscribeToken = (token) => {
+  const payload = jwt.verify(String(token || ""), unsubscribeKey());
+  if (payload.scope !== "report_unsubscribe" || !Number.isInteger(payload.id)) throw new Error("Invalid unsubscribe token");
+  return payload;
+};

@@ -13,7 +13,8 @@ export default function OAuthCallbackPage() {
   useEffect(() => {
     const code = searchParams.get("code");
     const error = searchParams.get("error");
-    const from = searchParams.get("from") || "/";
+    const rawFrom = searchParams.get("from") || "/";
+    const from = /^\/(?!\/)/.test(rawFrom) ? rawFrom : "/";
 
     if (error || !code) {
       toast.error(error || "Đăng nhập bằng mạng xã hội không thành công");
@@ -25,7 +26,14 @@ export default function OAuthCallbackPage() {
       try {
         // Exchange the one-time code for an access token.
         // The refresh token is set as an httpOnly cookie by the server.
-        const res = await api.post<{ data: { accessToken: string } }>("/auth/oauth/exchange", { code });
+        const res = await api.post<{ data: { accessToken?: string; requires2FA?: boolean; twoFactorToken?: string } }>(
+          "/auth/oauth/exchange",
+          { code }
+        );
+        if (res.data?.data?.requires2FA && res.data.data.twoFactorToken) {
+          navigate("/signin", { replace: true, state: { twoFactorToken: res.data.data.twoFactorToken, from } });
+          return;
+        }
         const accessToken = res.data?.data?.accessToken;
 
         if (!accessToken) {

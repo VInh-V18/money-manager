@@ -39,3 +39,24 @@ export const cache = {
     }
   },
 };
+
+export const isRedisConfigured = () => Boolean(client);
+
+/** Dung chung ket noi (rate limit store, hang doi...) - null neu chua cau hinh REDIS_URL */
+export const getRedisClient = () => client;
+
+export const pingRedis = async () => {
+  if (!client) throw new Error("Redis chưa cấu hình");
+  const reply = await client.ping();
+  if (reply !== "PONG") throw new Error(`Redis trả lời bất thường: ${reply}`);
+  return { reply };
+};
+
+export const closeRedis = async () => {
+  if (!client) return;
+  try {
+    await client.quit();
+  } catch {
+    client.disconnect();
+  }
+};

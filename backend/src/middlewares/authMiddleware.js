@@ -1,6 +1,22 @@
+import env from "../config/env.js";
+import { MINUTE, createRateLimiter, isReadRequest } from "./rateLimiters.js";
 import { verifyAccessToken } from "../utils/jwt.js";
-import { unauthorizedError } from "../utils/errors.js";
+import { codedError, unauthorizedError } from "../utils/errors.js";
 import { User } from "../models/index.js";
+import { setContextValue } from "../utils/requestContext.js";
+import { isSessionActive } from "../services/sessionGuard.js";
+
+/**
+ * Gioi han theo NGUOI DUNG (bo sung cho gioi han theo IP o app.js): 1 tai khoan bi lo token
+ * hoac script loi khong the ban API vo han tu nhieu IP. Doc va ghi tinh rieng.
+ */
+const userLimiter = createRateLimiter({
+  name: "user",
+  windowMs: MINUTE,
+  limit: (req) => (isReadRequest(req) ? env.USER_RATE_LIMIT_READ : env.USER_RATE_LIMIT_WRITE),
+  key: (req) => `${req.user.id}:${isReadRequest(req) ? "r" : "w"}`,
+  message: "Tài khoản gửi quá nhiều yêu cầu, vui lòng thử lại sau ít phút",
+});
 
 /**
  * Bao ve route private. Lay token tu header Authorization: Bearer ...
@@ -30,20 +46,37 @@ export const protectedRoute = async (req, res, next) => {
       return next(unauthorizedError("Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại"));
     }
 
+    // phien da bi dang xuat tu xa (Cai dat -> Thiet bi) -> chan ngay, khong doi token het han
+    if (payload.sid && !(await isSessionActive(payload.sid, user.id))) {
+      return next(codedError("Phiên đăng nhập này đã bị đăng xuất", 401, "SESSION_REVOKED"));
+    }
+
     req.user = user;
-    next();
+    req.auth = { sid: payload.sid ?? null };
+    setContextValue("userId", user.id);
+    return userLimiter(req, res, next);
   } catch (err) {
     next(err);
   }
 };
 
-export const requireAdmin = (req, res, next) => {
-  const allowed = new Set(["ADMIN", "SUPER_ADMIN", "SUPPORT", "AUDITOR"]);
-  if (!req.user || !allowed.has(req.user.role)) {
-    return res.status(403).json({ success: false, message: "Không có quyền admin" });
-  }
-  next();
+/** Cac vai tro nhan vien duoc vao khu vuc quan tri (it nhat la xem) */
+export const STAFF_ROLES = ["ADMIN", "SUPER_ADMIN", "SUPPORT", "AUDITOR"];
+
+/** Chi cho phep cac vai tro duoc liet ke */
+export const requireRoles = (...roles) => {
+  const allowed = new Set(roles);
+  const middleware = (req, res, next) => {
+    if (!req.user || !allowed.has(req.user.role)) {
+      return res.status(403).json({ success: false, message: "Bạn không có quyền thực hiện thao tác này" });
+    }
+    next();
+  };
+  middleware.openapi = { roles }; // cho tai lieu OpenAPI
+  return middleware;
 };
+
+export const requireAdmin = requireRoles(...STAFF_ROLES);
 
 /**
  * Middleware bao dam resource thuoc ve user hien tai.

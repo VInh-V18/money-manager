@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Pencil, Trash2, Users, CheckCircle2, AlertCircle, HandCoins } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, CheckCircle2, AlertCircle, HandCoins, QrCode, Split } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,9 +18,14 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { debtService } from "@/services/moduleServices";
 import { walletService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
+import { vietQrService, type BillSplit, type VietQr } from "@/services/vietQrService";
+import { QrDialog } from "@/components/vietqr/QrDialog";
+import { BillSplitDialog } from "@/components/vietqr/BillSplitDialog";
+import { BillSplitList } from "@/components/vietqr/BillSplitList";
 import { formatCurrency, formatDate, toISODate } from "@/lib/utils";
 import type { Debt, Wallet } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const schema = z.object({
   type: z.enum(["owed_by_me", "owed_to_me"]),
@@ -52,6 +57,12 @@ export default function DebtPage() {
   const [payDate, setPayDate] = useState(toISODate(new Date()));
   const [paying, setPaying] = useState(false);
 
+  // VietQR + chia tien
+  const [splits, setSplits] = useState<BillSplit[]>([]);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [qr, setQr] = useState<{ data: VietQr; name: string } | null>(null);
+  const [qrLoading, setQrLoading] = useState<number | null>(null);
+
   const { register, handleSubmit, reset, control, watch, formState: { errors, isSubmitting } } = useForm<FormInput>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -72,9 +83,11 @@ export default function DebtPage() {
   const load = async () => {
     setLoading(true);
     try {
-      setItems(await debtService.list());
+      const [debts, splitList] = await Promise.all([debtService.list(), vietQrService.splits().catch(() => [] as BillSplit[])]);
+      setItems(debts);
+      setSplits(splitList);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -83,6 +96,17 @@ export default function DebtPage() {
     load();
     walletService.list().then((w) => setWallets(w.wallets)).catch(() => {});
   }, []);
+
+  const showDebtQr = async (d: Debt) => {
+    setQrLoading(d.id);
+    try {
+      setQr({ data: await vietQrService.debtQr(d.id), name: d.personName });
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setQrLoading(null);
+    }
+  };
 
   const openForm = (d: Debt | null) => {
     setEditing(d);
@@ -133,7 +157,7 @@ export default function DebtPage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -146,7 +170,7 @@ export default function DebtPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
@@ -167,7 +191,7 @@ export default function DebtPage() {
       setPayWalletId(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setPaying(false);
     }
@@ -180,7 +204,14 @@ export default function DebtPage() {
       <PageHeader
         title="Nợ"
         description="Theo dõi tiền vay và cho vay"
-        action={<Button onClick={() => openForm(null)}><Plus className="size-4" /> Thêm</Button>}
+        action={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setSplitOpen(true)}>
+              <Split className="size-4" /> Chia hoá đơn
+            </Button>
+            <Button onClick={() => openForm(null)}><Plus className="size-4" /> Thêm</Button>
+          </div>
+        }
       />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as "owed_by_me" | "owed_to_me")}>
@@ -237,7 +268,7 @@ export default function DebtPage() {
                           </div>
                         </div>
                         <div className="flex gap-1">
-                          <Button size="icon-sm" variant="ghost" onClick={() => openForm(d)}>
+                          <Button size="icon-sm" variant="ghost" onClick={() => openForm(d)} aria-label={`Sửa khoản nợ ${d.personName}`}>
                             <Pencil className="size-4" />
                           </Button>
                           <Button
@@ -245,6 +276,7 @@ export default function DebtPage() {
                             variant="ghost"
                             onClick={() => setDeleting(d)}
                             className="text-destructive"
+                            aria-label={`Xoá khoản nợ ${d.personName}`}
                           >
                             <Trash2 className="size-4" />
                           </Button>
@@ -269,6 +301,17 @@ export default function DebtPage() {
                         )}
                       </div>
 
+                      {d.status !== "paid" && d.type === "owed_to_me" && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="w-full mt-3"
+                          loading={qrLoading === d.id}
+                          onClick={() => showDebtQr(d)}
+                        >
+                          <QrCode className="size-4" /> Mã QR để {d.personName} chuyển trả
+                        </Button>
+                      )}
                       {d.status !== "paid" && (
                         <Button
                           variant="outline"
@@ -293,6 +336,17 @@ export default function DebtPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <BillSplitList splits={splits} onChanged={load} />
+      <BillSplitDialog
+        open={splitOpen}
+        onOpenChange={setSplitOpen}
+        onCreated={() => {
+          setTab("owed_to_me");
+          load();
+        }}
+      />
+      <QrDialog qr={qr?.data ?? null} title={qr ? `${qr.name} chuyển trả` : undefined} onClose={() => setQr(null)} />
 
       {/* Form */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
@@ -319,36 +373,31 @@ export default function DebtPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Người</Label>
+              <FormField label="Người" error={errors.personName?.message}>
                 <Input {...register("personName")} placeholder="Tên" />
-                {errors.personName && <p className="text-xs text-destructive">{errors.personName.message}</p>}
-              </div>
-              <div className="space-y-2">
-                <Label>SĐT (tuỳ chọn)</Label>
+              </FormField>
+              <FormField label="SĐT (tuỳ chọn)">
                 <Input {...register("personPhone")} />
-              </div>
+              </FormField>
             </div>
 
-            <div className="space-y-2">
-              <Label>Số tiền</Label>
-              <Controller
-                control={control}
-                name="amount"
-                render={({ field }) => <CurrencyInput value={field.value} onChange={field.onChange} />}
-              />
-              {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
-            </div>
+            <FormField label="Số tiền" error={errors.amount?.message}>
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="amount"
+                  render={({ field }) => <CurrencyInput {...p} value={field.value} onChange={field.onChange} />}
+                />
+              )}
+            </FormField>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Ngày vay</Label>
+              <FormField label="Ngày vay">
                 <Input type="date" {...register("borrowedDate")} />
-              </div>
-              <div className="space-y-2">
-                <Label>Hạn trả (tuỳ chọn)</Label>
+              </FormField>
+              <FormField label="Hạn trả (tuỳ chọn)">
                 <Input type="date" {...register("dueDate")} />
-              </div>
+              </FormField>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -369,8 +418,7 @@ export default function DebtPage() {
                   )}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Lãi suất (%/năm)</Label>
+              <FormField label="Lãi suất (%/năm)" error={errors.interestRate?.message}>
                 <Input
                   type="number"
                   step="0.01"
@@ -380,14 +428,12 @@ export default function DebtPage() {
                   {...register("interestRate", { valueAsNumber: true })}
                   disabled={watchedInterestType === "none"}
                 />
-                {errors.interestRate && <p className="text-xs text-destructive">{errors.interestRate.message}</p>}
-              </div>
+              </FormField>
             </div>
 
-            <div className="space-y-2">
-              <Label>Ghi chú</Label>
+            <FormField label="Ghi chú">
               <Textarea {...register("note")} rows={2} />
-            </div>
+            </FormField>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Hủy</Button>
@@ -428,10 +474,9 @@ export default function DebtPage() {
                 Chọn ví → tự động tạo giao dịch tương ứng
               </p>
             </div>
-            <div className="space-y-2">
-              <Label>Ngày</Label>
+            <FormField label="Ngày">
               <Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPayingDebt(null)}>Hủy</Button>

@@ -3,6 +3,7 @@ import { pathToFileURL } from "url";
 import { fileURLToPath } from "url";
 import path from "path";
 import sequelize from "../config/database.js";
+import { logger } from "./logger.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(__dirname, "../migrations");
@@ -24,14 +25,20 @@ export const migrator = new Umzug({
   },
   context: sequelize.getQueryInterface(),
   storage: new SequelizeStorage({ sequelize }),
-  logger: { info: () => {}, warn: console.warn, error: console.error, debug: () => {} },
+  // umzug ghi ban ghi dang object -> chuyen sang logger chung (info/debug da co log tong o runMigrations)
+  logger: {
+    info: () => {},
+    debug: () => {},
+    warn: (record) => logger.warn(`migration: ${JSON.stringify(record)}`),
+    error: (record) => logger.error(`migration: ${JSON.stringify(record)}`),
+  },
 });
 
 export const runMigrations = async () => {
   const pending = await migrator.pending();
   if (pending.length > 0) {
-    console.log(`⏳ Chạy ${pending.length} migration...`);
+    logger.info(`⏳ Chạy ${pending.length} migration: ${pending.map((m) => m.name).join(", ")}`);
     await migrator.up();
-    console.log("✓ Migration hoàn tất");
+    logger.info("✓ Migration hoàn tất");
   }
 };

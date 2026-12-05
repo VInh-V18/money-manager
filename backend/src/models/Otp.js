@@ -14,6 +14,8 @@ export default (sequelize) => {
       code: { type: DataTypes.STRING(128), allowNull: false },
       expiresAt: { type: DataTypes.DATE, allowNull: false },
       used: { type: DataTypes.BOOLEAN, defaultValue: false },
+      // so lan nhap sai -> vuot nguong thi OTP bi vo hieu
+      attempts: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     },
     {
       tableName: "otps",

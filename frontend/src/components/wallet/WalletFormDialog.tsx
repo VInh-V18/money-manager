@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,13 +9,19 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { walletService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
+import { currencyService, type CurrencyInfo } from "@/services/currencyService";
+import { useAuthStore } from "@/stores/useAuthStore";
 import type { Wallet, WalletType } from "@/types";
+import { DEFAULT_COLOR, PICKER_COLORS, WALLET_ICONS } from "@/lib/palettes";
+import { ColorPicker } from "@/components/common/Pickers";
+import { FieldGroup, FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const schema = z.object({
   name: z.string().min(1, "Vui lòng nhập tên ví"),
   type: z.enum(["cash", "bank", "ewallet", "saving", "investment", "other"]),
   initialBalance: z.number().min(0, "Số dư không thể âm"),
+  currency: z.string().length(3),
   lowBalanceThreshold: z.number().min(0).nullable().optional(),
   color: z.string(),
   icon: z.string(),
@@ -32,8 +38,6 @@ const TYPE_LABELS: Record<WalletType, string> = {
   other: "Khác",
 };
 
-const COLORS = ["#3B82F6", "#10B981", "#EC4899", "#F97316", "#A855F7", "#0EA5E9", "#EF4444"];
-const ICONS = ["wallet", "banknote", "credit-card", "landmark", "smartphone", "piggy-bank", "trending-up"];
 
 interface Props {
   open: boolean;
@@ -44,18 +48,30 @@ interface Props {
 
 export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
   const isEdit = !!wallet;
-  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const baseCurrency = useAuthStore((state) => state.user?.baseCurrency) || "VND";
+  const [currencies, setCurrencies] = useState<CurrencyInfo[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    currencyService
+      .list()
+      .then((data) => setCurrencies(data.items))
+      .catch(() => setCurrencies([]));
+  }, [open]);
+  const { register, handleSubmit, reset, control, watch, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       name: "",
       type: "cash",
       initialBalance: 0,
+      currency: baseCurrency,
       lowBalanceThreshold: null,
-      color: COLORS[0],
-      icon: ICONS[0],
+      color: DEFAULT_COLOR,
+      icon: WALLET_ICONS[0],
       note: "",
     },
   });
+  const selectedCurrency = watch("currency");
+  const decimals = currencies.find((c) => c.code === selectedCurrency)?.decimals ?? (selectedCurrency === "VND" ? 0 : 2);
 
   useEffect(() => {
     if (wallet) {
@@ -63,15 +79,16 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
         name: wallet.name,
         type: wallet.type,
         initialBalance: Number(wallet.initialBalance),
+        currency: wallet.currency || "VND",
         lowBalanceThreshold: wallet.lowBalanceThreshold === null ? null : Number(wallet.lowBalanceThreshold),
         color: wallet.color,
         icon: wallet.icon,
         note: wallet.note || "",
       });
     } else {
-      reset({ name: "", type: "cash", initialBalance: 0, lowBalanceThreshold: null, color: COLORS[0], icon: ICONS[0], note: "" });
+      reset({ name: "", type: "cash", initialBalance: 0, currency: baseCurrency, lowBalanceThreshold: null, color: DEFAULT_COLOR, icon: WALLET_ICONS[0], note: "" });
     }
-  }, [wallet, reset, open]);
+  }, [wallet, reset, open, baseCurrency]);
 
   const onSubmit = async (data: FormData) => {
     try {
@@ -88,7 +105,7 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -99,10 +116,38 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
           <DialogTitle>{isEdit ? "Sửa ví" : "Tạo ví mới"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-2">
-            <Label>Tên ví</Label>
+          <FormField label="Tên ví" error={errors.name?.message}>
             <Input {...register("name")} placeholder="VD: Ví tiền mặt, Vietcombank..." />
-            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+          </FormField>
+
+          <div className="space-y-2">
+            <Label>Loại tiền</Label>
+            <Controller
+              control={control}
+              name="currency"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger aria-label="Loại tiền">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(currencies.length ? currencies : [{ code: "VND", name: "Việt Nam Đồng" } as CurrencyInfo]).map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.code} — {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {isEdit && (
+              <p className="text-xs text-muted-foreground">Chỉ đổi được loại tiền khi ví chưa có giao dịch.</p>
+            )}
+            {selectedCurrency !== baseCurrency && (
+              <p className="text-xs text-muted-foreground">
+                Số dư sẽ được quy đổi sang {baseCurrency} theo tỷ giá khi tính tổng và báo cáo.
+              </p>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -135,6 +180,7 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
                     value={field.value}
                     onChange={field.onChange}
                     disabled={isEdit}
+                    decimals={decimals}
                     placeholder="0"
                   />
                 )}
@@ -147,33 +193,17 @@ export function WalletFormDialog({ open, onClose, wallet, onSaved }: Props) {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label>Màu</Label>
+          <FieldGroup label="Màu">
             <Controller
               control={control}
               name="color"
-              render={({ field }) => (
-                <div className="flex flex-wrap gap-2">
-                  {COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => field.onChange(c)}
-                      className={`size-8 rounded-full transition ring-offset-2 ${
-                        field.value === c ? "ring-2 ring-foreground" : ""
-                      }`}
-                      style={{ background: c }}
-                    />
-                  ))}
-                </div>
-              )}
+              render={({ field }) => <ColorPicker options={PICKER_COLORS} value={field.value} onChange={field.onChange} />}
             />
-          </div>
+          </FieldGroup>
 
-          <div className="space-y-2">
-            <Label>Ghi chú</Label>
+          <FormField label="Ghi chú">
             <Textarea {...register("note")} placeholder="Tùy chọn" rows={2} />
-          </div>
+          </FormField>
 
           <div className="space-y-2">
             <Label>Ngưỡng cảnh báo số dư thấp</Label>

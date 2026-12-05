@@ -13,7 +13,10 @@ const lockOwnGoal = async (userId, goalId, dbTx) => {
 /** Nap tien vao muc tieu (atomic, khoa dong). Goi trong withTransaction. */
 export const contributeToGoal = async (userId, goalId, amount, dbTx) => {
   const g = await lockOwnGoal(userId, goalId, dbTx);
-  if (g.status !== "active") throw badRequest("Mục tiêu đã hoàn tất hoặc đã hủy");
+  // muc tieu qua han van cho nap tiep (de hoan thanh muon)
+  if (!["active", "overdue"].includes(g.status)) {
+    throw badRequest("Mục tiêu đã hoàn tất, tạm dừng hoặc đã hủy");
+  }
 
   const targetCents = toCents(g.targetAmount);
   const oldCents = toCents(g.currentAmount);

@@ -1,10 +1,81 @@
 import api from "@/lib/axios";
+import type { ApiBody } from "@/types/api";
 import { notifyWalletsChanged } from "@/lib/realtime";
-import type { Wallet, Category, PaginatedResult, Transaction, WalletBalanceHistory } from "@/types";
+import type { Wallet, Category, PaginatedResult, Transaction, WalletBalanceHistory, SharedWallet } from "@/types";
+
+export interface WalletReconciliation {
+  id: number;
+  walletId: number;
+  previousBalance: string | number;
+  actualBalance: string | number;
+  difference: string | number;
+  mode: "matched" | "adjust" | "transaction";
+  transactionId: number | null;
+  note: string | null;
+  reconciledAt: string;
+  createdAt: string;
+}
+
+export interface WalletMemberInfo {
+  id: number;
+  walletId: number;
+  userId: number;
+  role: "editor" | "viewer";
+  status: "pending" | "active";
+  createdAt: string;
+  user: { id: number; displayName: string; email: string; avatarUrl: string | null } | null;
+}
+
+export interface WalletInvitation {
+  id: number;
+  role: "editor" | "viewer";
+  createdAt: string;
+  wallet: Pick<Wallet, "id" | "name" | "currency" | "color" | "icon">;
+  invitedBy: { id: number; displayName: string; email: string } | null;
+}
 
 export const walletService = {
+  members: (id: number) =>
+    api.get(`/wallets/${id}/members`).then((r) => r.data.data as { owner: WalletMemberInfo["user"]; members: WalletMemberInfo[] }),
+  inviteMember: (id: number, email: string, role: ApiBody<"/wallets/{id}/members", "post">["role"]) =>
+    api.post(`/wallets/${id}/members`, { email, role }).then((r) => r.data.data.member as WalletMemberInfo),
+  updateMemberRole: (id: number, memberId: number, role: "editor" | "viewer") =>
+    api.patch(`/wallets/${id}/members/${memberId}`, { role }).then((r) => r.data),
+  removeMember: (id: number, memberId: number) =>
+    api.delete(`/wallets/${id}/members/${memberId}`).then((r) => {
+      notifyWalletsChanged({ action: "update", ids: [id] });
+      return r.data;
+    }),
+  invitations: () => api.get("/wallets/shared/invitations").then((r) => r.data.data.items as WalletInvitation[]),
+  respondInvitation: (memberId: number, accept: boolean) =>
+    api.post(`/wallets/shared/invitations/${memberId}/${accept ? "accept" : "decline"}`).then((r) => {
+      notifyWalletsChanged({ action: "update" });
+      return r.data;
+    }),
+  categoriesOf: (id: number) => api.get(`/wallets/${id}/categories`).then((r) => r.data.data.categories as Category[]),
+
+  reconcile: (
+    id: number,
+    data: ApiBody<"/wallets/{id}/reconcile", "post">
+  ) =>
+    api.post(`/wallets/${id}/reconcile`, data).then((r) => {
+      notifyWalletsChanged({ action: "update", ids: [id] });
+      return { ...(r.data.data as { reconciliation: WalletReconciliation }), message: r.data.message as string };
+    }),
+
+  reconciliations: (id: number) =>
+    api.get(`/wallets/${id}/reconciliations`).then((r) => r.data.data.items as WalletReconciliation[]),
+
   list: () =>
-    api.get("/wallets").then((r) => r.data.data as { wallets: Wallet[]; totalBalance: number }),
+    api.get("/wallets").then((r) => r.data.data as {
+        wallets: Wallet[];
+        totalBalance: number;
+        baseCurrency?: string;
+        balancesByCurrency?: Record<string, number>;
+        unconverted?: string[];
+        ratesAsOf?: string | null;
+        sharedWallets?: SharedWallet[];
+      }),
 
   get: (id: number) =>
     api.get(`/wallets/${id}`).then((r) => r.data.data.wallet as Wallet),
@@ -34,6 +105,7 @@ export const walletService = {
     toWalletId: number;
     amount: number;
     fee?: number;
+    toAmount?: number;
     transferDate: string;
     note?: string;
   }) => api.post("/wallets/transfer", data).then((r) => {

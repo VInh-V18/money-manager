@@ -1,7 +1,8 @@
 import { Op } from "sequelize";
+import { assertOwnedWallet, findOwnedOrThrow } from "../services/ownershipService.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import { badRequest } from "../utils/errors.js";
 import { Debt } from "../models/index.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { recordDebtPayment } from "../services/debtService.js";
@@ -59,29 +60,38 @@ export const listDebts = asyncHandler(async (req, res) => {
 });
 
 export const getDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
+  const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   return ok(res, { debt: enrichDebt(d) });
 });
 
+/**
+ * Kiem tra va suy ra trang thai no: da tra khong vuot tong no;
+ * status = paid neu tra du, overdue neu qua han, nguoc lai active.
+ */
+const normalizeDebt = (current, data) => {
+  const amount = Number(data.amount ?? current?.amount);
+  const paid = Number(data.paidAmount ?? current?.paidAmount ?? 0);
+  if (paid > amount) throw badRequest(`Số đã trả (${paid}) không được lớn hơn tổng nợ (${amount})`);
+  const dueDate = data.dueDate !== undefined ? data.dueDate : current?.dueDate;
+  const status = paid >= amount ? "paid" : dueDate && dueDate < formatDate(today()) ? "overdue" : "active";
+  return { ...data, status };
+};
+
 export const createDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.create({ ...req.body, userId: req.user.id });
+  await assertOwnedWallet(req.user.id, req.body.walletId);
+  const d = await Debt.create({ ...normalizeDebt(null, req.body), userId: req.user.id });
   return created(res, { debt: enrichDebt(d) }, "Tạo thành công");
 });
 
 export const updateDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
-  await d.update(req.body);
+  const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
+  await assertOwnedWallet(req.user.id, req.body.walletId);
+  await d.update(normalizeDebt(d, req.body));
   return ok(res, { debt: enrichDebt(d) });
 });
 
 export const deleteDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
+  const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   await d.destroy();
   return ok(res, null, "Đã xóa khoản nợ");
 });

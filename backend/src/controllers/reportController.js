@@ -1,4 +1,6 @@
+import crypto from "crypto";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { forecastCashflow } from "../services/cashflowForecastService.js";
 import { ok } from "../utils/response.js";
 import { badRequest } from "../utils/errors.js";
 import {
@@ -25,49 +27,75 @@ import {
   startOfYear,
   addDays,
   today,
+  isValidDateOnly,
+  parseDateOnly,
 } from "../utils/date.js";
 
-// helper: lay range tu query, mac dinh la thang nay
-const resolveRange = (req) => {
-  let from = req.query.fromDate;
-  let to = req.query.toDate;
-  if (!from || !to) {
-    from = formatDate(startOfMonth());
-    to = formatDate(endOfMonth());
+import env from "../config/env.js";
+import { REPORT_PERIODS, composeReportEmail, sendReportEmail } from "../services/emailReportService.js";
+import { cachedReport } from "../services/reportCache.js";
+
+const MAX_RANGE_DAYS = 366 * 5;
+
+/** Bo loc anh huong ket qua bao cao (phan cua khoa cache) */
+const pickFilters = (query) => ({ walletId: query.walletId ?? null, categoryId: query.categoryId ?? null, type: query.type ?? null });
+
+/**
+ * Lay khoang ngay tu query (mac dinh thang nay). Bat buoc YYYY-MM-DD hop le,
+ * from <= to va toi da 5 nam -> chan chuoi tuy y vao truy van / header file,
+ * va chan khoang ngay khong lo lam treo vong lap theo ngay.
+ */
+export const resolveRange = (req) => {
+  const from = req.query.fromDate;
+  const to = req.query.toDate;
+  if (!from && !to) {
+    return { from: formatDate(startOfMonth()), to: formatDate(endOfMonth()) };
   }
+  if (!isValidDateOnly(from) || !isValidDateOnly(to)) {
+    throw badRequest("fromDate và toDate phải có dạng YYYY-MM-DD");
+  }
+  if (from > to) throw badRequest("fromDate phải trước hoặc bằng toDate");
+  const days = (parseDateOnly(to) - parseDateOnly(from)) / 86_400_000;
+  if (days > MAX_RANGE_DAYS) throw badRequest("Khoảng thời gian tối đa là 5 năm");
   return { from, to };
 };
 
 export const overview = asyncHandler(async (req, res) => {
-  const data = await getOverview(req.user.id);
+  const data = await cachedReport(req.user.id, "overview", null, () => getOverview(req.user.id));
   return ok(res, data);
 });
 
 export const rangeReport = asyncHandler(async (req, res) => {
   const { from, to } = resolveRange(req);
-  const data = await getReportByRange(req.user.id, from, to, req.query);
+  const data = await cachedReport(req.user.id, "range", { from, to, ...pickFilters(req.query) }, () =>
+    getReportByRange(req.user.id, from, to, req.query)
+  );
   return ok(res, data);
 });
 
 export const dailyStats = asyncHandler(async (req, res) => {
   const { from, to } = resolveRange(req);
-  const items = await getDailyStats(req.user.id, from, to, req.query);
+  const items = await cachedReport(req.user.id, "daily", { from, to, ...pickFilters(req.query) }, () =>
+    getDailyStats(req.user.id, from, to, req.query)
+  );
   return ok(res, { items, range: { from, to } });
 });
 
 export const weeklyStats = asyncHandler(async (req, res) => {
   const { from, to } = resolveRange(req);
-  const items = await getWeeklyStats(req.user.id, from, to, req.query);
+  const items = await cachedReport(req.user.id, "weekly", { from, to, ...pickFilters(req.query) }, () =>
+    getWeeklyStats(req.user.id, from, to, req.query)
+  );
   return ok(res, { items, range: { from, to } });
 });
 
 export const compareMonths = asyncHandler(async (req, res) => {
-  const data = await getMonthlyComparison(req.user.id);
+  const data = await cachedReport(req.user.id, "compare-months", null, () => getMonthlyComparison(req.user.id));
   return ok(res, data);
 });
 
 export const forecast = asyncHandler(async (req, res) => {
-  const data = await getForecast(req.user.id);
+  const data = await cachedReport(req.user.id, "forecast", null, () => getForecast(req.user.id));
   return ok(res, data);
 });
 
@@ -134,7 +162,8 @@ export const restoreBackupJson = asyncHandler(async (req, res) => {
   } catch {
     throw badRequest("File JSON không hợp lệ");
   }
-  const result = await restoreUserBackupJson(req.user.id, backup);
+  const fingerprint = crypto.createHash("sha256").update(text).digest("hex");
+  const result = await restoreUserBackupJson(req.user.id, backup, { fingerprint, ipAddress: req.ip });
   return ok(res, result, "Khôi phục backup thành công");
 });
 
@@ -144,7 +173,13 @@ export const importTransactionsCsv = asyncHandler(async (req, res) => {
     throw badRequest("Vui lòng chọn file CSV");
   }
   const result = await importTransactionsFromCsv(req.user.id, req.file.buffer.toString("utf8"));
-  return ok(res, result, `Đã import ${result.imported} giao dịch`);
+  return ok(
+    res,
+    result,
+    `Đã import ${result.imported} giao dịch` +
+      (result.skipped ? `, bỏ qua ${result.skipped} dòng trùng` : "") +
+      (result.failed ? `, ${result.failed} dòng lỗi` : "")
+  );
 });
 
 // === Helper preset ranges (cho quick filter) ===
@@ -180,4 +215,39 @@ export const presetRanges = asyncHandler(async (req, res) => {
       to: formatDate(t),
     },
   });
+});
+
+
+/** Du bao dong tien 7-90 ngay (tien te chinh) */
+export const cashflowForecast = asyncHandler(async (req, res) => {
+  const days = Math.min(90, Math.max(7, Number(req.query.days) || 60));
+  return ok(res, await forecastCashflow(req.user.id, { days }));
+});
+
+// ===== Bao cao dinh ky qua email =====
+const reportPeriodOf = (value) => {
+  const period = value || "weekly";
+  if (!REPORT_PERIODS.includes(period)) throw badRequest("Kỳ báo cáo phải là weekly hoặc monthly");
+  return period;
+};
+const publicBaseUrl = (req) => env.API_PUBLIC_URL || `${req.protocol}://${req.get("host")}`;
+
+/** Xem truoc email bao cao ky vua roi (HTML hien trong iframe sandbox) */
+export const emailReportPreview = asyncHandler(async (req, res) => {
+  const period = reportPeriodOf(req.query.period);
+  const email = await composeReportEmail(req.user.id, period, { baseUrl: publicBaseUrl(req) });
+  return ok(res, {
+    subject: email.subject,
+    html: email.html,
+    narrativeSource: email.narrative.source,
+    hasActivity: email.data.hasActivity,
+    range: { from: email.data.range.from, to: email.data.range.to, label: email.data.range.label },
+  });
+});
+
+/** Gui ngay ban thu toi email cua nguoi dung (ke ca ky khong co giao dich) */
+export const emailReportSendTest = asyncHandler(async (req, res) => {
+  const period = reportPeriodOf(req.body?.period);
+  const result = await sendReportEmail(req.user.id, period, { force: true, baseUrl: publicBaseUrl(req) });
+  return ok(res, result, `Đã gửi báo cáo thử tới ${req.user.email}`);
 });

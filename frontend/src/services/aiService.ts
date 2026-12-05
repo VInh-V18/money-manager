@@ -6,8 +6,21 @@ import { useAuthStore } from "@/stores/useAuthStore";
 export type AiMode = "advisor" | "forecast" | "risk" | "budget" | "transaction_parser";
 export type AiChatRole = "user" | "assistant";
 
-export type AiActionKind = "create_transaction" | "transfer" | "goal_contribution" | "debt_payment";
+export type AiActionKind = "create_transaction" | "transfer" | "goal_contribution" | "debt_payment" | "create_fixed_expense";
 export type AiActionStatus = "pending" | "executed" | "cancelled" | "failed" | "expired";
+
+export interface TransactionDraft {
+  type: "income" | "expense";
+  amount: number;
+  description: string;
+  transactionDate: string;
+  walletId: number;
+  categoryId: number | null;
+  note?: string;
+  merchant?: string;
+  receiptUrl?: string;
+  confidence?: number;
+}
 
 export interface AiAction {
   id: number;
@@ -120,6 +133,17 @@ export interface AiClassificationResponse {
   reason: string;
 }
 
+export type AiMemoryCategory = "preference" | "goal" | "fact";
+
+export interface AiMemory {
+  id: number;
+  content: string;
+  category: AiMemoryCategory;
+  source: "user" | "agent";
+  createdAt: string;
+  updatedAt: string;
+}
+
 export class AiStreamError extends Error {
   status: number;
   constructor(message: string, status = 500) {
@@ -216,9 +240,30 @@ export const aiService = {
   getSession: (id: number) => api.get(`/ai/sessions/${id}`).then((r) => r.data.data as AiChatSessionDetail),
   deleteSession: (id: number) => api.delete(`/ai/sessions/${id}`).then((r) => r.data.data as { deleted: boolean }),
 
-  classify: (text: string, type?: "income" | "expense") =>
-    api.post("/ai/classify", { text, type }).then((r) => r.data.data as AiClassificationResponse),
+  // Bo nho dai han cua tro ly
+  listMemories: () => api.get("/ai/memories").then((r) => r.data.data.items as AiMemory[]),
+  addMemory: (content: string, category: AiMemoryCategory = "fact") =>
+    api.post("/ai/memories", { content, category }).then((r) => r.data.data.memory as AiMemory),
+  deleteMemory: (id: number) => api.delete(`/ai/memories/${id}`).then(() => true),
+  clearMemories: () => api.delete("/ai/memories").then((r) => r.data.data as { deleted: number }),
+
+  classify: (text: string, type?: "income" | "expense", context: { amount?: number; walletId?: number } = {}) =>
+    api.post("/ai/classify", { text, type, ...context }).then((r) => r.data.data as AiClassificationResponse),
   spendingTotal: () => api.get("/ai/spending-total").then((r) => r.data.data as AiSpendingTotalResponse),
+  /** Cau noi / go nhanh -> the xac nhan (chua ghi gi) */
+  draftText: (text: string) =>
+    api.post("/ai/drafts/text", { text }).then((r) => r.data.data as { action: AiAction; draft: TransactionDraft }),
+
+  /** Anh hoa don -> the xac nhan kem anh (chua ghi gi) */
+  draftReceipt: (file: File, walletId?: number) => {
+    const form = new FormData();
+    form.append("receipt", file);
+    if (walletId) form.append("walletId", String(walletId));
+    return api
+      .post("/ai/drafts/receipt", form, { timeout: 90_000 })
+      .then((r) => r.data.data as { action: AiAction; draft: TransactionDraft });
+  },
+
   scanReceipt: (file: File) => {
     const form = new FormData();
     form.append("receipt", file);
