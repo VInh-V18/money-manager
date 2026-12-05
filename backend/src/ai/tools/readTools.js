@@ -13,7 +13,8 @@ import {
   FixedExpense,
 } from "../../models/index.js";
 import { calculateBudgetsSummary } from "../../services/budgetService.js";
-import { computeNextDueDate, formatDate } from "../../utils/date.js";
+import { detectRecurring } from "../../services/recurringService.js";
+import { expandFixedExpenses, forecastCashflow } from "../../services/cashflowForecastService.js";
 import {
   dateArg,
   idArg,
@@ -25,13 +26,14 @@ import {
   pct,
   capList,
 } from "./helpers.js";
+import { foldText } from "../../utils/text.js";
 
 const txTypeArg = z.enum(["income", "expense"]);
 
 // ---------------------------------------------------------------- overview
 const cashflow = async (userId, from, to) => {
   const rows = await Transaction.findAll({
-    attributes: ["type", [fn("SUM", col("amount")), "total"], [fn("COUNT", col("id")), "count"]],
+    attributes: ["type", [fn("SUM", col("baseAmount")), "total"], [fn("COUNT", col("id")), "count"]],
     where: { userId, transactionDate: { [Op.between]: [from, to] } },
     group: ["type"],
     raw: true,
@@ -165,7 +167,7 @@ const searchTransactions = {
         limit: a.limit,
       }),
       Transaction.findAll({
-        attributes: ["type", [fn("SUM", col("amount")), "total"], [fn("COUNT", col("id")), "count"]],
+        attributes: ["type", [fn("SUM", col("baseAmount")), "total"], [fn("COUNT", col("id")), "count"]],
         where,
         group: ["type"],
         raw: true,
@@ -216,7 +218,7 @@ export const groupTotals = async (userId, { from, to, type, groupBy }) => {
     attributes: [
       [g.key, "groupKey"],
       [g.expr, "label"],
-      [fn("SUM", col("Transaction.amount")), "total"],
+      [fn("SUM", col("Transaction.baseAmount")), "total"],
       [fn("COUNT", col("Transaction.id")), "count"],
     ],
     include: g.include ? [{ model: g.include, attributes: [] }] : [],
@@ -409,21 +411,6 @@ const getGoalsAndDebts = {
 };
 
 // ------------------------------------------------------- upcoming & forecast
-const expandFixedExpenses = (items, from, to) => {
-  const out = [];
-  for (const fe of items) {
-    if (!fe.isActive) continue;
-    const anchor = Number(String(fe.startDate).slice(8, 10)) || null;
-    let due = fe.nextDueDate;
-    for (let i = 0; i < 400 && due <= to; i += 1) {
-      if (fe.endDate && due > fe.endDate) break;
-      if (due >= from) out.push({ date: due, name: fe.name, amount: n(fe.amount), walletId: fe.walletId, fixedExpenseId: fe.id, autoDeduct: Boolean(fe.autoDeduct) });
-      due = formatDate(computeNextDueDate(due, fe.frequency, fe.customIntervalDays, anchor));
-    }
-  }
-  return out.sort((x, y) => x.date.localeCompare(y.date));
-};
-
 const getUpcomingBills = {
   name: "get_upcoming_bills",
   label: "Xem khoản sắp đến hạn",
@@ -452,86 +439,32 @@ const getUpcomingBills = {
   },
 };
 
-const forecastCashflow = {
+const forecastCashflowTool = {
   name: "forecast_cashflow",
   label: "Dự báo dòng tiền",
   description:
-    "Dự báo số dư trong N ngày tới (7-90) dựa trên: số dư hiện tại, thu/chi biến đổi trung bình 90 ngày qua, các khoản chi cố định và nợ đến hạn. Trả về số dư dự kiến cuối kỳ, điểm thấp nhất và các giả định.",
+    "Dự báo tổng số dư (quy về tiền tệ chính) trong N ngày tới (7-90): tính các khoản chi cố định, nợ đến hạn, khoản thu/chi lặp lại phát hiện từ lịch sử (lương, tiền nhà...) và mức thu/chi biến đổi trung bình 90 ngày. Trả về số dư cuối kỳ, điểm thấp nhất, ngày bắt đầu âm (nếu có), ví sắp thiếu tiền cho khoản tự trừ và các giả định.",
   parameters: { type: "object", properties: { days: { type: "integer", description: "7-90, mặc định 30" } } },
   schema: z.object({ days: z.coerce.number().int().min(7).max(90).default(30) }),
   handler: async ({ userId }, { days }) => {
-    const today = todayStr();
-    const histFrom = shiftDate(today, -89);
-    const horizonTo = shiftDate(today, days);
-    const [wallets, hist, fixed, debts, firstTx] = await Promise.all([
-      Wallet.findAll({ where: { userId, isActive: true, excludeFromTotal: false }, raw: true }),
-      Transaction.findAll({
-        attributes: ["type", [fn("SUM", col("amount")), "total"]],
-        where: { userId, transactionDate: { [Op.between]: [histFrom, today] }, fixedExpenseId: null },
-        group: ["type"],
-        raw: true,
-      }),
-      FixedExpense.findAll({ where: { userId, isActive: true }, raw: true }),
-      Debt.findAll({
-        where: { userId, type: "owed_by_me", status: { [Op.ne]: "paid" }, dueDate: { [Op.between]: [today, horizonTo] } },
-        raw: true,
-      }),
-      Transaction.min("transactionDate", { where: { userId } }),
-    ]);
-
-    // so ngay lich su thuc co (user moi -> chia it ngay hon, tranh dự báo qua lac quan)
-    const histDays = firstTx ? Math.min(90, Math.max(1, daysBetween(firstTx > histFrom ? firstTx : histFrom, today))) : 0;
-    const totals = { income: 0, expense: 0 };
-    for (const r of hist) totals[r.type] = Number(r.total);
-    const avgIncome = histDays ? totals.income / histDays : 0;
-    const avgExpense = histDays ? totals.expense / histDays : 0;
-
-    const scheduled = [
-      ...expandFixedExpenses(fixed, shiftDate(today, 1), horizonTo).map((b) => ({ date: b.date, amount: b.amount, label: b.name })),
-      ...debts.map((d) => ({ date: d.dueDate, amount: n(d.amount - d.paidAmount), label: `Trả nợ ${d.personName}` })),
-    ];
-    const startBalance = n(wallets.reduce((s, w) => s + Number(w.balance), 0));
-
-    let balance = startBalance;
-    let lowest = { date: today, balance };
-    const checkpoints = [];
-    for (let i = 1; i <= days; i += 1) {
-      const date = shiftDate(today, i);
-      balance += avgIncome - avgExpense;
-      for (const s of scheduled) if (s.date === date) balance -= s.amount;
-      if (balance < lowest.balance) lowest = { date, balance: n(balance) };
-      if (i % 7 === 0 || i === days) checkpoints.push({ date, balance: n(balance) });
-    }
-
+    const f = await forecastCashflow(userId, { days });
     return {
-      startBalance,
-      horizon: { from: today, to: horizonTo, days },
-      projectedEndBalance: n(balance),
-      lowestPoint: lowest,
-      goesNegative: lowest.balance < 0,
-      checkpoints,
-      scheduledOutflows: scheduled.sort((x, y) => x.date.localeCompare(y.date)),
-      assumptions: {
-        historyDaysUsed: histDays,
-        avgDailyIncome: n(avgIncome),
-        avgDailyVariableExpense: n(avgExpense),
-        note:
-          histDays < 30
-            ? "Lịch sử dưới 30 ngày nên dự báo kém tin cậy."
-            : "Thu nhập được chia đều theo ngày; nếu lương nhận 1 lần/tháng, số dư giữa kỳ thực tế sẽ dao động hơn.",
-      },
+      baseCurrency: f.baseCurrency,
+      horizon: f.horizon,
+      startBalance: f.startBalance,
+      projectedEndBalance: f.endBalance,
+      lowestPoint: f.lowest,
+      goesNegativeOn: f.goesNegativeOn,
+      checkpoints: f.points.filter((_, i) => (i + 1) % 7 === 0 || i === f.points.length - 1).map((p) => ({ date: p.date, balance: p.balance })),
+      scheduled: f.scheduled.slice(0, 30),
+      walletWarnings: f.walletWarnings,
+      assumptions: f.assumptions,
     };
   },
 };
 
 // ------------------------------------------------------- anomalies
-const normalizeDesc = (s) =>
-  String(s || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+const normalizeDesc = foldText;
 
 const detectAnomalies = {
   name: "detect_anomalies",
@@ -553,8 +486,8 @@ const detectAnomalies = {
         order: [["transactionDate", "ASC"]],
       }),
       Transaction.findAll({
-        attributes: ["categoryId", "amount"],
-        where: { userId, type: "expense", transactionDate: { [Op.between]: [baseFrom, baseTo] } },
+        attributes: ["categoryId", "baseAmount"],
+        where: { userId, type: "expense", transactionDate: { [Op.between]: [baseFrom, baseTo] }, baseAmount: { [Op.ne]: null } },
         raw: true,
       }),
     ]);
@@ -564,7 +497,7 @@ const detectAnomalies = {
     for (const t of baseline) {
       const k = t.categoryId ?? 0;
       const s = stats.get(k) || { sum: 0, sq: 0, count: 0 };
-      const a = Number(t.amount);
+      const a = Number(t.baseAmount);
       s.sum += a;
       s.sq += a * a;
       s.count += 1;
@@ -577,7 +510,9 @@ const detectAnomalies = {
       const mean = s.sum / s.count;
       const std = Math.sqrt(Math.max(0, s.sq / s.count - mean * mean));
       const threshold = Math.max(mean + 2.5 * std, mean * 2.5);
-      if (Number(t.amount) > threshold) {
+      // so sanh theo tien te chinh (vi ngoai te da quy doi)
+      const value = t.baseAmount === null ? null : Number(t.baseAmount);
+      if (value !== null && value > threshold) {
         unusual.push({
           id: t.id,
           date: t.transactionDate,
@@ -585,7 +520,7 @@ const detectAnomalies = {
           description: t.description,
           category: t.Category?.name || "Chưa phân loại",
           categoryAverage: n(mean),
-          timesAverage: Math.round((Number(t.amount) / mean) * 10) / 10,
+          timesAverage: Math.round((value / mean) * 10) / 10,
         });
       }
     }
@@ -607,7 +542,7 @@ const detectAnomalies = {
     const duplicates = [];
     const seen = new Map();
     for (const t of recent) {
-      const key = `${n(t.amount)}|${normalizeDesc(t.description)}`;
+      const key = `${t.walletId}|${n(t.amount)}|${normalizeDesc(t.description)}`;
       const prevTx = seen.get(key);
       if (prevTx && daysBetween(prevTx.transactionDate, t.transactionDate) <= 2) {
         duplicates.push({
@@ -630,6 +565,40 @@ const detectAnomalies = {
   },
 };
 
+// ------------------------------------------------------- khoan lap lai
+const findRecurring = {
+  name: "find_recurring_payments",
+  label: "Tìm khoản lặp lại",
+  description:
+    "Phát hiện các khoản chi (hoặc thu) lặp lại đều đặn trong lịch sử (vd Netflix, tiền nhà, lương) mà CHƯA được thiết lập thành khoản chi cố định. Trả về tên, số tiền thường gặp, chu kỳ, lần kế tiếp dự kiến, độ tin cậy và 'key' để đề xuất tạo khoản chi cố định.",
+  parameters: { type: "object", properties: { type: { type: "string", enum: ["expense", "income"] } } },
+  schema: z.object({ type: z.enum(["expense", "income"]).default("expense") }),
+  handler: async ({ userId }, { type }) => {
+    const items = await detectRecurring(userId, { type });
+    return {
+      count: items.length,
+      ...capList(
+        items.map((s) => ({
+          key: s.key,
+          name: s.name,
+          amount: s.amount,
+          currency: s.currency,
+          frequency: s.frequencyLabel,
+          occurrences: s.occurrences,
+          lastDate: s.lastDate,
+          nextExpectedDate: s.nextExpectedDate,
+          monthlyEstimate: s.monthlyEstimate,
+          walletId: s.walletId,
+          walletName: s.walletName,
+          categoryName: s.categoryName,
+          confidence: s.confidence,
+        })),
+        15
+      ),
+    };
+  },
+};
+
 export const readTools = [
   getFinancialOverview,
   searchTransactions,
@@ -638,6 +607,7 @@ export const readTools = [
   getBudgets,
   getGoalsAndDebts,
   getUpcomingBills,
-  forecastCashflow,
+  forecastCashflowTool,
   detectAnomalies,
+  findRecurring,
 ];

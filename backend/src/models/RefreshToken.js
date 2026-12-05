@@ -29,6 +29,7 @@ export default (sequelize) => {
         { fields: ["userId"] },
         { fields: ["token"] },
         { fields: ["userId", "revoked"] },
+        { name: "idx_refresh_user_active", fields: ["userId", "revoked", "expiresAt"] },
       ],
     }
   );

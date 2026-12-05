@@ -16,6 +16,7 @@ import {
   Settings,
   TrendingUp,
   Bot,
+  Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { to: "/debts", icon: Users, label: "Nợ" },
   { to: "/templates", icon: Zap, label: "Mẫu chi nhanh" },
   { to: "/reports", icon: BarChart3, label: "Báo cáo" },
+  { to: "/net-worth", icon: Landmark, label: "Tài sản ròng" },
   { to: "/ai", icon: Bot, label: "AI Tài chính" },
   { to: "/notifications", icon: Bell, label: "Thông báo" },
   { to: "/feedback", icon: MessageSquarePlus, label: "Góp ý" },

@@ -29,6 +29,7 @@ import { performBudgetRollover } from "../../src/services/budgetService.js";
 import { budgetWarningJob, debtOverdueJob, withJobLock } from "../../src/jobs/cronJobs.js";
 import { cleanupOrphanReceipts } from "../../src/services/fileService.js";
 import { shiftDate } from "../../src/ai/tools/helpers.js";
+import { sleep } from "../../src/utils/async.js";
 
 afterAll(() => sequelize.close());
 
@@ -356,7 +357,7 @@ describe("#16 #25 Cron", () => {
     let runs = 0;
     const slow = async () => {
       runs += 1;
-      await new Promise((r) => setTimeout(r, 300));
+      await sleep(300);
     };
     const [a, b] = await Promise.all([withJobLock("test_job", slow), withJobLock("test_job", slow)]);
     expect([a, b].filter(Boolean)).toHaveLength(1);

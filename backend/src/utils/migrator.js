@@ -25,7 +25,13 @@ export const migrator = new Umzug({
   },
   context: sequelize.getQueryInterface(),
   storage: new SequelizeStorage({ sequelize }),
-  logger: { info: () => {}, warn: console.warn, error: console.error, debug: () => {} },
+  // umzug ghi ban ghi dang object -> chuyen sang logger chung (info/debug da co log tong o runMigrations)
+  logger: {
+    info: () => {},
+    debug: () => {},
+    warn: (record) => logger.warn(`migration: ${JSON.stringify(record)}`),
+    error: (record) => logger.error(`migration: ${JSON.stringify(record)}`),
+  },
 });
 
 export const runMigrations = async () => {

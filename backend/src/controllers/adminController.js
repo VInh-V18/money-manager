@@ -16,6 +16,7 @@ import { writeActivityLog } from "../services/activityLogService.js";
 import { escapeLike } from "../utils/sanitize.js";
 import { checkReadiness } from "../services/healthService.js";
 import { getJobsHealth } from "../jobs/jobRunner.js";
+import { getQueueStats } from "../jobs/queue.js";
 import { JOBS, runJobNow } from "../jobs/cronJobs.js";
 
 const paginate = (query) => {
@@ -198,11 +199,12 @@ export const systemHealth = asyncHandler(async (req, res) => {
 export const systemJobs = asyncHandler(async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 50, 200);
   const where = req.query.job ? { jobName: String(req.query.job) } : {};
-  const [jobs, recent] = await Promise.all([
+  const [jobs, recent, queue] = await Promise.all([
     getJobsHealth(JOBS),
     JobRun.findAll({ where, order: [["startedAt", "DESC"]], limit }),
+    getQueueStats(),
   ]);
-  return ok(res, { jobs, recent });
+  return ok(res, { jobs, recent, queue });
 });
 
 export const runSystemJob = asyncHandler(async (req, res) => {

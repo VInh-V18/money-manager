@@ -44,6 +44,8 @@ export default (sequelize) => {
       lowBalanceLastNotifiedAt: { type: DataTypes.DATEONLY, allowNull: true },
       // de loai khoi tong so du nhung khong xoa
       excludeFromTotal: { type: DataTypes.BOOLEAN, defaultValue: false },
+      // ngay doi soat so du gan nhat (so voi sao ke / tien mat thuc te)
+      lastReconciledAt: { type: DataTypes.DATEONLY, allowNull: true },
     },
     {
       tableName: "wallets",

@@ -3,6 +3,14 @@ import { BACKEND_URL } from "./env";
 
 let socket: Socket | null = null;
 
+type SessionRevokedHandler = (data: { reason?: string }) => void;
+let onSessionRevoked: SessionRevokedHandler | null = null;
+
+/** Server bao phien nay da bi dang xuat tu thiet bi khac (Cai dat -> Thiet bi) */
+export const setSessionRevokedHandler = (handler: SessionRevokedHandler | null) => {
+  onSessionRevoked = handler;
+};
+
 export const connectSocket = (accessToken: string) => {
   // Da co socket (dang ket noi / dang thu lai / da bo cuoc): chi cap nhat token va
   // noi lai. Truoc day tao socket moi khi socket cu chua "connected" -> 2 ket noi
@@ -20,6 +28,7 @@ export const connectSocket = (accessToken: string) => {
     reconnectionDelay: 2000,
     reconnectionDelayMax: 30_000,
   });
+  socket.on("session:revoked", (data: { reason?: string } = {}) => onSessionRevoked?.(data));
 
   return socket;
 };

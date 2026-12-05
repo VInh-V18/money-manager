@@ -6,7 +6,7 @@ import { logger } from "../../src/utils/logger.js";
 import { initSentry, resetSentryForTesting } from "../../src/observability/sentry.js";
 import { runMonitoredJob, ALERT_COOLDOWN_MS } from "../../src/jobs/jobRunner.js";
 import { JOBS } from "../../src/jobs/cronJobs.js";
-import { escapeHtml } from "../../src/services/mailService.js";
+import { escapeHtml } from "../../src/utils/text.js";
 
 class MemoryTransport extends Transport {
   constructor() {

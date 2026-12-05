@@ -2,6 +2,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import env from "../config/env.js";
+import { badRequest } from "../utils/errors.js";
 
 const uploadDir = path.resolve(env.UPLOAD_DIR);
 if (!fs.existsSync(uploadDir)) {
@@ -21,7 +22,7 @@ const imageStorage = multer.memoryStorage();
 
 const imageFilter = (req, file, cb) => {
   if (!ALLOWED_IMAGE_TYPES[file.mimetype]) {
-    return cb(new Error("Chỉ cho phép upload ảnh (JPEG, PNG, GIF, WebP)"), false);
+    return cb(badRequest("Chỉ cho phép upload ảnh (JPEG, PNG, GIF, WebP)"), false);
   }
   cb(null, true);
 };
@@ -39,7 +40,7 @@ export const uploadJson = multer({
   storage: multer.memoryStorage(),
   fileFilter: (req, file, cb) => {
     const isJson = file.mimetype === "application/json" || /\.json$/i.test(file.originalname);
-    if (!isJson) return cb(new Error("Chỉ cho phép upload file JSON"), false);
+    if (!isJson) return cb(badRequest("Chỉ cho phép upload file JSON"), false);
     cb(null, true);
   },
   limits: { fileSize: Math.min(env.MAX_FILE_SIZE, 2 * 1024 * 1024), files: 1 },
@@ -52,7 +53,19 @@ export const uploadCsv = multer({
       file.mimetype === "text/csv" ||
       file.mimetype === "application/csv" ||
       /\.csv$/i.test(file.originalname);
-    if (!isCsv) return cb(new Error("Chỉ cho phép upload file CSV"), false);
+    if (!isCsv) return cb(badRequest("Chỉ cho phép upload file CSV"), false);
+    cb(null, true);
+  },
+  limits: { fileSize: Math.min(env.MAX_FILE_SIZE, 5 * 1024 * 1024), files: 1 },
+});
+
+/** Sao ke ngan hang / vi: CSV hoac Excel .xlsx (doc trong bo nho, khong luu file) */
+export const uploadStatement = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: (req, file, cb) => {
+    const ok = /\.(csv|xlsx|xls)$/i.test(file.originalname) ||
+      ["text/csv", "application/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"].includes(file.mimetype);
+    if (!ok) return cb(badRequest("Chỉ hỗ trợ file sao kê .csv hoặc .xlsx"), false);
     cb(null, true);
   },
   limits: { fileSize: Math.min(env.MAX_FILE_SIZE, 5 * 1024 * 1024), files: 1 },

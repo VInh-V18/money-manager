@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
+const revoked = vi.hoisted(() => ({ handler: null as null | ((data: { reason?: string }) => void) }));
 vi.mock("@/lib/socket", () => ({
   connectSocket: vi.fn(),
   disconnectSocket: vi.fn(),
   getSocket: vi.fn(() => null),
+  setSessionRevokedHandler: vi.fn((fn) => {
+    revoked.handler = fn;
+  }),
 }));
 vi.mock("@/services/authService", () => ({
   authService: {
@@ -16,6 +20,7 @@ vi.mock("@/services/authService", () => ({
   },
 }));
 
+import { toast } from "sonner";
 import { authService } from "@/services/authService";
 import { connectSocket, disconnectSocket } from "@/lib/socket";
 import { useAuthStore } from "./useAuthStore";
@@ -75,5 +80,19 @@ describe("useAuthStore", () => {
     await useAuthStore.getState().signOut();
     expect(useAuthStore.getState().accessToken).toBeNull();
     expect(disconnectSocket).toHaveBeenCalled();
+  });
+});
+
+describe("đăng xuất từ xa", () => {
+  it("server báo phiên bị thu hồi -> xoá phiên tại chỗ, ngắt socket, báo lý do", () => {
+    useAuthStore.setState({ accessToken: "tok", user: user as never });
+    localStorage.setItem("mm:lastUser", JSON.stringify(user));
+    expect(revoked.handler).toBeTypeOf("function");
+    revoked.handler!({ reason: "password_changed" });
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(disconnectSocket).toHaveBeenCalled();
+    expect(localStorage.getItem("mm:lastUser")).toBeNull();
+    expect(toast.warning).toHaveBeenCalledWith("Mật khẩu vừa được đổi, hãy đăng nhập lại.");
   });
 });

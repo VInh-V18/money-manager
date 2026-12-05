@@ -72,12 +72,3 @@ export const useTemplateSchema = z.object({
   description: z.string().max(255).optional(),
   transactionDate: dateOnly().optional(),
 });
-
-// ===== Report query =====
-export const reportQuerySchema = z.object({
-  fromDate: dateOnly().optional(),
-  toDate: dateOnly().optional(),
-  walletId: z.coerce.number().int().positive().optional(),
-  categoryId: z.coerce.number().int().positive().optional(),
-  type: z.enum(["income", "expense"]).optional(),
-});

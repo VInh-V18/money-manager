@@ -50,7 +50,7 @@ export default function SignUpPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Tạo tài khoản</CardTitle>
+          <CardTitle className="text-2xl"><h1>Tạo tài khoản</h1></CardTitle>
           <CardDescription>Bắt đầu quản lý tài chính của bạn ngay hôm nay</CardDescription>
         </CardHeader>
         <CardContent>

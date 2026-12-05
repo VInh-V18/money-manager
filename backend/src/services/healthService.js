@@ -3,12 +3,7 @@ import { sequelize } from "../models/index.js";
 import { migrator } from "../utils/migrator.js";
 import { pingRedis, isRedisConfigured } from "../libs/redis.js";
 import { getJobsHealth } from "../jobs/jobRunner.js";
-
-const withTimeout = (promise, ms, label) =>
-  Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timeout ${ms}ms`)), ms)),
-  ]);
+import { withTimeout } from "../utils/async.js";
 
 const timed = async (fn) => {
   const started = Date.now();

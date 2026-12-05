@@ -1,4 +1,5 @@
-import { Debt } from "../models/index.js";
+import { Debt, Wallet } from "../models/index.js";
+import { getUserBaseCurrency } from "./currencyService.js";
 import { badRequest, notFoundError, forbiddenError } from "../utils/errors.js";
 import { addMoney, compareMoney } from "../utils/money.js";
 import { createTransactionWithBalance } from "./transactionService.js";
@@ -6,8 +7,9 @@ import { createTransactionWithBalance } from "./transactionService.js";
 /**
  * Ghi nhan tra no (atomic). Khoa dong Debt -> 2 lan tra dong thoi khong vuot tong no.
  * Neu co walletId: tao GD expense (minh no nguoi khac) hoac income (nguoi khac tra minh).
+ * txExtras (chi dung noi bo, vd webhook ngan hang): metadata them, idempotencyKey, gio giao dich.
  */
-export const recordDebtPayment = async (userId, debtId, { amount, walletId, payDate, note }, dbTx) => {
+export const recordDebtPayment = async (userId, debtId, { amount, walletId, payDate, note }, dbTx, txExtras = {}) => {
   const d = await Debt.findByPk(debtId, { transaction: dbTx, lock: dbTx.LOCK.UPDATE });
   if (!d) throw notFoundError("Không tìm thấy khoản nợ");
   if (d.userId !== userId) throw forbiddenError();
@@ -25,6 +27,14 @@ export const recordDebtPayment = async (userId, debtId, { amount, walletId, payD
 
   let transaction = null;
   if (walletId) {
+    // khoan no tinh theo tien te chinh -> chi tra/thu qua vi cung loai tien (tranh tru sai don vi)
+    const [wallet, baseCurrency] = await Promise.all([
+      Wallet.findOne({ where: { id: walletId, userId }, attributes: ["currency"], transaction: dbTx }),
+      getUserBaseCurrency(userId, { transaction: dbTx }),
+    ]);
+    if (wallet && String(wallet.currency || "VND").toUpperCase() !== baseCurrency) {
+      throw badRequest(`Khoản nợ tính bằng ${baseCurrency}; hãy chọn ví ${baseCurrency} để thanh toán`);
+    }
     const txType = d.type === "owed_by_me" ? "expense" : "income";
     const desc = d.type === "owed_by_me" ? `Trả nợ ${d.personName}` : `${d.personName} trả nợ`;
     transaction = await createTransactionWithBalance(
@@ -37,7 +47,9 @@ export const recordDebtPayment = async (userId, debtId, { amount, walletId, payD
         description: desc,
         note,
         transactionDate: payDate,
-        metadata: { source: "debt_payment", debtId: d.id },
+        ...(txExtras.transactionTime ? { transactionTime: txExtras.transactionTime } : {}),
+        ...(txExtras.idempotencyKey ? { idempotencyKey: txExtras.idempotencyKey } : {}),
+        metadata: { ...(txExtras.metadata || {}), source: "debt_payment", debtId: d.id },
       },
       dbTx
     );

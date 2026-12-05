@@ -30,8 +30,22 @@ export interface User {
   isVerified: boolean;
   role: "USER" | "ADMIN" | "SUPER_ADMIN" | "PREMIUM_USER" | "SUPPORT" | "AUDITOR";
   defaultCurrency: string;
+  /** tien te quy doi cho tong so du / bao cao / ngan sach */
+  baseCurrency?: string;
   timezone: string;
+  twoFactorEnabled?: boolean;
+  /** da yeu cau xoa tai khoan: thoi diem xoa vinh vien (huy duoc truoc do) */
+  deletionScheduledAt?: string | null;
   createdAt: string;
+}
+
+export interface PasskeyInfo {
+  id: number;
+  name: string;
+  deviceType: string | null;
+  backedUp: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
 }
 
 export interface AuthSession {
@@ -50,7 +64,16 @@ export interface LoginHistory {
   id: number;
   userId: number | null;
   email: string | null;
-  status: "SUCCESS" | "FAILED_PASSWORD" | "FAILED_USER" | "LOCKED" | "FAILED_2FA" | "OAUTH_SUCCESS" | "OAUTH_FAILED";
+  status:
+    | "SUCCESS"
+    | "FAILED_PASSWORD"
+    | "FAILED_USER"
+    | "LOCKED"
+    | "FAILED_2FA"
+    | "OAUTH_SUCCESS"
+    | "OAUTH_FAILED"
+    | "PASSKEY_SUCCESS"
+    | "PASSKEY_FAILED";
   reason: string | null;
   ipAddress: string | null;
   userAgent: string | null;
@@ -106,7 +129,16 @@ export interface Wallet {
   lowBalanceThreshold: string | number | null;
   lowBalanceLastNotifiedAt: string | null;
   excludeFromTotal: boolean;
+  lastReconciledAt?: string | null;
   createdAt: string;
+}
+
+/** Vi nguoi khac chia se cho minh */
+export interface SharedWallet extends Wallet {
+  shared: true;
+  sharedRole: "editor" | "viewer";
+  membershipId: number;
+  owner: { id: number; displayName: string } | null;
 }
 
 export interface WalletWithTransactions extends Wallet {
@@ -177,6 +209,9 @@ export interface Transaction {
   createdAt: string;
   deletedAt?: string | null;
   Wallet?: Wallet;
+  /** vi chia se: thanh vien da ghi giao dich nay */
+  createdBy?: { id: number; displayName: string } | null;
+  createdByUserId?: number | null;
   Category?: Category;
 }
 
@@ -313,7 +348,8 @@ export type NotificationType =
   | "goal_progress"
   | "debt_due"
   | "remind_log"
-  | "system";
+  | "system"
+  | "bank_transaction";
 
 export interface Notification {
   id: number;
@@ -337,9 +373,15 @@ export interface NotificationPreference {
   remindLogTime: string;
   lastRemindLogDate: string | null;
   typePreferences: Record<NotificationType, boolean>;
+  reportEmailFrequency: ReportEmailFrequency;
+  pushEnabled?: boolean;
+  lastWeeklyReportAt?: string | null;
+  lastMonthlyReportAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+export type ReportEmailFrequency = "off" | "weekly" | "monthly" | "both";
 
 // ===== Report =====
 export interface FinancialHealth {
@@ -357,6 +399,9 @@ export interface FinancialHealth {
 
 export interface OverviewData {
   totalBalance: number;
+  baseCurrency?: string;
+  balancesByCurrency?: Record<string, number>;
+  unconvertedCurrencies?: string[];
   todayIncome: number;
   todayExpense: number;
   monthIncome: number;

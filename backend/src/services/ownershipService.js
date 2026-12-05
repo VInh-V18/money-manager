@@ -1,11 +1,31 @@
 /**
- * Kiem tra khoa ngoai thuoc ve user hien tai (chong IDOR).
- * Moi noi nhan walletId / categoryId tu client deu phai di qua day.
+ * Kiem tra quyen so huu (chong IDOR) - moi kiem tra "ban ghi nay co phai cua user khong" nam o day.
+ * - findOwnedOrThrow: route /:id cua tai nguyen ca nhan -> 404 / 403.
+ * - assertOwned*: khoa ngoai (walletId, categoryId) client gui len -> 400.
+ * Tai nguyen dung chung (vi chia se) di qua sharedWalletService.
  */
 import { Wallet, Category } from "../models/index.js";
-import { badRequest } from "../utils/errors.js";
+import { badRequest, forbiddenError, notFoundError } from "../utils/errors.js";
 
 const isSet = (v) => v !== undefined && v !== null && v !== "";
+
+/**
+ * Lay ban ghi theo khoa chinh va bat buoc thuoc nguoi dung: 404 neu khong co, 403 neu cua nguoi khac.
+ *
+ *   const goal = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
+ *   const budget = await findOwnedOrThrow(Budget, id, userId, { notFound: "Không tìm thấy ngân sách", include: [Category] });
+ *
+ * @param {{ findByPk: (id: any, options?: any) => Promise<any> }} Model
+ * @param {string | number} id
+ * @param {number} userId
+ * @param {{ notFound?: string } & Record<string, any>} [options] notFound: thong bao 404; con lai chuyen cho findByPk
+ */
+export const findOwnedOrThrow = async (Model, id, userId, { notFound, ...findOptions } = {}) => {
+  const record = await Model.findByPk(id, findOptions);
+  if (!record) throw notFoundError(notFound);
+  if (record.userId !== userId) throw forbiddenError();
+  return record;
+};
 
 export const assertOwnedWallet = async (userId, walletId, { transaction, label = "Ví" } = {}) => {
   if (!isSet(walletId)) return null;
