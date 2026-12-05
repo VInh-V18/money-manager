@@ -85,7 +85,13 @@ const serverEnv = {
 /** Khoi dong 1 ban backend, doi /api/health; tra ve ham dung */
 const startServer = async (dir, label) => {
   const logFile = path.join(LOG_DIR, `${label}.log`);
-  const out = fs.openSync(logFile, "w");
+  const out = fs.openSync(logFile, "w+");
+  // doc lai log qua chinh file descriptor nay (khong mo lai theo duong dan -> khong co race)
+  const readLog = () => {
+    const buf = Buffer.alloc(fs.fstatSync(out).size);
+    fs.readSync(out, buf, 0, buf.length, 0);
+    return buf.toString("utf8");
+  };
   const child = spawn(process.execPath, ["src/server.js"], { cwd: dir, env: serverEnv, stdio: ["ignore", out, out] });
   let exited = null;
   child.on("exit", (code) => {
@@ -118,7 +124,7 @@ const startServer = async (dir, label) => {
     await sleep(500);
   }
   child.kill("SIGKILL");
-  const tail = fs.readFileSync(logFile, "utf8").split("\n").slice(-40).join("\n");
+  const tail = readLog().split("\n").slice(-40).join("\n");
   throw new Error(`${label} không khởi động được (exit=${exited}). 40 dòng log cuối:\n${tail}`);
 };
 

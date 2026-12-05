@@ -22,12 +22,24 @@ export const cache = {
       return null;
     }
   },
+  /** @returns {Promise<boolean>} true neu da luu vao Redis (Redis loi khong lam hong app) */
   set: async (key, value, ttlSeconds = 300) => {
-    if (!client) return;
+    if (!client) return false;
     try {
       await client.set(key, JSON.stringify(value), "EX", ttlSeconds);
+      return true;
     } catch {
-      // ignore — Redis down should not break app
+      return false;
+    }
+  },
+  /** Lay va xoa trong 1 lenh MULTI: gia tri chi doc duoc 1 lan, ke ca khi chay nhieu instance */
+  take: async (key) => {
+    if (!client) return null;
+    try {
+      const [[, val]] = await client.multi().get(key).del(key).exec();
+      return val ? JSON.parse(String(val)) : null;
+    } catch {
+      return null;
     }
   },
   del: async (key) => {
