@@ -17,6 +17,7 @@ public class QuickAddWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] widgetIds) {
+        // Gan hanh dong bam cho 2 nut tren moi widget dang dat ngoai man hinh chinh
         for (int widgetId : widgetIds) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_quick_add);
             views.setOnClickPendingIntent(R.id.widget_add, openDeepLink(context, "moneymanager://quick-add", 1));
@@ -25,6 +26,7 @@ public class QuickAddWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /** Intent mo MainActivity kem deep link; requestCode khac nhau de 2 nut khong dung chung 1 PendingIntent */
     private static PendingIntent openDeepLink(Context context, String uri, int requestCode) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri), context, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

@@ -27,6 +27,7 @@ jobs:
       security-events: write
     strategy:
       fail-fast: false
+      # Quet ca code JS / TS lan file workflow GitHub Actions
       matrix:
         language: [javascript-typescript, actions]
     steps:
@@ -36,6 +37,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          # Bo quy tac bao mat mo rong (nhieu canh bao hon bo mac dinh)
           queries: security-extended
           config: |
             paths-ignore:

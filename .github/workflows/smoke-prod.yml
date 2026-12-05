@@ -7,6 +7,7 @@ name: Production smoke test
 #   PROD_API_URL = backend (mac dinh https://money-manager-l168.onrender.com)
 # Secret tuy chon SMOKE_EMAIL / SMOKE_PASSWORD: tai khoan rieng de thu dang nhap + doc du lieu.
 on:
+  # Vercel bao trang thai deploy -> job chi chay khi deploy Production thanh cong (xem dieu kien if ben duoi)
   deployment_status:
   workflow_dispatch:
     inputs:

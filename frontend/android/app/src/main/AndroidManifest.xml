@@ -9,6 +9,7 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- Man hinh duy nhat (WebView chay app web). singleTask: deep link luc app dang mo dung lai activity cu, khong mo them -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
             android:name=".MainActivity"
@@ -48,6 +49,7 @@
                 android:resource="@xml/quick_add_widget_info" />
         </receiver>
 
+        <!-- FileProvider: cap quyen tam cho app khac doc file cua app (vd anh chup bang camera) -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

@@ -17,9 +17,11 @@ RETENTION="${BACKUP_RETENTION:-14}"
 PREFIX="${BACKUP_S3_PREFIX:-money-manager}"
 PREFIX="${PREFIX%/}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+# Thu muc tam, tu xoa khi script ket thuc (ke ca khi loi)
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# mysqldump (MySQL) hoac mariadb-dump (MariaDB); ban moi dung --ssl-mode, ban cu dung --ssl
 DUMP_BIN="$(command -v mysqldump || command -v mariadb-dump)"
 SSL_ARGS=()
 if [[ "${DB_SSL:-false}" == "true" ]]; then
@@ -32,6 +34,7 @@ if "$DUMP_BIN" --help 2>/dev/null | grep -q -- "--column-statistics"; then EXTRA
 
 NAME="${DB_NAME}-${STAMP}.sql.gz"
 echo "→ Dump ${DB_NAME}@${DB_HOST}:${DB_PORT}"
+# --single-transaction: anh chup nhat quan, khong khoa bang (InnoDB); --quick: doc tung dong, it ton RAM
 MYSQL_PWD="${DB_PASSWORD:-}" "$DUMP_BIN" \
   --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" "${SSL_ARGS[@]}" \
   --single-transaction --quick --routines --triggers --no-tablespaces \
@@ -45,16 +48,19 @@ if ! gzip -dc "$WORK/$NAME" | tail -n 3 | grep -q "Dump completed"; then
 fi
 
 FILE="$WORK/$NAME"
+# Ma hoa AES-256 (khoa doc tu bien moi truong, khong hien tren dong lenh / danh sach tien trinh)
 if [[ -n "${BACKUP_ENCRYPTION_KEY:-}" ]]; then
   openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_ENCRYPTION_KEY -in "$FILE" -out "$FILE.enc"
   rm -f "$FILE"
   FILE="$FILE.enc"
   NAME="$NAME.enc"
 fi
+# File .sha256 de kiem tra file con nguyen ven khi khoi phuc
 sha256sum "$FILE" | awk '{print $1}' > "$FILE.sha256"
 SIZE="$(stat -c %s "$FILE")"
 echo "✓ Đã tạo $NAME ($SIZE bytes)"
 
+# Co bucket -> tai len S3 / R2; khong thi luu vao thu muc BACKUP_DIR
 if [[ -n "${BACKUP_S3_BUCKET:-}" ]]; then
   S3_ARGS=()
   [[ -n "${BACKUP_S3_ENDPOINT:-}" ]] && S3_ARGS=(--endpoint-url "$BACKUP_S3_ENDPOINT")
@@ -83,4 +89,5 @@ else
     done
   fi
 fi
+# Bao ten file cho buoc sau cua GitHub Actions (job restore-drill)
 echo "BACKUP_NAME=$NAME" >> "${GITHUB_OUTPUT:-/dev/null}"

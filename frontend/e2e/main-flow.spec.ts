@@ -1,3 +1,8 @@
+/**
+ * E2E luong chinh: dang ky -> dang nhap -> tao vi -> them giao dich -> so du va bao cao dung;
+ * dang nhap tai khoan bat 2FA phai qua buoc ma TOTP; trang can dang nhap chuyen ve /signin.
+ */
+
 import { expect, test } from "./fixtures";
 import { PASSWORD, enable2FAViaApi, newAccount, pickOption, signInViaUi, signUpViaApi, totpNow } from "./helpers";
 

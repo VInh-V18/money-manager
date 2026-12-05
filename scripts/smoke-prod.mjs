@@ -13,6 +13,7 @@
 const API_URL = (process.env.API_URL || "").replace(/\/+$/, "");
 const APP_URL = (process.env.APP_URL || "").replace(/\/+$/, "");
 const EXPECT_VERSION = (process.env.EXPECT_VERSION || "").slice(0, 12);
+// Cho backend toi da 15 phut (Render ngu + build lau)
 const WAIT_SECONDS = Number(process.env.WAIT_SECONDS) || 900;
 if (!API_URL || !APP_URL) {
   console.error("Cần API_URL và APP_URL");
@@ -21,6 +22,7 @@ if (!API_URL || !APP_URL) {
 
 const failures = [];
 const warnings = [];
+/** In 1 dong ket qua (✓ / ✗); that bai thi ghi lai de cuoi cung thoat ma 1 */
 const check = (ok, label, detail = "") => {
   console.log(`${ok ? "  ✓" : "  ✗"} ${label}${detail ? ` — ${detail}` : ""}`);
   if (!ok) failures.push(label);
@@ -30,6 +32,7 @@ const sleep = (ms) =>
     setTimeout(resolve, ms);
   });
 
+/** fetch kem thoi han; khong tu theo chuyen huong (de kiem tra chinh xac ma HTTP); body JSON hoac chuoi */
 const request = async (url, init = {}, timeoutMs = 60_000) => {
   const res = await fetch(url, { redirect: "manual", ...init, signal: AbortSignal.timeout(timeoutMs) });
   const type = res.headers.get("content-type") || "";
@@ -37,6 +40,7 @@ const request = async (url, init = {}, timeoutMs = 60_000) => {
   return { status: res.status, headers: res.headers, body };
 };
 
+/** Goi /api/health moi 15 giay toi khi backend tra 200 va dung phien ban mong doi (hoac het WAIT_SECONDS) */
 const waitForBackend = async () => {
   const until = Date.now() + WAIT_SECONDS * 1000;
   let last = "";
@@ -54,6 +58,7 @@ const waitForBackend = async () => {
   return { ok: false, detail: last };
 };
 
+/** Chay lan luot: backend -> frontend -> (tuy chon) dang nhap tai khoan kiem tra */
 const main = async () => {
   console.log(`API: ${API_URL}\nApp: ${APP_URL}${EXPECT_VERSION ? `\nChờ phiên bản: ${EXPECT_VERSION}` : ""}`);
 
@@ -68,6 +73,7 @@ const main = async () => {
   check(checks.database === "ok", "kết nối DB");
   check(checks.migrations === "ok", "đủ migration");
 
+  // Dang nhap sai: phai la 401 dung dinh dang JSON va co header gioi han tan suat
   const signin = await request(`${API_URL}/api/auth/signin`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -79,6 +85,7 @@ const main = async () => {
   const me = await request(`${API_URL}/api/auth/me`);
   check(me.status === 401, "route cần đăng nhập -> 401 khi thiếu token", `HTTP ${me.status}`);
 
+  // Preflight CORS tu ten mien frontend: phai cho phep va cho gui cookie
   const preflight = await request(`${API_URL}/api/auth/signin`, {
     method: "OPTIONS",
     headers: { Origin: APP_URL, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" },
@@ -92,6 +99,7 @@ const main = async () => {
 
   console.log("\n== Frontend");
   const home = await request(`${APP_URL}/`);
+  // Trang chu bi chuyen huong? (URL deploy rieng cua Vercel co the bat dang nhap Vercel)
   const location = (() => {
     try {
       return new URL(home.headers.get("location") || "", APP_URL);
@@ -115,6 +123,7 @@ const main = async () => {
   const sw = await request(`${APP_URL}/sw.js`);
   check(sw.status === 200, "service worker /sw.js", `HTTP ${sw.status}`);
 
+  // Tai cac file JS trong index.html; ban build phai chua ten mien backend (VITE_API_URL dung luc build)
   const scripts = [...String(home.body).matchAll(/<script[^>]+src="([^"]+\.js)"/g)].map((m) => new URL(m[1], `${APP_URL}/`).href);
   check(scripts.length > 0, "index.html có file JS", `${scripts.length} file`);
   let bundle = "";

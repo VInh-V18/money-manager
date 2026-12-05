@@ -20,6 +20,7 @@ trap 'rm -rf "$WORK"' EXIT
 S3_ARGS=()
 [[ -n "${BACKUP_S3_ENDPOINT:-}" ]] && S3_ARGS=(--endpoint-url "$BACKUP_S3_ENDPOINT")
 
+# Lay file: tu S3 / R2 (ban moi nhat hoac theo ten), hoac tu may (BACKUP_DIR / duong dan)
 if [[ -n "${BACKUP_S3_BUCKET:-}" && ! -f "$SOURCE" ]]; then
   if [[ "$SOURCE" == "latest" ]]; then
     SOURCE="$(aws "${S3_ARGS[@]}" s3 ls "s3://$BACKUP_S3_BUCKET/$PREFIX/" | awk '{print $4}' | grep -E '\.sql\.gz(\.enc)?$' | sort | tail -n 1)"
@@ -40,6 +41,7 @@ fi
 FILE="$WORK/$NAME"
 echo "→ Khôi phục $NAME vào $RESTORE_DB_NAME@$RESTORE_DB_HOST"
 
+# Kiem tra checksum (neu co) truoc khi giai ma / khoi phuc
 if [[ -f "$FILE.sha256" ]]; then
   [[ "$(sha256sum "$FILE" | awk '{print $1}')" == "$(cat "$FILE.sha256")" ]] || { echo "✗ Sai checksum — file hỏng" >&2; exit 1; }
   echo "✓ Checksum khớp"
@@ -50,11 +52,13 @@ if [[ "$NAME" == *.enc ]]; then
   FILE="${FILE%.enc}"
 fi
 
+# Xoa va tao lai DB dich roi nap file SQL
 MYSQL_BIN="$(command -v mysql || command -v mariadb)"
 SSL_ARGS=()
 if [[ "${RESTORE_DB_SSL:-false}" == "true" ]]; then
   if "$MYSQL_BIN" --help 2>/dev/null | grep -q -- "--ssl-mode"; then SSL_ARGS=(--ssl-mode=REQUIRED); else SSL_ARGS=(--ssl); fi
 fi
+# Mat khau qua bien moi truong (khong lo tren dong lenh)
 export MYSQL_PWD="${RESTORE_DB_PASSWORD:-}"
 CONN=(--host="$RESTORE_DB_HOST" --port="$RESTORE_DB_PORT" --user="$RESTORE_DB_USER" "${SSL_ARGS[@]}")
 "$MYSQL_BIN" "${CONN[@]}" -e "DROP DATABASE IF EXISTS \`$RESTORE_DB_NAME\`; CREATE DATABASE \`$RESTORE_DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"

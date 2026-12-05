@@ -1,3 +1,5 @@
+/** E2E passkey: them passkey trong Cai dat (authenticator ao cua Chrome qua CDP) roi dang nhap lai chi bang passkey. */
+
 import { expect, test } from "./fixtures";
 import { signInViaUi, signUpViaApi } from "./helpers";
 

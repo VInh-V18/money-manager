@@ -1,9 +1,17 @@
+/**
+ * Ham tien ich cho E2E: tao tai khoan / dang nhap qua API (nhanh) hoac qua giao dien, bat 2FA, sinh ma TOTP,
+ * chon muc trong Radix Select.
+ */
+
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import * as OTPAuth from "otpauth";
 
+// Backend E2E do playwright.config.ts khoi dong
 export const API_URL = `http://localhost:${process.env.E2E_API_PORT || 5055}/api`;
+// Mat khau chung cho moi tai khoan thu (du manh de qua kiem tra o form)
 export const PASSWORD = "E2e@Pass123";
 
+/** Chuoi ngau nhien ngan: moi test dung tai khoan rieng, chay lai khong trung */
 export const uniqueId = () => `${Date.now().toString(36)}${crypto.randomUUID().slice(0, 4)}`;
 
 export interface TestAccount {
@@ -12,6 +20,7 @@ export interface TestAccount {
   displayName: string;
 }
 
+/** Thong tin tai khoan moi (chua tao) */
 export const newAccount = (): TestAccount => {
   const id = uniqueId();
   return { username: `e2e_${id}`, email: `e2e_${id}@test.local`, displayName: `E2E ${id}` };
@@ -24,6 +33,7 @@ export const signUpViaApi = async (request: APIRequestContext, account = newAcco
   return account;
 };
 
+/** Dang nhap qua API, tra access token (cho cac request chuan bi du lieu) */
 export const apiToken = async (request: APIRequestContext, identifier: string) => {
   const res = await request.post(`${API_URL}/auth/signin`, { data: { identifier, password: PASSWORD } });
   expect(res.ok(), await res.text()).toBeTruthy();
@@ -42,11 +52,13 @@ export const enable2FAViaApi = async (request: APIRequestContext, identifier: st
   return secret;
 };
 
+/** Ma TOTP 6 so nhu ung dung Authenticator; offsetSteps = lech bao nhieu buoc 30 giay */
 export const totpNow = (secret: string, offsetSteps = 0) =>
   new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret), digits: 6, period: 30, algorithm: "SHA1" }).generate({
     timestamp: Date.now() + offsetSteps * 30_000,
   });
 
+/** Dang nhap bang form tren trang /signin */
 export const signInViaUi = async (page: Page, identifier: string, password = PASSWORD) => {
   await page.goto("/signin");
   await page.getByLabel("Email hoặc Username").fill(identifier);

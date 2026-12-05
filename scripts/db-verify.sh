@@ -10,9 +10,11 @@ export MYSQL_PWD="${RESTORE_DB_PASSWORD:-}"
 Q() { "$MYSQL_BIN" --host="$RESTORE_DB_HOST" --port="${RESTORE_DB_PORT:-3306}" --user="$RESTORE_DB_USER" -N -B "$RESTORE_DB_NAME" -e "$1"; }
 
 fail=0
+# Cac bang chinh phai ton tai
 for table in users wallets transactions categories SequelizeMeta wallet_balance_histories; do
   if ! Q "SELECT 1 FROM \`$table\` LIMIT 1" >/dev/null 2>&1; then echo "✗ Thiếu bảng $table"; fail=1; fi
 done
+# Migration moi nhat trong code; ban sao luu cu hon chi canh bao (server tu chay migration khi khoi dong)
 LATEST_EXPECTED="$(ls -1 "$(dirname "$0")/../backend/src/migrations" | sort | tail -n 1)"
 if ! Q "SELECT name FROM SequelizeMeta" | grep -qx "$LATEST_EXPECTED"; then
   echo "⚠ Bản sao lưu chưa có migration $LATEST_EXPECTED (bản cũ hơn code hiện tại — server sẽ tự chạy khi khởi động)"

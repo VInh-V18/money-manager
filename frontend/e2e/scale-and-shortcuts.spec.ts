@@ -1,3 +1,5 @@
+/** E2E: danh sach giao dich dai tai them bang cursor (khong trung / sot); duong dan phim tat ?quickAdd=voice va ?new=1. */
+
 import { expect, test } from "./fixtures";
 import { API_URL, apiToken, signInViaUi, signUpViaApi } from "./helpers";
 
@@ -6,6 +8,7 @@ test("danh sách giao dịch dài: tải thêm bằng cursor, không trùng / s�
   const token = await apiToken(request, account.email);
   const headers = { Authorization: `Bearer ${token}` };
   const d = new Date();
+  // Ngay hom nay theo gio may (dinh dang YYYY-MM-DD)
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const wallet = await request.post(`${API_URL}/wallets`, { headers, data: { name: "Ví nhiều GD", type: "cash", initialBalance: 50_000_000 } });
   const walletId = (await wallet.json()).data.wallet.id;

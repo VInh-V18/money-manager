@@ -1,3 +1,5 @@
+/** E2E che do offline: mat mang khi luu giao dich -> vao hang doi tren may -> co mang tu dong bo, server chi co 1 giao dich. */
+
 import { expect, test } from "./fixtures";
 import { API_URL, apiToken, signInViaUi, signUpViaApi } from "./helpers";
 
@@ -18,6 +20,7 @@ test("mất mạng khi đang nhập: giao dịch vào hàng đợi rồi tự đ
   await dialog.getByPlaceholder("0").first().fill("32000");
   await dialog.getByPlaceholder("VD: Ăn trưa, đổ xăng...").fill("Bánh mì lúc mất mạng");
 
+  // Ngat mang ngay truoc khi bam Luu
   await context.setOffline(true);
   await dialog.getByRole("button", { name: "Lưu" }).click();
   await expect(page.getByText(/sẽ tự đồng bộ khi có mạng/)).toBeVisible();

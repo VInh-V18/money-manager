@@ -1,6 +1,13 @@
+/**
+ * CSS goc cua app (Tailwind v4): nap Tailwind + hieu ung, bien mau cho giao dien sang (:root) va toi (.dark),
+ * vai style nen chung va class dung chung (text-income / text-expense...). Mau dung trong component qua
+ * class Tailwind (bg-primary, text-success...) anh xa toi cac bien nay trong tailwind.config.ts.
+ */
+
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Bien the dark: ap dung khi phan tu nam trong .dark (useThemeStore gan class "dark" len <html>) */
 @custom-variant dark (&:is(.dark *));
 @config "../tailwind.config.ts";
 
@@ -55,6 +62,7 @@
     --sidebar-border: 214.3 31.8% 91.4%;
   }
 
+  /* Giao dien toi: ghi de cac bien mau o tren */
   .dark {
     --background: 222.2 47.4% 6%;
     --foreground: 210 40% 98%;
@@ -101,6 +109,7 @@
   * {
     border-color: hsl(var(--border));
   }
+  /* Chan cuon ngang tren man hinh nho (noi dung tran ra ngoai) */
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));

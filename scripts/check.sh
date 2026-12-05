@@ -23,6 +23,7 @@ for arg in "$@"; do
   esac
 done
 
+# In tieu de tung buoc (mau xanh)
 step() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 
 cd "$ROOT/backend"
@@ -48,6 +49,7 @@ if [ "$E2E" = true ]; then
   step "frontend: E2E (Playwright)"; npx playwright test
 fi
 
+# Lay ban origin/main vao worktree tam, cai thu vien, chay upgrade-check (ban cu tao du lieu -> ban moi nang cap DB)
 if [ "$UPGRADE" = true ]; then
   step "nâng cấp DB: origin/main -> bản hiện tại"
   OLD_TREE="$(mktemp -d)/production"

@@ -7,6 +7,10 @@ import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
 
+/**
+ * Activity chinh cua app Android. BridgeActivity (Capacitor) mo ban build web (dist) trong WebView
+ * va noi cac plugin native; o day chi bat them passkey cho WebView.
+ */
 public class MainActivity extends BridgeActivity {
 
     @Override

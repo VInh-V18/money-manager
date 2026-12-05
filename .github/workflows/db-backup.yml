@@ -7,17 +7,20 @@ name: DB backup & restore drill
 # Chua cau hinh -> workflow tu bo qua (khong bao do).
 on:
   schedule:
+    # 19:30 UTC = 02:30 gio Viet Nam
     - cron: "30 19 * * *"
   workflow_dispatch:
 
 concurrency:
   group: db-backup
+  # Khong huy giua chung 1 lan sao luu dang chay
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  # Buoc 1: dump DB production, ma hoa, tai len S3 / R2 (scripts/db-backup.sh)
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -40,6 +43,7 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
     steps:
+      # Thieu secrets -> danh dau "chua cau hinh", cac buoc sau tu bo qua
       - id: check
         run: |
           if [ -n "$DB_HOST" ] && [ -n "$BACKUP_S3_BUCKET" ]; then echo "configured=true" >> "$GITHUB_OUTPUT";
@@ -54,6 +58,7 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         run: scripts/db-backup.sh
 
+  # Buoc 2: tai ban vua sao luu ve MySQL tam, kiem tra toan ven va thu khoi dong backend tren do
   restore-drill:
     needs: backup
     if: needs.backup.outputs.configured == 'true'

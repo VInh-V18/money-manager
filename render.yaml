@@ -13,8 +13,10 @@ services:
         value: Asia/Ho_Chi_Minh
       - key: DB_SSL
         value: "true"
+      # Khong con tac dung (doi cau truc bang bang migration); giu de khong lam roi cau hinh cu
       - key: DB_SYNC_ALTER
         value: "false"
+      # PHAI luon "false": "true" = xoa sach moi bang khi khoi dong
       - key: DB_SYNC_FORCE
         value: "false"
       # --- Điền trong Render dashboard ---

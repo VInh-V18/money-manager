@@ -1,3 +1,5 @@
+/** E2E tro nang (axe-core): trang dang nhap / dang ky, cac trang chinh (giao dien sang va toi), form trong hop thoai. */
+
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";

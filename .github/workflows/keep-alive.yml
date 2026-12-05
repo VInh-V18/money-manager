@@ -3,7 +3,9 @@ name: Keep Render Alive
 # Render goi mien phi ngu sau 15 phut khong co request -> ping 14 phut/lan de lan mo app dau tien khong phai cho.
 on:
   schedule:
+    # Moi 14 phut
     - cron: "*/14 * * * *"
+  # Cho phep bam chay tay o tab Actions
   workflow_dispatch:
 
 permissions:

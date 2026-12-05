@@ -1,3 +1,8 @@
+# Chay toan bo app bang Docker tren 1 may: MySQL 8.4, backend, frontend (nginx) va Adminer (xem DB qua trinh duyet).
+#   cp backend/.env.docker.example backend/.env.docker   (dien JWT secret...)
+#   docker compose up -d --build                         -> mo http://localhost
+# Backend va Adminer chi mo cong o 127.0.0.1 (khong lo ra mang ngoai); du lieu luu trong cac volume cuoi file.
+
 services:
   mysql:
     image: mysql:8.4
@@ -7,6 +12,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-money_manager_root}
     volumes:
       - mysql_data:/var/lib/mysql
+    # MySQL san sang nhan ket noi thi backend moi khoi dong (depends_on: service_healthy)
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD:-money_manager_root}"]
       interval: 10s
@@ -22,6 +28,7 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+    # Bien moi truong cua backend (JWT, email, AI...); DB_* ben duoi ghi de de tro vao container mysql
     env_file:
       - ./backend/.env.docker
     environment:
@@ -39,6 +46,7 @@ services:
     ports:
       - "127.0.0.1:${BACKEND_PORT:-5001}:5001"
     volumes:
+      # Anh dai dien / hoa don va log giu lai khi tao lai container
       - backend_uploads:/app/uploads
       - backend_logs:/app/logs
     networks:
@@ -57,6 +65,7 @@ services:
     networks:
       - app-network
 
+  # Giao dien web xem / sua DB (http://127.0.0.1:8080); chi dung khi phat trien / van hanh
   adminer:
     image: adminer:4
     restart: unless-stopped
