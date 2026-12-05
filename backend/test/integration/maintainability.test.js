@@ -52,3 +52,28 @@ describe("Quyền sở hữu tài nguyên /:id", () => {
     expect(await FinancialGoal.findByPk(goal.id)).not.toBeNull();
   });
 });
+
+describe("Xuất báo cáo sau khi tách services/export", () => {
+  it("PDF dùng font tiếng Việt từ assets/fonts, Excel và CSV vẫn tải được", async () => {
+    const { user, auth } = await createUser();
+    const wallet = await createWallet(user.id);
+    const category = await createCategory(user.id, "expense");
+    await Transaction.create({ userId: user.id, walletId: wallet.id, categoryId: category.id, type: "expense", amount: 75_000, baseAmount: 75_000, transactionDate: formatDate(today()), description: "Bún chả" });
+
+    const pdf = await api().get("/api/reports/export/pdf").set(auth).buffer(true).parse((res, cb) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers["content-type"]).toBe("application/pdf");
+    expect(pdf.body.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(pdf.body.includes(Buffer.from("DejaVuSans"))).toBe(true);
+
+    const xlsx = await api().get("/api/reports/export/excel").set(auth);
+    expect(xlsx.status).toBe(200);
+    const csv = await api().get("/api/reports/export/csv").set(auth);
+    expect(csv.status).toBe(200);
+    expect(csv.text).toContain("Bún chả");
+  });
+});

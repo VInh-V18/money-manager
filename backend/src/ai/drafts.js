@@ -5,7 +5,9 @@
 
 import { Category, Wallet } from "../models/index.js";
 import { badRequest, AppError } from "../utils/errors.js";
-import { parseNaturalTransaction, scanReceiptOcrService, classifyByKeywords } from "../services/aiService.js";
+import { classifyByKeywords } from "./classify.js";
+import { parseNaturalTransaction } from "./naturalTransaction.js";
+import { scanReceiptOcrService } from "./receiptOcr.js";
 import { matchCategoryRule } from "../services/categoryRuleService.js";
 import { saveUploadedImage, detectImageMime, deleteFileByUrl } from "../services/fileService.js";
 import { proposeTransactionDraft } from "./tools/actionTools.js";

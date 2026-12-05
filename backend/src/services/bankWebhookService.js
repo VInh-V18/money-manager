@@ -19,7 +19,7 @@ import { hashToken } from "../utils/tokenHash.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { createTransactionWithBalance } from "./transactionService.js";
 import { matchCategoryRule, recordRuleHits } from "./categoryRuleService.js";
-import { classifyByKeywords } from "./aiService.js";
+import { classifyByKeywords } from "../ai/classify.js";
 import { createNotification } from "./notificationService.js";
 import { recordDebtPayment } from "./debtService.js";
 import { findDebtByPaymentText } from "./vietQrService.js";
