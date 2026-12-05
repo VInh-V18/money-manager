@@ -1,10 +1,11 @@
 import { ZodError } from "zod";
 import { readTools } from "./readTools.js";
 import { actionTools, ToolInputError } from "./actionTools.js";
+import { memoryTools } from "./memoryTools.js";
 import { AppError } from "../../utils/errors.js";
 import { logger } from "../../utils/logger.js";
 
-export const ALL_TOOLS = [...readTools, ...actionTools];
+export const ALL_TOOLS = [...readTools, ...actionTools, ...memoryTools];
 const byName = new Map(ALL_TOOLS.map((t) => [t.name, t]));
 
 /** Dinh nghia gui cho LLM (khong kem handler/schema) */
@@ -53,6 +54,11 @@ export const executeToolCall = async (ctx, call) => {
     const out = await tool.handler(ctx, args);
     if (out && out.__action) {
       return { ok: true, result: out.result, action: out.__action, summary: out.result.summary };
+    }
+    // handler co the tra __summary de hien cho nguoi dung (vd "Đã ghi nhớ: ...")
+    if (out && typeof out === "object" && !Array.isArray(out) && "__summary" in out) {
+      const { __summary: summary, ...rest } = out;
+      return { ok: true, result: shrink(rest), summary: summary || tool.label };
     }
     return { ok: true, result: shrink(out), summary: tool.label };
   } catch (err) {

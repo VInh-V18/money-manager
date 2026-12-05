@@ -22,15 +22,3 @@ export const fail = (res, message = "Có lỗi xảy ra", status = 400, errors =
     ...(errors ? { errors } : {}),
   });
 };
-
-export const unauthorized = (res, message = "Chưa đăng nhập") => {
-  return fail(res, message, 401);
-};
-
-export const forbidden = (res, message = "Không có quyền truy cập") => {
-  return fail(res, message, 403);
-};
-
-export const notFound = (res, message = "Không tìm thấy") => {
-  return fail(res, message, 404);
-};

@@ -14,6 +14,7 @@ const defaults = {
   GEMINI_API_KEY: "",
   MAIL_USER: "",
   MAIL_PASS: "",
+  LOG_TO_FILE: "false",
 };
 
 for (const [key, value] of Object.entries(defaults)) {

@@ -3,7 +3,19 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const Select = SelectPrimitive.Root;
+/**
+ * Radix Select co the goi onValueChange("") (form reset, gia tri khong khop item nao, jsdom) ->
+ * bo qua chuoi rong de khong lam mat lua chon / ra Number("") = 0. Radix cung khong cho Item value="",
+ * nen "khong chon" phai la 1 item co gia tri rieng (vd "none", "all").
+ */
+export function Select({ onValueChange, ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  return (
+    <SelectPrimitive.Root
+      {...props}
+      onValueChange={onValueChange ? (value) => value !== "" && onValueChange(value) : undefined}
+    />
+  );
+}
 export const SelectGroup = SelectPrimitive.Group;
 export const SelectValue = SelectPrimitive.Value;
 

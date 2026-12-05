@@ -90,8 +90,12 @@ export const getErrorData = <T = unknown>(err: unknown): T | undefined =>
 
 export const getErrorMessage = (err: unknown, fallback = "Có lỗi xảy ra"): string => {
   if (err instanceof AxiosError) {
-    const data = err.response?.data as { message?: string; errors?: unknown };
-    return data?.message || err.message || fallback;
+    const data = err.response?.data as { message?: string; errors?: unknown; requestId?: string };
+    const message = data?.message || err.message || fallback;
+    // loi server: kem ma de nguoi dung gui khi bao loi -> tim dung log/Sentry
+    const requestId = data?.requestId || (err.response?.headers?.["x-request-id"] as string | undefined);
+    if ((err.response?.status ?? 0) >= 500 && requestId) return `${message} (Mã lỗi: ${requestId.slice(0, 8)})`;
+    return message;
   }
   if (err instanceof Error) return err.message;
   return fallback;

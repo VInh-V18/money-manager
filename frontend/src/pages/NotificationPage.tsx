@@ -7,11 +7,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/progre
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { notificationService } from "@/services/moduleServices";
-import { getErrorMessage } from "@/lib/axios";
 import { formatRelative } from "@/lib/utils";
 import { useNotificationStore } from "@/stores/useNotificationStore";
 import type { Notification } from "@/types";
 import { cn } from "@/lib/utils";
+import { toastError } from "@/lib/notify";
 
 export default function NotificationPage() {
   const [items, setItems] = useState<Notification[]>([]);
@@ -29,7 +29,7 @@ export default function NotificationPage() {
       setUnreadCount(count);
       setGlobalUnread(count);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -41,7 +41,7 @@ export default function NotificationPage() {
       await notificationService.markRead(id);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -51,7 +51,7 @@ export default function NotificationPage() {
       toast.success("Đã đánh dấu tất cả");
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -60,7 +60,7 @@ export default function NotificationPage() {
       await notificationService.remove(id);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -70,7 +70,7 @@ export default function NotificationPage() {
       toast.success("Đã xoá thông báo đã đọc");
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 

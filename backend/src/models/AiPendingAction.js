@@ -13,7 +13,7 @@ export default (sequelize) => {
       userId: { type: DataTypes.INTEGER, allowNull: false },
       sessionId: { type: DataTypes.INTEGER, allowNull: true },
       kind: {
-        type: DataTypes.ENUM("create_transaction", "transfer", "goal_contribution", "debt_payment"),
+        type: DataTypes.ENUM("create_transaction", "transfer", "goal_contribution", "debt_payment", "create_fixed_expense"),
         allowNull: false,
       },
       payload: { type: DataTypes.JSON, allowNull: false },

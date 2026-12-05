@@ -1,13 +1,15 @@
 import { Op } from "sequelize";
-import { FixedExpense, Wallet } from "../models/index.js";
+import { FixedExpense, Notification, Wallet } from "../models/index.js";
+import { jsonFieldEquals } from "../utils/sqlJson.js";
 import { withTransaction } from "../utils/dbTransaction.js";
-import { toCents } from "../utils/money.js";
+import { toCents, formatMoney } from "../utils/money.js";
 import { logger } from "../utils/logger.js";
 import {
   formatDate,
   today,
   computeNextDueDate,
   addDays,
+  daysBetween,
 } from "../utils/date.js";
 import { createTransactionWithBalance } from "./transactionService.js";
 import { createNotification } from "./notificationService.js";
@@ -55,6 +57,8 @@ export const generateDueFixedExpenses = async (userId = null) => {
   const items = await FixedExpense.findAll({ where });
   let generated = 0;
   let warned = 0;
+  let reminded = 0;
+  let failed = 0;
 
   for (const item of items) {
     try {
@@ -83,6 +87,9 @@ export const generateDueFixedExpenses = async (userId = null) => {
           )
         );
 
+        // chi xet vi cua chinh chu khoan chi (du lieu cu co the tro sai vi)
+        const wallet = await Wallet.findOne({ where: { id: fe.walletId, userId: fe.userId }, transaction: dbTx });
+
         if (!fe.autoDeduct) {
           await fe.update({ nextDueDate }, { transaction: dbTx });
           await createNotification(
@@ -91,7 +98,7 @@ export const generateDueFixedExpenses = async (userId = null) => {
               type: "fixed_expense_due",
               severity: "warning",
               title: "Khoản chi cố định đến hạn",
-              message: `"${fe.name}" (${Number(fe.amount)}) chờ bạn xác nhận`,
+              message: `"${fe.name}" (${formatMoney(fe.amount, wallet?.currency)}) chờ bạn xác nhận`,
               relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
             },
             dbTx
@@ -99,9 +106,23 @@ export const generateDueFixedExpenses = async (userId = null) => {
           return "warned";
         }
 
-        // chi xet vi cua chinh chu khoan chi (du lieu cu co the tro sai vi)
-        const wallet = await Wallet.findOne({ where: { id: fe.walletId, userId: fe.userId }, transaction: dbTx });
-        if (!wallet || toCents(wallet.balance) < toCents(fe.amount)) {
+        if (!wallet || !wallet.isActive) {
+          // vi da xoa / tat -> khong tru tien, nhac user doi vi (van day ky de khong spam)
+          await fe.update({ nextDueDate }, { transaction: dbTx });
+          await createNotification(
+            fe.userId,
+            {
+              type: "fixed_expense_due",
+              severity: "warning",
+              title: "Khoản chi cố định chưa được trừ",
+              message: `Ví của khoản "${fe.name}" đã bị xóa hoặc tắt hoạt động. Hãy chọn ví khác cho khoản chi này.`,
+              relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
+            },
+            dbTx
+          );
+          return "warned";
+        }
+        if (toCents(wallet.balance) < toCents(fe.amount)) {
           // van day nextDueDate de tranh lap canh bao moi ngay
           await fe.update({ nextDueDate }, { transaction: dbTx });
           await createNotification(
@@ -110,8 +131,8 @@ export const generateDueFixedExpenses = async (userId = null) => {
               type: "low_balance",
               severity: "danger",
               title: "Ví không đủ tiền cho khoản chi cố định",
-              message: `Khoản "${fe.name}" (${Number(fe.amount)}) đến hạn nhưng ví "${
-                wallet?.name || "?"
+              message: `Khoản "${fe.name}" (${formatMoney(fe.amount, wallet.currency)}) đến hạn nhưng ví "${
+                wallet.name
               }" không đủ tiền`,
               relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
             },
@@ -143,7 +164,7 @@ export const generateDueFixedExpenses = async (userId = null) => {
             type: "fixed_expense_generated",
             severity: "info",
             title: "Đã tạo giao dịch từ chi cố định",
-            message: `"${fe.name}" đã tự động trừ ${Number(fe.amount)} từ ví`,
+            message: `"${fe.name}" đã tự động trừ ${formatMoney(fe.amount, wallet.currency)} từ ví "${wallet.name}"`,
             relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
           },
           dbTx
@@ -154,7 +175,8 @@ export const generateDueFixedExpenses = async (userId = null) => {
       if (outcome === "generated") generated++;
       else if (outcome === "warned") warned++;
     } catch (err) {
-      logger.error(`[FixedExpense ${item.id}] generate fail: ${err.message}`);
+      failed++;
+      logger.error(`[FixedExpense ${item.id}] generate fail: ${err.message}`, { stack: err.stack });
     }
   }
 
@@ -170,19 +192,31 @@ export const generateDueFixedExpenses = async (userId = null) => {
   });
 
   for (const fe of upcoming) {
-    const daysUntil = Math.floor(
-      (new Date(fe.nextDueDate) - today()) / (1000 * 60 * 60 * 24)
-    );
+    const daysUntil = daysBetween(today(), fe.nextDueDate);
     if (daysUntil > 0 && daysUntil <= fe.remindDaysBefore) {
+      // moi ngay toi da 1 nhac cho moi khoan (cron + nut "tao ngay" co the goi nhieu lan)
+      const alreadyToday = await Notification.count({
+        where: {
+          userId: fe.userId,
+          type: "fixed_expense_due",
+          createdAt: { [Op.gte]: today() },
+          [Op.and]: [jsonFieldEquals("relatedEntity", "entityId", fe.id), jsonFieldEquals("relatedEntity", "entityType", "fixed_expense")],
+        },
+      });
+      if (alreadyToday > 0) continue;
+      const wallet = await Wallet.findByPk(fe.walletId, { attributes: ["currency"] });
       await createNotification(fe.userId, {
         type: "fixed_expense_due",
         severity: "info",
         title: "Sắp đến hạn khoản chi cố định",
-        message: `"${fe.name}" (${fe.amount}) sẽ đến hạn trong ${daysUntil} ngày`,
+        message: `"${fe.name}" (${formatMoney(fe.amount, wallet?.currency)}) sẽ đến hạn ${
+          daysUntil === 1 ? "vào ngày mai" : `trong ${daysUntil} ngày`
+        }${fe.autoDeduct ? " và sẽ được tự động trừ" : ""}`,
         relatedEntity: { entityType: "fixed_expense", entityId: fe.id },
       });
+      reminded++;
     }
   }
 
-  return { generated, warned, scanned: items.length };
+  return { generated, warned, reminded, failed, scanned: items.length };
 };

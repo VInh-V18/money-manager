@@ -8,7 +8,11 @@
 money-manager-full/
   backend/   API Express, Sequelize, MySQL, JWT, Nodemailer
   frontend/  React, Vite, TypeScript, Tailwind CSS
+  docs/      Kiến trúc, vận hành, app di động, OpenAPI
+  scripts/   Kiểm tra trước khi đẩy code, sao lưu / khôi phục DB
 ```
+
+Sửa hoặc thêm tính năng: đọc **[docs/KIEN_TRUC.md](docs/KIEN_TRUC.md)** (code nằm ở đâu, quy ước, công thức thêm API / bảng / job / trang, các bẫy đã gặp).
 
 ## Yêu cầu
 
@@ -52,6 +56,16 @@ Mặc định frontend chạy ở `http://localhost:5173`, backend chạy ở `h
 - `frontend/.env`: chứa `VITE_API_URL` và `VITE_BACKEND_URL`. Không commit file này.
 - `*.env.example`: là file mẫu an toàn để commit lên GitHub.
 - `GEMINI_API_KEY`: API key Gemini đặt trong `backend/.env`, dùng cho trang AI Tài chính.
+
+## Tính năng mới (P4)
+
+- **Quy tắc tự phân loại** (Danh mục): “mô tả chứa *grab* → Di chuyển”, điều kiện số tiền / ví; hệ thống tự học mỗi lần bạn chọn hoặc sửa danh mục. Dùng khi nhập tay, nhập sao kê, nhập nhanh bằng AI, Telegram và giao dịch ngân hàng tự đổ về.
+- **Tự ghi giao dịch từ ngân hàng** (Cài đặt): kết nối SePay hoặc Casso bằng URL webhook bí mật; không ghi trùng, khớp với giao dịch đã nhập tay.
+- **VietQR + chia hoá đơn** (Nợ): mã QR nhận tiền / thu nợ; chia hoá đơn nhóm thành khoản nợ cho từng người; tiền chuyển về có mã đối soát thì tự gạch nợ.
+- **Bot Telegram**: nhắn “cafe 45k” hoặc gửi ảnh hoá đơn để ghi (có nút xác nhận), xem số dư, nhận thông báo.
+- **Tài sản ròng**: ví + nhà, xe, vàng, đầu tư… trừ các khoản vay, biểu đồ theo tháng.
+- **Quyền riêng tư**: tải toàn bộ dữ liệu (ZIP), xoá tài khoản với 7 ngày để đổi ý.
+- **App iOS** (Capacitor) bên cạnh Android; passkey trong app Android. Xem [docs/MOBILE.md](docs/MOBILE.md).
 
 ## Email OTP
 
@@ -97,13 +111,20 @@ Với model chạy local, nên dùng model hỗ trợ tool-calling tốt (Qwen2.
 ## Lệnh kiểm tra
 
 ```bash
+scripts/check.sh       # cùng bộ kiểm tra như CI: lint, typecheck, OpenAPI, test, build (--fast / --e2e)
+```
+
+```bash
 cd frontend
 npm run lint
+npm test               # Vitest + Testing Library
 npm run build
+npm run e2e            # Playwright: backend thật + bản build (xem docs/VAN_HANH.md)
 ```
 
 ```bash
 cd backend
+npm run lint           # ESLint
 npm run check          # kiểm tra cú pháp toàn bộ src
 npm test               # unit + integration test (cần MySQL/MariaDB)
 npm run test:coverage  # kèm báo cáo coverage
@@ -138,6 +159,15 @@ CI (GitHub Actions) tự chạy toàn bộ test trên MySQL 8.4.
 - **Múi giờ**: mọi phép tính ngày dùng `APP_TIMEZONE` (mặc định `Asia/Ho_Chi_Minh`) bất kể máy chủ chạy UTC.
 - **Cron** chạy an toàn khi có nhiều instance (khóa `GET_LOCK` của MySQL) và không gửi thông báo trùng.
 - **Email xác thực**: `REQUIRE_EMAIL_VERIFICATION` (mặc định bật khi đã cấu hình SMTP).
+- **Giám sát**:
+  - Log JSON có `requestId`.
+  - Sentry tuỳ chọn.
+  - `/api/health/ready` kiểm tra DB, migration, Redis và job nền.
+  - Job lỗi được báo cho admin.
+- **Sao lưu**: mỗi ngày tự sao lưu và mã hoá lên S3/R2, giữ 14 bản. Sau mỗi lần sao lưu, hệ thống tự khôi phục thử để kiểm tra bản sao lưu dùng được.
+- **Webhook đối tác** (SePay/Casso, Telegram): xác thực bằng bí mật riêng (token trong URL chỉ lưu hash; header `secret_token` của Telegram), không tính vào giới hạn theo IP chung.
+- **Kiểm tra tự động**: CodeQL (security-extended) trên PR, Dependabot hằng tuần, axe-core (WCAG 2.1 AA) trong E2E.
+- Chi tiết vận hành, sao lưu và khôi phục: **[docs/VAN_HANH.md](docs/VAN_HANH.md)**.
 
 ## Nguyên tắc xử lý tiền
 

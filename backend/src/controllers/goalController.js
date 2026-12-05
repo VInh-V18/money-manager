@@ -1,10 +1,10 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { assertOwnedWallet } from "../services/ownershipService.js";
+import { assertOwnedWallet, findOwnedOrThrow } from "../services/ownershipService.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
 import { FinancialGoal } from "../models/index.js";
 import { contributeToGoal, withdrawFromGoalBalance } from "../services/goalService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
+import { daysBetween, today } from "../utils/date.js";
 
 const enrichGoal = (g) => {
   const target = Number(g.targetAmount);
@@ -14,10 +14,7 @@ const enrichGoal = (g) => {
   let daysLeft = null;
   let suggestedDaily = null;
   if (g.targetDate) {
-    daysLeft = Math.max(
-      0,
-      Math.ceil((new Date(g.targetDate) - new Date()) / (1000 * 60 * 60 * 24))
-    );
+    daysLeft = Math.max(0, daysBetween(today(), g.targetDate) ?? 0);
     if (daysLeft > 0 && remaining > 0) {
       suggestedDaily = Math.ceil(remaining / daysLeft);
     }
@@ -43,9 +40,7 @@ export const listGoals = asyncHandler(async (req, res) => {
 });
 
 export const getGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.findByPk(req.params.id);
-  if (!g) throw notFoundError();
-  if (g.userId !== req.user.id) throw forbiddenError();
+  const g = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
   return ok(res, { goal: enrichGoal(g) });
 });
 
@@ -72,18 +67,14 @@ export const createGoal = asyncHandler(async (req, res) => {
 });
 
 export const updateGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.findByPk(req.params.id);
-  if (!g) throw notFoundError();
-  if (g.userId !== req.user.id) throw forbiddenError();
+  const g = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
   await assertOwnedWallet(req.user.id, req.body.walletId);
   await g.update({ ...req.body, status: deriveGoalStatus(g, req.body) });
   return ok(res, { goal: enrichGoal(g) }, "Cập nhật thành công");
 });
 
 export const deleteGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.findByPk(req.params.id);
-  if (!g) throw notFoundError();
-  if (g.userId !== req.user.id) throw forbiddenError();
+  const g = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
   await g.destroy();
   return ok(res, null, "Đã xóa mục tiêu");
 });
