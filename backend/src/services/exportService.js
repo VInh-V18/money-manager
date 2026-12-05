@@ -18,7 +18,6 @@ import {
   LoginHistory,
   WalletBalanceHistory,
   User,
-  sequelize,
 } from "../models/index.js";
 import { badRequest, conflictError } from "../utils/errors.js";
 import { jsonFieldEquals } from "../utils/sqlJson.js";
@@ -54,7 +53,7 @@ export const csvEscape = (value) => {
  * Tra ve mang cac dong, moi dong { cells, line } voi line = so dong bat dau trong file.
  */
 export const parseCsvRecords = (text) => {
-  const src = String(text || "").replace(/^﻿/, "");
+  const src = String(text || "").replace(/^\uFEFF/, "");
   const firstLine = src.slice(0, src.search(/\r?\n|$/));
   const delimiter =
     (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";

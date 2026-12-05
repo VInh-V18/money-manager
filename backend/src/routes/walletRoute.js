@@ -1,7 +1,7 @@
 import express from "express";
-import rateLimit from "express-rate-limit";
 import * as ctrl from "../controllers/walletController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
+import { HOUR, byUser, createRateLimiter } from "../middlewares/rateLimiters.js";
 import { validate } from "../middlewares/validateMiddleware.js";
 import {
   reconcileWalletSchema,
@@ -16,14 +16,12 @@ const router = express.Router();
 router.use(protectedRoute);
 
 // moi bang email -> bao "chua dang ky" la cach do email ton tai: gioi han 20 lan / gio / nguoi
-const inviteLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
+const inviteLimiter = createRateLimiter({
+  name: "wallet-invite",
+  windowMs: HOUR,
   limit: 20,
-  keyGenerator: (req) => `invite:${req.user.id}`,
-  skip: () => process.env.NODE_ENV === "test",
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Bạn đã gửi quá nhiều lời mời, hãy thử lại sau 1 giờ" },
+  key: byUser,
+  message: "Bạn đã gửi quá nhiều lời mời, hãy thử lại sau 1 giờ",
 });
 
 router.get("/", ctrl.listWallets);

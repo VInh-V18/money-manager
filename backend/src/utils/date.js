@@ -42,20 +42,6 @@ export const addDays = (d, days) => {
   return date;
 };
 
-/** @param {DateInput} d @param {number} months */
-export const addMonths = (d, months) => {
-  const date = new Date(d);
-  date.setMonth(date.getMonth() + months);
-  return date;
-};
-
-/** @param {DateInput} d @param {number} years */
-export const addYears = (d, years) => {
-  const date = new Date(d);
-  date.setFullYear(date.getFullYear() + years);
-  return date;
-};
-
 /** @param {DateInput} [d] */
 export const startOfMonth = (d = new Date()) => {
   const date = new Date(d);

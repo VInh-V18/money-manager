@@ -13,6 +13,7 @@ import { learnFromTransaction, matchCategoryRule } from "./categoryRuleService.j
 import { createTransactionWithBalance } from "./transactionService.js";
 import { normalizeDescription } from "./recurringService.js";
 import { getLlmProvider, isAiConfigured } from "../ai/llm/index.js";
+import { toSearchKey } from "../utils/text.js";
 
 /**
  * Nhap sao ke ngan hang / vi dien tu (CSV, XLSX):
@@ -24,14 +25,7 @@ import { getLlmProvider, isAiConfigured } from "../ai/llm/index.js";
 
 export const MAX_STATEMENT_ROWS = 2000;
 
-const norm = (text) =>
-  String(text ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+const norm = toSearchKey;
 
 // Ten cot thuong gap (da bo dau). exact: chi khop nguyen ven (tranh "co" khop "con lai").
 const COLUMN_SYNONYMS = {

@@ -15,7 +15,6 @@ import {
 import { calculateBudgetsSummary } from "../../services/budgetService.js";
 import { detectRecurring } from "../../services/recurringService.js";
 import { expandFixedExpenses, forecastCashflow } from "../../services/cashflowForecastService.js";
-import { computeNextDueDate, formatDate } from "../../utils/date.js";
 import {
   dateArg,
   idArg,
@@ -27,6 +26,7 @@ import {
   pct,
   capList,
 } from "./helpers.js";
+import { foldText } from "../../utils/text.js";
 
 const txTypeArg = z.enum(["income", "expense"]);
 
@@ -464,13 +464,7 @@ const forecastCashflowTool = {
 };
 
 // ------------------------------------------------------- anomalies
-const normalizeDesc = (s) =>
-  String(s || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+const normalizeDesc = foldText;
 
 const detectAnomalies = {
   name: "detect_anomalies",

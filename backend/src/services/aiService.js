@@ -1,7 +1,5 @@
 import { Op, fn, col, literal } from "sequelize";
 import { matchCategoryRule } from "./categoryRuleService.js";
-import env from "../config/env.js";
-import { cache } from "../libs/redis.js";
 import {
   Wallet,
   Category,
@@ -23,6 +21,7 @@ import { createTransactionWithBalance } from "./transactionService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { runAgent } from "../ai/agent.js";
 import { serializeAction } from "../ai/actions.js";
+import { foldText } from "../utils/text.js";
 
 const toNumber = (value) => Number(value || 0);
 const money = (value) => Math.round(toNumber(value));
@@ -252,28 +251,7 @@ export const getFinancialContext = async (userId) => {
   };
 };
 
-const CONTEXT_TTL = 300; // 5 phút
-
-export const getFinancialContextCached = async (userId) => {
-  const key = `ai:ctx:${userId}`;
-  const cached = await cache.get(key);
-  if (cached) return cached;
-  const ctx = await getFinancialContext(userId);
-  await cache.set(key, ctx, CONTEXT_TTL);
-  return ctx;
-};
-
-export const invalidateFinancialContext = (userId) =>
-  cache.del(`ai:ctx:${userId}`);
-
-
-const normalizeText = (text = "") =>
-  String(text)
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\u0111/g, "d")
-    .replace(/\u0110/g, "d");
+const normalizeText = foldText;
 
 const parseMoneyFromText = (text) => {
   const normalized = normalizeText(text).replace(/,/g, ".").replace(/\s+/g, " ");

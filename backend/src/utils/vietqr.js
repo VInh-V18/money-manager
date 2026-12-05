@@ -1,4 +1,5 @@
 // @ts-check
+import { stripDiacritics } from "./text.js";
 /**
  * VietQR (chuan EMVCo QR cua NAPAS) - tao noi dung ma QR chuyen khoan nhanh 24/7 ma moi ung dung
  * ngan hang Viet Nam quet duoc. Khong goi dich vu ngoai: tu dung chuoi TLV + CRC16.
@@ -70,11 +71,7 @@ const tlv = (id, value) => `${id}${String(Buffer.byteLength(value, "utf8")).padS
  * @param {unknown} text
  */
 export const sanitizeQrMessage = (text, max = 25) =>
-  String(text ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
+  stripDiacritics(text)
     .replace(/[^A-Za-z0-9 ]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()

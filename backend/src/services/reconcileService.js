@@ -31,7 +31,7 @@ export const reconcileWallet = async (userId, walletId, input, dbTx) => {
   const actualCents = toCents(actualBalance);
   const diffCents = actualCents - beforeCents;
 
-  let appliedMode = diffCents === 0 ? "matched" : mode;
+  const appliedMode = diffCents === 0 ? "matched" : mode;
   let transaction = null;
 
   const reconciliation = await WalletReconciliation.create(

@@ -48,7 +48,9 @@ const shutdown = async (signal) => {
   force.unref();
   try {
     getIo()?.close();
-    await new Promise((resolve) => httpServer.close(() => resolve()));
+    await new Promise((resolve) => {
+      httpServer.close(() => resolve());
+    });
     // dung lich + cho job/email dang xu ly xong truoc khi dong DB
     await stopScheduler();
     await sequelize.close();

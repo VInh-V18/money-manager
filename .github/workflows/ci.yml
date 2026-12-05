@@ -78,6 +78,8 @@ jobs:
       - run: npm ci
       - name: Check backend syntax
         run: npm run check
+      - name: Lint (ESLint)
+        run: npm run lint
       - name: Type check (// @ts-check modules)
         run: npm run typecheck
       - name: OpenAPI document is up to date

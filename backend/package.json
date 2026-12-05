@@ -13,7 +13,8 @@
     "eval:ai": "node scripts/ai-eval.mjs",
     "openapi": "node scripts/export-openapi.mjs",
     "openapi:check": "node scripts/export-openapi.mjs --check",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
   },
   "type": "module",
   "keywords": [],
@@ -53,6 +54,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/compression": "^1.8.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
@@ -64,6 +66,8 @@
     "@types/qrcode": "^1.5.6",
     "@types/web-push": "^3.6.4",
     "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
     "nodemon": "^3.1.14",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",

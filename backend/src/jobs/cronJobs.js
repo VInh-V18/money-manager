@@ -21,7 +21,6 @@ import {
   RefreshToken,
   Transaction,
   User,
-  sequelize,
 } from "../models/index.js";
 import { formatDate, today, addDays } from "../utils/date.js";
 import { logger } from "../utils/logger.js";

@@ -26,7 +26,9 @@ describe("Cache báo cáo tự bỏ khi dữ liệu đổi", () => {
     expect(compute).toHaveBeenCalledTimes(2);
 
     await Transaction.create({ userId: user.id, walletId: wallet.id, type: "expense", amount: 50_000, transactionDate: today() });
-    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => {
+      setImmediate(r);
+    });
     expect(await cachedReport(user.id, "t", { a: 1 }, compute)).toEqual({ total: 50000 });
     expect(compute).toHaveBeenCalledTimes(3);
     expect(otherWallet).toBeTruthy();
@@ -42,7 +44,9 @@ describe("Cache báo cáo tự bỏ khi dữ liệu đổi", () => {
       // chua commit: van la ban cache cu, khong tinh lai (tranh cache du lieu chua commit)
       expect(await cachedReport(user.id, "count", null, compute)).toBe(0);
     });
-    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => {
+      setImmediate(r);
+    });
     expect(await cachedReport(user.id, "count", null, compute)).toBe(1);
     expect(compute).toHaveBeenCalledTimes(2);
   });
@@ -65,7 +69,9 @@ describe("Cache báo cáo tự bỏ khi dữ liệu đổi", () => {
 
     const overview1 = await api().get("/api/reports/overview").set(auth);
     await ExchangeRate.create({ quote: "EUR", rate: 0.9, rateDate: today(), source: "test" });
-    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => {
+      setImmediate(r);
+    });
     const overview2 = await api().get("/api/reports/overview").set(auth);
     expect(overview2.status).toBe(200);
     expect(overview1.body.data).toBeTruthy();
