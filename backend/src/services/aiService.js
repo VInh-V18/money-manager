@@ -1,4 +1,5 @@
 import { Op, fn, col, literal } from "sequelize";
+import { matchCategoryRule } from "./categoryRuleService.js";
 import env from "../config/env.js";
 import { cache } from "../libs/redis.js";
 import {
@@ -403,13 +404,26 @@ Chỉ trả về JSON: {"categoryId": <số id>, "confidence": <0.0-1.0>, "reaso
   }
 };
 
-export const classifyTransactionText = async (userId, text, type = inferType(text)) => {
+export const classifyTransactionText = async (userId, text, type = inferType(text), { amount = null, walletId = null } = {}) => {
   const categories = await Category.findAll({
     where: { userId, type },
     attributes: ["id", "name", "type", "icon", "color"],
     order: [["sortOrder", "ASC"], ["name", "ASC"]],
     raw: true,
   });
+
+  // 1. quy tac cua nguoi dung (tu dat / tu hoc tu lan sua truoc) - luon thang tu khoa chung va LLM
+  const rule = await matchCategoryRule(userId, { description: text, type, amount, walletId });
+  const ruleCategory = rule && categories.find((c) => c.id === rule.categoryId);
+  if (ruleCategory) {
+    return {
+      type,
+      category: ruleCategory,
+      confidence: rule.source === "user" ? 0.97 : 0.9,
+      reason: rule.source === "user" ? `Theo quy tắc của bạn: ${ruleCategory.name}` : `Giống lần bạn chọn trước: ${ruleCategory.name}`,
+      ruleId: rule.ruleId,
+    };
+  }
 
   const keywordCategory = classifyByKeywords(text, categories);
 
@@ -495,13 +509,16 @@ export const parseNaturalTransaction = async (userId, text) => {
     wallets.find((w) => w.id === Number(parsed?.walletId)) ||
     wallets.find((w) => normalizeText(text).includes(normalizeText(w.name))) ||
     wallets[0];
+  const description = String(parsed?.description || text).slice(0, 120);
+  const rule = await matchCategoryRule(userId, { description, note: description === text ? null : text, type, amount, walletId: wallet.id });
   const category =
+    (rule && allCategories.find((c) => c.id === rule.categoryId && c.type === type)) ||
     allCategories.find((c) => c.id === Number(parsed?.categoryId) && c.type === type) ||
-    (await classifyTransactionText(userId, text, type)).category;
+    (await classifyTransactionText(userId, text, type, { amount, walletId: wallet.id })).category;
   return {
     type,
     amount,
-    description: String(parsed?.description || text).slice(0, 120),
+    description,
     transactionDate,
     walletId: wallet.id,
     categoryId: category?.id || null,

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { transactionService } from "@/services/transactionService";
 import { aiService } from "@/services/aiService";
+import { categoryRuleService } from "@/services/categoryRuleService";
 import { walletService, categoryService } from "@/services/walletService";
 import { getErrorMessage } from "@/lib/axios";
 import { fetchAssetObjectUrl, isPrivateAsset } from "@/lib/assets";
@@ -49,6 +50,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | undefined>();
   const [classifying, setClassifying] = useState(false);
+  const [ruleHint, setRuleHint] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
   const { register, handleSubmit, reset, control, watch, setValue, getValues, formState: { errors, isSubmitting } } = useForm<FormData>({
@@ -67,6 +69,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     },
   });
 
+  const descriptionField = register("description");
   const txType = watch("type");
   const selectedWalletId = watch("walletId");
   const walletCurrency = wallets.find((w) => w.id === selectedWalletId)?.currency || "VND";
@@ -91,6 +94,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
   }, [open, sharedWallet]);
 
   useEffect(() => {
+    setRuleHint(null);
     if (transaction) {
       reset({
         type: transaction.type,
@@ -196,6 +200,26 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     setValue("receiptUrl", null, { shouldDirty: true });
   };
 
+  /** Roi o mo ta ma chua chon danh muc -> thu quy tac tu phan loai (khong goi LLM, khong ghi de lua chon) */
+  const suggestFromRules = async () => {
+    const text = (getValues("description") || "").trim();
+    if (!text || text.length < 2 || getValues("categoryId") || sharedWallet || transaction) return;
+    try {
+      const match = await categoryRuleService.test({
+        description: text,
+        type: txType,
+        ...(Number(getValues("amount")) > 0 ? { amount: Number(getValues("amount")) } : {}),
+        ...(getValues("walletId") ? { walletId: Number(getValues("walletId")) } : {}),
+      });
+      if (match && !getValues("categoryId") && categories.some((c) => c.id === match.categoryId && c.type === txType)) {
+        setValue("categoryId", match.categoryId, { shouldDirty: true });
+        setRuleHint(match.source === "user" ? `Theo quy tắc: ${match.category.name}` : `Giống lần trước: ${match.category.name}`);
+      }
+    } catch {
+      // goi y la phu: loi mang khong lam phien nguoi dung
+    }
+  };
+
   const classifyCategory = async () => {
     const text = (description || "").trim();
     if (!text) {
@@ -204,7 +228,9 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     }
     setClassifying(true);
     try {
-      const result = await aiService.classify(text, txType);
+      const amount = Number(getValues("amount")) || undefined;
+      const walletId = Number(getValues("walletId")) || undefined;
+      const result = await aiService.classify(text, txType, { amount, walletId });
       setValue("type", result.type, { shouldDirty: true });
       if (result.category?.id) {
         setValue("categoryId", result.category.id, { shouldDirty: true });
@@ -342,7 +368,10 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
                 render={({ field }) => (
                   <Select
                     value={field.value ? String(field.value) : ""}
-                    onValueChange={(v) => field.onChange(v ? Number(v) : null)}
+                    onValueChange={(v) => {
+                      setRuleHint(null);
+                      field.onChange(v ? Number(v) : null);
+                    }}
                   >
                     <SelectTrigger><SelectValue placeholder="Chọn danh mục" /></SelectTrigger>
                     <SelectContent>
@@ -357,8 +386,17 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
           </div>
 
           <div className="space-y-2">
-            <Label>Mô tả</Label>
-            <Input {...register("description")} placeholder="VD: Ăn trưa, đổ xăng..." />
+            <Label htmlFor="tx-description">Mô tả</Label>
+            <Input
+              id="tx-description"
+              {...descriptionField}
+              onBlur={(e) => {
+                descriptionField.onBlur(e);
+                suggestFromRules();
+              }}
+              placeholder="VD: Ăn trưa, đổ xăng..."
+            />
+            {ruleHint && <p className="text-xs text-muted-foreground" role="status">{ruleHint}</p>}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">

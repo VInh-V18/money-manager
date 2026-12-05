@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { IconBubble } from "@/components/common/IconBubble";
 import { categoryService } from "@/services/walletService";
+import { CategoryRulesSection } from "@/components/category/CategoryRulesSection";
 import { getErrorMessage } from "@/lib/axios";
 import type { Category } from "@/types";
 
@@ -171,6 +172,8 @@ export default function CategoryPage() {
           </CardContent>
         </Card>
       )}
+
+      <CategoryRulesSection type={activeTab} categories={categories} />
 
       {/* Form dialog */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>

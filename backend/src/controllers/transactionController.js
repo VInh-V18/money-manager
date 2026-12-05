@@ -17,6 +17,21 @@ import { loadCategoryDescendants } from "../services/budgetService.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { mulMoney } from "../utils/money.js";
 import { saveUploadedImage, detectImageMime, assertOwnReceiptUrl } from "../services/fileService.js";
+import { learnFromTransaction } from "../services/categoryRuleService.js";
+import { logger } from "../utils/logger.js";
+
+/**
+ * Hoc "mo ta -> danh muc" tu lua chon cua chu so (khong de thanh vien vi chia se lam lech quy tac
+ * cua chu). Loi o day khong duoc lam hong request tao/sua giao dich.
+ */
+const learnCategoryChoice = async (book, tx) => {
+  if (book.isMember || !tx?.categoryId || !tx.description) return;
+  try {
+    await learnFromTransaction(book.ownerId, { description: tx.description, type: tx.type, categoryId: tx.categoryId });
+  } catch (err) {
+    logger.warn(`[category-rules] Không học được quy tắc từ giao dịch ${tx.id}: ${err.message}`);
+  }
+};
 
 const transactionInclude = [
   { model: Wallet },
@@ -391,6 +406,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
   }
 
   const full = await Transaction.findByPk(tx.id, { include: transactionInclude });
+  await learnCategoryChoice(book, full);
   await notifyWalletChanged([tx.walletId], { entity: "transaction", action: "create", ids: [tx.id] });
   return created(res, { transaction: full }, "Tạo giao dịch thành công");
 });
@@ -439,6 +455,10 @@ export const updateTransaction = asyncHandler(async (req, res) => {
   });
 
   const full = await Transaction.findByPk(current.id, { include: transactionInclude });
+  // sua danh muc / mo ta = nguoi dung "day" lai he thong
+  if (full.categoryId !== current.categoryId || full.description !== current.description) {
+    await learnCategoryChoice(book, full);
+  }
   await notifyWalletChanged([current.walletId, full.walletId], { entity: "transaction", action: "update", ids: [current.id] });
   return ok(res, { transaction: full }, "Cập nhật giao dịch thành công");
 });

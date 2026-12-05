@@ -6,6 +6,7 @@
 import { Category, Wallet } from "../models/index.js";
 import { badRequest, AppError } from "../utils/errors.js";
 import { parseNaturalTransaction, scanReceiptOcrService, classifyByKeywords } from "../services/aiService.js";
+import { matchCategoryRule } from "../services/categoryRuleService.js";
 import { saveUploadedImage, detectImageMime, deleteFileByUrl } from "../services/fileService.js";
 import { proposeTransactionDraft } from "./tools/actionTools.js";
 import { serializeAction } from "./actions.js";
@@ -55,8 +56,16 @@ export const draftFromReceipt = async (userId, file, { walletId } = {}) => {
   if (walletId && wallet.id !== Number(walletId)) throw badRequest("Ví không tồn tại hoặc đã tắt");
 
   const categories = await Category.findAll({ where: { userId, type: ocr.type }, attributes: ["id", "name", "type"], raw: true });
+  const rule = await matchCategoryRule(userId, {
+    description: ocr.merchant || ocr.description,
+    note: `${ocr.description || ""} ${ocr.categoryName || ""}`,
+    type: ocr.type,
+    amount: ocr.amount,
+    walletId: wallet.id,
+  });
+  const byRule = rule && categories.find((c) => c.id === rule.categoryId);
   const byName = categories.find((c) => normalize(c.name) === normalize(ocr.categoryName));
-  const category = byName || classifyByKeywords(`${ocr.categoryName} ${ocr.description} ${ocr.merchant}`, categories);
+  const category = byRule || byName || classifyByKeywords(`${ocr.categoryName} ${ocr.description} ${ocr.merchant}`, categories);
 
   const { url: receiptUrl } = await saveUploadedImage(userId, "receipt", file);
   try {

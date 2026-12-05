@@ -137,6 +137,13 @@ export const ROUTE_SUMMARIES = {
   "POST /reports/import/backup-json": "Khôi phục từ bản sao lưu JSON",
   "POST /reports/import/transactions-csv": "Nhập giao dịch từ CSV",
   // Push
+  "GET /category-rules": "Danh sách quy tắc tự phân loại (tự đặt + tự học)",
+  "POST /category-rules": "Thêm quy tắc: mô tả chứa/bắt đầu/đúng bằng từ khoá -> danh mục",
+  "POST /category-rules/test": "Thử một mô tả: quy tắc nào khớp, ra danh mục nào",
+  "POST /category-rules/apply": "Áp dụng quy tắc cho giao dịch chưa có danh mục (có chế độ xem trước)",
+  "DELETE /category-rules/learned": "Xoá mọi quy tắc tự học",
+  "PUT /category-rules/{id}": "Sửa quy tắc (sửa quy tắc tự học -> thành quy tắc của tôi)",
+  "DELETE /category-rules/{id}": "Xoá quy tắc",
   "GET /push/config": "Khoá VAPID công khai + push nào đã bật trên máy chủ",
   "POST /push/subscriptions": "Đăng ký thiết bị nhận thông báo đẩy (Web Push / FCM)",
   "DELETE /push/subscriptions": "Huỷ đăng ký thông báo đẩy của thiết bị",

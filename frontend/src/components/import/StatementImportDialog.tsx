@@ -11,7 +11,7 @@ import { getErrorMessage } from "@/lib/axios";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import type { Category, Wallet } from "@/types";
 
-const SOURCE_LABEL: Record<string, string> = { history: "Theo lịch sử", rule: "Theo từ khoá", ai: "AI gợi ý" };
+const SOURCE_LABEL: Record<string, string> = { rule: "Theo quy tắc của bạn", history: "Theo lịch sử", keyword: "Theo từ khoá", ai: "AI gợi ý" };
 
 interface Props {
   open: boolean;

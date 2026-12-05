@@ -7,6 +7,7 @@ import { uploadImage } from "../middlewares/uploadMiddleware.js";
 import {
   aiChatSchema,
   aiTextSchema,
+  aiClassifySchema,
   aiActionListSchema,
   aiSpendingTotalSchema,
   aiMemorySchema,
@@ -35,7 +36,7 @@ router.post("/chat/stream", aiLimiter, validate(aiChatSchema), ctrl.chatStream);
 router.get("/actions", validate(aiActionListSchema, "query"), ctrl.listPendingActions);
 router.post("/actions/:id/confirm", ctrl.confirmPendingAction);
 router.post("/actions/:id/cancel", ctrl.cancelPendingAction);
-router.post("/classify", validate(aiTextSchema), ctrl.classify);
+router.post("/classify", validate(aiClassifySchema), ctrl.classify);
 router.post("/natural-transaction", aiLimiter, validate(aiTextSchema), ctrl.naturalTransaction);
 router.post("/drafts/text", aiLimiter, validate(aiTextSchema), ctrl.draftText);
 router.get("/memories", ctrl.getMemories);

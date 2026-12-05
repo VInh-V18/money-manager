@@ -26,6 +26,7 @@ import adminRoute from "./routes/adminRoute.js";
 import currencyRoute from "./routes/currencyRoute.js";
 import importRoute from "./routes/importRoute.js";
 import pushRoute from "./routes/pushRoute.js";
+import categoryRuleRoute from "./routes/categoryRuleRoute.js";
 import { buildOpenApiDocument } from "./docs/openapiGenerator.js";
 import * as models from "./models/index.js";
 import { registerReportCacheHooks } from "./services/reportCache.js";
@@ -66,6 +67,7 @@ export const API_ROUTES = [
   ["/auth", authRoute, "Auth"],
   ["/wallets", walletRoute, "Wallets"],
   ["/categories", categoryRoute, "Categories"],
+  ["/category-rules", categoryRuleRoute, "Category rules"],
   ["/transactions", transactionRoute, "Transactions"],
   ["/budgets", budgetRouter, "Budgets"],
   ["/fixed-expenses", fixedRouter, "Fixed expenses"],

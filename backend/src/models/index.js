@@ -34,6 +34,7 @@ import AiMemoryModel from "./AiMemory.js";
 import PasskeyModel from "./Passkey.js";
 import PasskeyChallengeModel from "./PasskeyChallenge.js";
 import PushSubscriptionModel from "./PushSubscription.js";
+import CategoryRuleModel from "./CategoryRule.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -68,6 +69,7 @@ const AiMemory = AiMemoryModel(sequelize);
 const Passkey = PasskeyModel(sequelize);
 const PasskeyChallenge = PasskeyChallengeModel(sequelize);
 const PushSubscription = PushSubscriptionModel(sequelize);
+const CategoryRule = CategoryRuleModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -127,6 +129,10 @@ User.hasMany(TwoFactorBackupCode, { foreignKey: "userId", onDelete: "CASCADE" })
 TwoFactorBackupCode.belongsTo(User, { foreignKey: "userId" });
 User.hasMany(Passkey, { foreignKey: "userId", onDelete: "CASCADE" });
 User.hasMany(PushSubscription, { foreignKey: "userId", onDelete: "CASCADE" });
+User.hasMany(CategoryRule, { foreignKey: "userId", onDelete: "CASCADE" });
+CategoryRule.belongsTo(User, { foreignKey: "userId" });
+Category.hasMany(CategoryRule, { foreignKey: "categoryId", onDelete: "CASCADE" });
+CategoryRule.belongsTo(Category, { foreignKey: "categoryId" });
 PushSubscription.belongsTo(User, { foreignKey: "userId" });
 Passkey.belongsTo(User, { foreignKey: "userId" });
 
@@ -269,6 +275,7 @@ export {
   Passkey,
   PasskeyChallenge,
   PushSubscription,
+  CategoryRule,
 };
 
 export default {
@@ -305,4 +312,5 @@ export default {
   Passkey,
   PasskeyChallenge,
   PushSubscription,
+  CategoryRule,
 };
