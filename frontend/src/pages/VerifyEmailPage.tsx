@@ -50,7 +50,7 @@ export default function VerifyEmailPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Xác thực email</CardTitle>
+          <CardTitle className="text-2xl"><h1>Xác thực email</h1></CardTitle>
           <CardDescription>
             Nhập mã OTP 6 chữ số đã gửi đến email của bạn.
             <br />

@@ -267,7 +267,7 @@ export default function DebtPage() {
                           </div>
                         </div>
                         <div className="flex gap-1">
-                          <Button size="icon-sm" variant="ghost" onClick={() => openForm(d)}>
+                          <Button size="icon-sm" variant="ghost" onClick={() => openForm(d)} aria-label={`Sửa khoản nợ ${d.personName}`}>
                             <Pencil className="size-4" />
                           </Button>
                           <Button
@@ -275,6 +275,7 @@ export default function DebtPage() {
                             variant="ghost"
                             onClick={() => setDeleting(d)}
                             className="text-destructive"
+                            aria-label={`Xoá khoản nợ ${d.personName}`}
                           >
                             <Trash2 className="size-4" />
                           </Button>

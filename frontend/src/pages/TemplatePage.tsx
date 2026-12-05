@@ -215,7 +215,7 @@ export default function TemplatePage() {
                   >
                     <Zap className="size-4" /> Dùng
                   </Button>
-                  <Button size="icon-sm" variant="ghost" onClick={() => openForm(t)}>
+                  <Button size="icon-sm" variant="ghost" onClick={() => openForm(t)} aria-label={`Sửa mẫu ${t.name}`}>
                     <Pencil className="size-4" />
                   </Button>
                 </div>

@@ -93,7 +93,7 @@ export default function ForgotPasswordPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Quên mật khẩu</CardTitle>
+          <CardTitle className="text-2xl"><h1>Quên mật khẩu</h1></CardTitle>
           <CardDescription>
             {step === "email" && "Nhập email để nhận OTP đặt lại mật khẩu"}
             {step === "otp" && "Nhập mã OTP đã gửi đến email của bạn"}

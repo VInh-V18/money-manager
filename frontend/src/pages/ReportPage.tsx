@@ -194,12 +194,12 @@ export default function ReportPage() {
         <CardContent className="p-5">
           <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] items-end">
             <div className="space-y-2">
-              <Label>Từ ngày</Label>
-              <Input type="date" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
+              <Label htmlFor="report-from">Từ ngày</Label>
+              <Input id="report-from" type="date" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
             </div>
             <div className="space-y-2">
-              <Label>Đến ngày</Label>
-              <Input type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
+              <Label htmlFor="report-to">Đến ngày</Label>
+              <Input id="report-to" type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => handleExport("excel")} loading={exporting === "excel"}>

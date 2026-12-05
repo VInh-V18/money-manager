@@ -153,7 +153,7 @@ export default function CategoryPage() {
                     {c.isSystem && <Badge variant="outline" className="mt-1 text-xs">Hệ thống</Badge>}
                   </div>
                   <div className="flex gap-1">
-                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(c)}>
+                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(c)} aria-label={`Sửa danh mục ${c.name}`}>
                       <Pencil className="size-4" />
                     </Button>
                     <Button
@@ -161,6 +161,7 @@ export default function CategoryPage() {
                       variant="ghost"
                       onClick={() => setDeleting(c)}
                       disabled={c.isSystem}
+                      aria-label={c.isSystem ? `Danh mục hệ thống ${c.name} không xoá được` : `Xoá danh mục ${c.name}`}
                       className="text-destructive hover:text-destructive disabled:opacity-30"
                     >
                       <Trash2 className="size-4" />
@@ -183,8 +184,8 @@ export default function CategoryPage() {
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
-              <Label>Tên danh mục</Label>
-              <Input {...register("name")} placeholder="VD: Ăn uống" />
+              <Label htmlFor="category-name">Tên danh mục</Label>
+              <Input id="category-name" {...register("name")} placeholder="VD: Ăn uống" />
               {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
             </div>
 
@@ -219,6 +220,8 @@ export default function CategoryPage() {
                         type="button"
                         key={ic}
                         onClick={() => field.onChange(ic)}
+                        aria-label={`Biểu tượng ${ic}`}
+                        aria-pressed={field.value === ic}
                         className={`p-2 rounded-lg border transition ${
                           field.value === ic ? "border-primary bg-primary/10" : "border-border"
                         }`}
@@ -243,6 +246,8 @@ export default function CategoryPage() {
                         key={c}
                         type="button"
                         onClick={() => field.onChange(c)}
+                        aria-label={`Màu ${c}`}
+                        aria-pressed={field.value === c}
                         className={`size-8 rounded-full ring-offset-2 ${
                           field.value === c ? "ring-2 ring-foreground" : ""
                         }`}

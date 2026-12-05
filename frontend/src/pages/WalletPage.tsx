@@ -225,6 +225,7 @@ export default function WalletPage() {
                       size="icon-sm"
                       variant="ghost"
                       onClick={() => { setEditing(w); setFormOpen(true); }}
+                      aria-label={`Sửa ví ${w.name}`}
                     >
                       <Pencil className="size-4" />
                     </Button>
@@ -233,6 +234,7 @@ export default function WalletPage() {
                       variant="ghost"
                       onClick={() => setDeleting(w)}
                       className="text-destructive hover:text-destructive"
+                      aria-label={`Xoá ví ${w.name}`}
                     >
                       <Trash2 className="size-4" />
                     </Button>

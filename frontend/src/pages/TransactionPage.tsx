@@ -621,7 +621,7 @@ export default function TransactionPage() {
                       {formatCurrency(tx.amount, tx.Wallet?.currency)}
                     </p>
                     <div className="flex shrink-0 gap-1 sm:hidden">
-                      <Button size="icon-sm" variant="ghost" onClick={() => { setEditing(tx); setFormOpen(true); }}>
+                      <Button size="icon-sm" variant="ghost" onClick={() => { setEditing(tx); setFormOpen(true); }} aria-label={`Sửa giao dịch ${tx.description || ""}`.trim()}>
                         <Pencil className="size-4" />
                       </Button>
                       <Button
@@ -629,13 +629,14 @@ export default function TransactionPage() {
                         variant="ghost"
                         onClick={() => setDeleting(tx)}
                         className="text-destructive hover:text-destructive"
+                        aria-label={`Xoá giao dịch ${tx.description || ""}`.trim()}
                       >
                         <Trash2 className="size-4" />
                       </Button>
                     </div>
                   </div>
                   <div className="hidden shrink-0 gap-1 sm:flex">
-                    <Button size="icon-sm" variant="ghost" onClick={() => { setEditing(tx); setFormOpen(true); }}>
+                    <Button size="icon-sm" variant="ghost" onClick={() => { setEditing(tx); setFormOpen(true); }} aria-label={`Sửa giao dịch ${tx.description || ""}`.trim()}>
                       <Pencil className="size-4" />
                     </Button>
                     <Button
@@ -643,6 +644,7 @@ export default function TransactionPage() {
                       variant="ghost"
                       onClick={() => setDeleting(tx)}
                       className="text-destructive hover:text-destructive"
+                      aria-label={`Xoá giao dịch ${tx.description || ""}`.trim()}
                     >
                       <Trash2 className="size-4" />
                     </Button>

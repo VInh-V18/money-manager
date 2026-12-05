@@ -298,7 +298,7 @@ export default function BudgetPage() {
                     </p>
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(b)}>
+                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(b)} aria-label={`Sửa ngân sách ${b.name}`}>
                       <Pencil className="size-4" />
                     </Button>
                     <Button
@@ -306,6 +306,7 @@ export default function BudgetPage() {
                       variant="ghost"
                       onClick={() => setDeleting(b)}
                       className="text-destructive"
+                      aria-label={`Xoá ngân sách ${b.name}`}
                     >
                       <Trash2 className="size-4" />
                     </Button>

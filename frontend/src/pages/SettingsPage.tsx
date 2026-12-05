@@ -251,6 +251,7 @@ export default function SettingsPage() {
                   size="icon-sm"
                   variant="outline"
                   className="absolute -right-2 -bottom-2 size-8 rounded-full"
+                  aria-label="Đổi ảnh đại diện"
                   onClick={() => fileInputRef.current?.click()}
                   loading={uploading}
                 >
@@ -275,16 +276,16 @@ export default function SettingsPage() {
 
             <form onSubmit={profileForm.handleSubmit(saveProfile)} className="space-y-4">
               <div className="space-y-2">
-                <Label>Họ tên</Label>
-                <Input {...profileForm.register("displayName")} />
+                <Label htmlFor="profile-name">Họ tên</Label>
+                <Input id="profile-name" autoComplete="name" {...profileForm.register("displayName")} />
               </div>
               <div className="space-y-2">
-                <Label>Số điện thoại</Label>
-                <Input {...profileForm.register("phone")} placeholder="0901234567" />
+                <Label htmlFor="profile-phone">Số điện thoại</Label>
+                <Input id="profile-phone" type="tel" autoComplete="tel" {...profileForm.register("phone")} placeholder="0901234567" />
               </div>
               <div className="space-y-2">
-                <Label>Bio</Label>
-                <Textarea {...profileForm.register("bio")} rows={3} placeholder="Giới thiệu bản thân..." />
+                <Label htmlFor="profile-bio">Bio</Label>
+                <Textarea id="profile-bio" {...profileForm.register("bio")} rows={3} placeholder="Giới thiệu bản thân..." />
               </div>
               <Button type="submit" loading={profileForm.formState.isSubmitting}>
                 Lưu hồ sơ
@@ -328,15 +329,15 @@ export default function SettingsPage() {
             <CardContent>
               <form onSubmit={passwordForm.handleSubmit(changePassword)} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Mật khẩu hiện tại</Label>
-                  <Input type="password" {...passwordForm.register("currentPassword")} />
+                  <Label htmlFor="pwd-current">Mật khẩu hiện tại</Label>
+                  <Input id="pwd-current" type="password" autoComplete="current-password" {...passwordForm.register("currentPassword")} />
                   {passwordForm.formState.errors.currentPassword && (
                     <p className="text-xs text-destructive">{passwordForm.formState.errors.currentPassword.message}</p>
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label>Mật khẩu mới</Label>
-                  <Input type="password" {...passwordForm.register("newPassword")} />
+                  <Label htmlFor="pwd-new">Mật khẩu mới</Label>
+                  <Input id="pwd-new" type="password" autoComplete="new-password" {...passwordForm.register("newPassword")} />
                   <p className="text-xs text-muted-foreground">
                     Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
                   </p>
@@ -409,8 +410,9 @@ export default function SettingsPage() {
                   />
                 </label>
                 <div className="space-y-2 rounded-lg border p-3">
-                  <Label>Giờ nhắc</Label>
+                  <Label htmlFor="remind-time">Giờ nhắc</Label>
                   <Input
+                    id="remind-time"
                     type="time"
                     value={notificationPrefs.remindLogTime || "20:00"}
                     disabled={notificationSaving || !notificationPrefs.remindLogEnabled}
@@ -535,7 +537,7 @@ export default function SettingsPage() {
               value={loginStatusFilter}
               onValueChange={(value) => setLoginStatusFilter(value as LoginHistory["status"] | "all")}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Lọc lịch sử đăng nhập theo trạng thái">
                 <SelectValue placeholder="Lọc trạng thái" />
               </SelectTrigger>
               <SelectContent>

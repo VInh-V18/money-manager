@@ -215,7 +215,7 @@ export default function GoalPage() {
                       </div>
                     </div>
                     <div className="flex gap-1 shrink-0">
-                      <Button size="icon-sm" variant="ghost" onClick={() => openForm(g)}>
+                      <Button size="icon-sm" variant="ghost" onClick={() => openForm(g)} aria-label={`Sửa mục tiêu ${g.name}`}>
                         <Pencil className="size-4" />
                       </Button>
                       <Button
@@ -223,6 +223,7 @@ export default function GoalPage() {
                         variant="ghost"
                         onClick={() => setDeleting(g)}
                         className="text-destructive"
+                        aria-label={`Xoá mục tiêu ${g.name}`}
                       >
                         <Trash2 className="size-4" />
                       </Button>

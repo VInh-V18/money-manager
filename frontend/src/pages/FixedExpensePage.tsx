@@ -216,7 +216,7 @@ export default function FixedExpensePage() {
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(e)}>
+                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(e)} aria-label={`Sửa ${e.name}`}>
                       <Pencil className="size-4" />
                     </Button>
                     <Button
@@ -224,6 +224,7 @@ export default function FixedExpensePage() {
                       variant="ghost"
                       onClick={() => setDeleting(e)}
                       className="text-destructive"
+                      aria-label={`Xoá ${e.name}`}
                     >
                       <Trash2 className="size-4" />
                     </Button>
