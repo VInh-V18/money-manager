@@ -104,8 +104,9 @@ Một request đi qua: `routes/` (rate limit, `protectedRoute`, `validate(schema
 
 1. Model trong `models/<Ten>.js`, đăng ký trong `DEFINERS` (`models/index.js`), quan hệ trong `associations.js`.
 2. Bảng đã có trên production: viết migration `migrations/NNN-ten.js` (`up` idempotent: kiểm tra cột / index đã có chưa).
-3. **Index trên cột do migration thêm** đặt trong `ensureIndexes()` (`models/schema.js`), **không** khai báo trong model: lúc khởi động `sequelize.sync()` chạy trước migration và sẽ tạo index trên cột chưa tồn tại → server không lên. `test/integration/schema-upgrade.test.js` mô phỏng nâng cấp DB cũ để bắt lỗi này.
-4. Ảnh hưởng báo cáo → thêm tên model vào `affecting` trong `services/reportCache.js`.
+3. Index khai báo trong model như bình thường. Lúc khởi động (`models/schema.js`): `sync()` chỉ tạo bảng mới, **không** thêm index cho bảng cũ (cột của index có thể do migration thêm sau) → chạy migration → thêm index còn thiếu. Index đặc biệt (không gắn model) đặt trong `ensureIndexes()`.
+4. Kiểm tra nâng cấp thật từ bản production trước khi merge: job CI `upgrade` (hoặc `scripts/check.sh --upgrade`) khởi động bản `main` trên DB trống, tạo dữ liệu qua API của nó, rồi khởi động bản mới trên cùng DB và đối chiếu (`backend/scripts/upgrade-check.mjs`).
+5. Ảnh hưởng báo cáo → thêm tên model vào `affecting` trong `services/reportCache.js`.
 
 ### Thêm job nền
 
@@ -125,15 +126,17 @@ Một request đi qua: `routes/` (rate limit, `protectedRoute`, `validate(schema
 scripts/check.sh            # lint + typecheck + test + build backend và frontend (giống CI)
 scripts/check.sh --fast     # bỏ test cần DB
 scripts/check.sh --e2e      # thêm Playwright
+scripts/check.sh --upgrade  # thêm kiểm tra nâng cấp DB từ bản origin/main (production)
 ```
 
-CI (`.github/workflows/ci.yml`) chạy: backend (ESLint, `node --check`, typecheck các file `// @ts-check`, OpenAPI khớp route, test trên MySQL 8.4 strict + Redis, `npm audit`), frontend (ESLint `--max-warnings 0`, kiểu API khớp OpenAPI, Vitest, build), build APK Android, build iOS, E2E Playwright + axe.
+CI (`.github/workflows/ci.yml`) chạy: backend (ESLint, `node --check`, typecheck các file `// @ts-check`, OpenAPI khớp route, test trên MySQL 8.4 với sql_mode như Aiven + Redis, `npm audit`), upgrade (nâng cấp DB từ bản `main` lên bản mới trên MySQL 8.0), frontend (ESLint `--max-warnings 0`, kiểu API khớp OpenAPI, Vitest, build), build APK Android, build iOS, E2E Playwright + axe.
 
 ## Bẫy đã gặp
 
 | Triệu chứng | Nguyên nhân | Cách tránh |
 | --- | --- | --- |
-| Server không khởi động sau deploy: `Key column ... doesn't exist` | Index khai báo trong model cho cột do migration thêm | Đặt index đó trong `ensureIndexes()` |
+| Server không khởi động sau deploy: `Key column ... doesn't exist` | `sync()` thêm index của model cho bảng cũ trước khi migration thêm cột | Đã xử lý trong `syncModels` (ẩn index bảng cũ khi sync, thêm sau migration); job CI `upgrade` chạy nâng cấp thật từ `main` |
+| Câu SQL chạy ở máy nhưng lỗi trên Aiven | Aiven dùng sql_mode ANSI + strict: `"` là tên cột, `\|\|` là nối chuỗi, `ONLY_FULL_GROUP_BY` | Chuỗi trong SQL dùng `'...'`; CI đặt cùng sql_mode |
 | Ngày lệch 1 (31/10 thay vì 1/11) | `toISOString()` là UTC, server / người dùng ở +7 | `formatDate()` (backend), `toISODate()` (frontend) |
 | `npm ci` lỗi trên Vercel (npm 11) | `overrides` lồng nhau cho cùng gói | Giữ `overrides` phẳng; thử `npm ci --dry-run` với npm 10 và 11 |
 | Select bị xoá giá trị / `Number("") = 0` | Radix gọi `onValueChange("")` | Dùng `Select` trong `components/ui/select.tsx` |

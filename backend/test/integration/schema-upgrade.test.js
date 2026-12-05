@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from "vitest";
-import { sequelize, syncModels, Notification } from "../../src/models/index.js";
-import { createUser } from "../helpers/factory.js";
+import { sequelize, syncModels, Notification, Transaction } from "../../src/models/index.js";
+import { createUser, createWallet, today } from "../helpers/factory.js";
 
 afterAll(() => sequelize.close());
 
@@ -58,5 +58,36 @@ describe("Nâng cấp schema từ bản trước", () => {
     expect(type.t).toContain("'bank_transaction'");
     const [meta] = await sequelize.query("SELECT name FROM `SequelizeMeta` WHERE name LIKE '01%-p4-%' ORDER BY name");
     expect(meta.map((m) => m.name)).toEqual(["011-p4-bank-webhooks.js", "012-p4-bill-split.js", "013-p4-account-deletion.js"]);
+  });
+
+  it("index khai báo trong model trên cột do migration thêm (transactions.baseAmount - 006) không chặn khởi động", async () => {
+    // Loi that khi thu nang cap DB production (ban main): sync() them idx_tx_report_cover truoc khi
+    // migration 006 them cot baseAmount -> "Key column 'baseAmount' doesn't exist", server khong len.
+    const qi = sequelize.getQueryInterface();
+    const { user } = await createUser();
+    const wallet = await createWallet(user.id);
+    const tx = await Transaction.create({ userId: user.id, walletId: wallet.id, type: "expense", amount: 12_345, baseAmount: 12_345, transactionDate: today() });
+    try {
+      // DB production cu: chua co cot baseAmount, chua co index nao dung no
+      for (const idx of await qi.showIndex("transactions")) {
+        if (idx.fields.some((f) => f.attribute === "baseAmount")) await qi.removeIndex("transactions", idx.name);
+      }
+      await qi.removeColumn("transactions", "baseAmount");
+      await sequelize.query("DELETE FROM `SequelizeMeta` WHERE name = '006-p1-features.js'");
+
+      await expect(syncModels()).resolves.toBeUndefined();
+    } finally {
+      if (!(await columns("transactions")).includes("baseAmount")) {
+        await sequelize.query("DELETE FROM `SequelizeMeta` WHERE name = '006-p1-features.js'").catch(() => {});
+        await syncModels().catch(() => {});
+      }
+    }
+
+    expect(await columns("transactions")).toContain("baseAmount");
+    // index cua model duoc them SAU migration, du cot
+    const cover = (await qi.showIndex("transactions")).find((i) => i.name === "idx_tx_report_cover");
+    expect(cover?.fields.map((f) => f.attribute)).toContain("baseAmount");
+    // migration dien lai baseAmount cho giao dich cu (vi cung tien te chinh)
+    expect(Number((await Transaction.findByPk(tx.id)).baseAmount)).toBe(12_345);
   });
 });

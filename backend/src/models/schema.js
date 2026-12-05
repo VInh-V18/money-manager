@@ -3,10 +3,14 @@ import { runMigrations } from "../utils/migrator.js";
 import { logger } from "../utils/logger.js";
 
 /*
- * Khoi tao / nang cap schema khi server khoi dong:
- *   1. sequelize.sync()  - tao BANG MOI (khong sua cot bang cu) va tu them INDEX con thieu cua model
- *   2. runMigrations()   - them cot / sua kieu cho bang da co (src/migrations, chay 1 lan)
- *   3. ensureIndexes()   - index tren cot do migration them (khong khai bao trong model, xem schema-upgrade.test.js)
+ * Khoi tao / nang cap schema khi server khoi dong - dung cho ca DB moi lan DB production cu:
+ *   1. sequelize.sync()   - tao BANG MOI (du cot + index). Bang DA CO: tam an index khai bao trong model,
+ *                           vi sync() van them index con thieu cho bang cu ngay ca khi COT cua index chua co
+ *                           (cot do migration them o buoc 2) -> "Key column ... doesn't exist", server khong len.
+ *   2. runMigrations()    - them cot / sua du lieu cho bang da co (src/migrations, moi file chay 1 lan)
+ *   3. ensureModelIndexes - them index cua model con thieu tren bang cu (luc nay cot da du)
+ *      ensureIndexes      - index rieng khong khai bao trong model
+ * Kiem chung: test/integration/schema-upgrade.test.js va scripts/upgrade-check.mjs (CI: production -> ban moi).
  */
 
 /**
@@ -40,11 +44,51 @@ const ensureIndexes = async () => {
   ]);
 };
 
+/** Ten bang hien co (showAllTables tra chuoi hoac { tableName } tuy dialect) */
+const existingTables = async () =>
+  new Set((await sequelize.getQueryInterface().showAllTables()).map((t) => (typeof t === "string" ? t : t.tableName)));
+
+const indexSignature = (fields = []) => fields.map((f) => (typeof f === "string" ? f : f.attribute || f.name)).join(",");
+
+/** Buoc 3: index khai bao trong model ma bang cu chua co (so theo ten hoac theo danh sach cot) */
+const ensureModelIndexes = async (tables) => {
+  const qi = sequelize.getQueryInterface();
+  for (const model of Object.values(sequelize.models)) {
+    const table = model.getTableName();
+    const declared = model._indexes || [];
+    if (!tables.has(table) || !declared.length) continue;
+    const existing = await qi.showIndex(table);
+    const names = new Set(existing.map((i) => i.name));
+    const signatures = new Set(existing.map((i) => indexSignature(i.fields)));
+    for (const index of declared) {
+      if (names.has(index.name) || signatures.has(indexSignature(index.fields))) continue;
+      try {
+        await qi.addIndex(table, { ...index });
+        logger.info(`[DB] Đã thêm index ${index.name} trên ${table}`);
+      } catch (err) {
+        // vd du lieu cu trung voi index unique: bao de xu ly, khong chan khoi dong
+        logger.warn(`[DB] Không thêm được index ${index.name} trên ${table}: ${err.message}`);
+      }
+    }
+  }
+};
+
 export const syncModels = async ({ force = false } = {}) => {
-  // Tạo bảng mới nếu chưa có (an toàn, không xóa cột)
-  await sequelize.sync({ alter: false, force });
-  // Chạy migration để thêm cột mới vào bảng đã có
+  const tablesBefore = force ? new Set() : await existingTables();
+  const hidden = [];
+  for (const model of Object.values(sequelize.models)) {
+    if (tablesBefore.has(model.getTableName()) && model._indexes?.length) {
+      hidden.push([model, model._indexes]);
+      model._indexes = [];
+    }
+  }
+  try {
+    await sequelize.sync({ alter: false, force });
+  } finally {
+    for (const [model, indexes] of hidden) model._indexes = indexes;
+  }
   await runMigrations();
+  await ensureModelIndexes(tablesBefore);
   await ensureIndexes();
   logger.info("✓ Đồng bộ bảng thành công");
 };
