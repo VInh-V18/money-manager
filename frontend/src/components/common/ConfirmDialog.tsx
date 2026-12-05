@@ -1,3 +1,8 @@
+/**
+ * Hop thoai xac nhan dung chung (xoa, huy...). variant "destructive": icon canh bao + nut do.
+ * loading = dang xu ly: khoa nut Huy, nut Xac nhan hien vong quay.
+ */
+
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle } from "lucide-react";

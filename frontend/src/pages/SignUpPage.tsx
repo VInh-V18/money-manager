@@ -1,3 +1,8 @@
+/**
+ * Trang dang ky (/signup): ho ten, username, email, mat khau manh; hoac dang ky nhanh bang Google / Facebook / GitHub.
+ * May chu bat xac minh email -> chuyen sang /verify-email nhap OTP; khong thi ve trang dang nhap.
+ */
+
 import { Link, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAuthStore } from "@/stores/useAuthStore";
 import { authService, type OAuthProvider } from "@/services/authService";
 
+/** Kiem tra o trinh duyet. Mat khau manh chi bat o day; backend chi yeu cau 8-100 ky tu */
 const schema = z.object({
   username: z.string().min(3, "Tối thiểu 3 ký tự").regex(/^[a-zA-Z0-9_]+$/, "Chỉ gồm chữ, số, gạch dưới"),
   email: z.string().email("Email không hợp lệ"),
@@ -33,8 +39,11 @@ export default function SignUpPage() {
   });
 
   const onSubmit = async (data: FormData) => {
-    const ok = await signUp(data);
-    if (ok) navigate("/signin");
+    const result = await signUp(data);
+    if (!result.ok) return;
+    // Can xac minh email truoc khi dang nhap -> sang trang nhap OTP (dien san email)
+    if (result.verificationRequired) navigate(`/verify-email?email=${encodeURIComponent(result.email)}`);
+    else navigate("/signin");
   };
 
   const handleOAuthLogin = (provider: OAuthProvider) => {
@@ -48,7 +57,7 @@ export default function SignUpPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Tạo tài khoản</CardTitle>
+          <CardTitle className="text-2xl"><h1>Tạo tài khoản</h1></CardTitle>
           <CardDescription>Bắt đầu quản lý tài chính của bạn ngay hôm nay</CardDescription>
         </CardHeader>
         <CardContent>

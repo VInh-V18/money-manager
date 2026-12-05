@@ -1,17 +1,24 @@
+/**
+ * Trang Gop y & bao loi (/feedback): gui gop y / bao loi / de xuat chuc nang, xem 20 phan hoi da gui va trang thai
+ * (quan tri vien xu ly o trang Admin).
+ */
+
 import { useEffect, useState } from "react";
 import { MessageSquarePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { feedbackService } from "@/services/feedbackService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatDateTime } from "@/lib/utils";
 import type { Feedback } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
+/** Nhan tieng Viet cua loai phan hoi */
 const TYPE_LABELS: Record<Feedback["type"], string> = {
   feedback: "Góp ý",
   bug: "Báo lỗi",
@@ -34,7 +41,7 @@ export default function FeedbackPage() {
       const data = await feedbackService.list(1, 20);
       setItems(data.items);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -44,6 +51,7 @@ export default function FeedbackPage() {
     void load();
   }, []);
 
+  // Gui phan hoi; them ngay len dau danh sach, xoa form
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSubmitting(true);
@@ -53,7 +61,7 @@ export default function FeedbackPage() {
       setForm({ type: "feedback", title: "", message: "" });
       toast.success("Đã gửi phản hồi");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSubmitting(false);
     }
@@ -70,22 +78,22 @@ export default function FeedbackPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={submit} className="space-y-4">
-              <div className="space-y-2">
-                <Label>Loại phản hồi</Label>
-                <Select
-                  value={form.type}
-                  onValueChange={(type) => setForm((current) => ({ ...current, type: type as Feedback["type"] }))}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="feedback">Góp ý</SelectItem>
-                    <SelectItem value="bug">Báo lỗi</SelectItem>
-                    <SelectItem value="feature_request">Đề xuất chức năng</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Tiêu đề</Label>
+              <FormField label="Loại phản hồi">
+                {(p) => (
+                  <Select
+                    value={form.type}
+                    onValueChange={(type) => setForm((current) => ({ ...current, type: type as Feedback["type"] }))}
+                  >
+                    <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="feedback">Góp ý</SelectItem>
+                      <SelectItem value="bug">Báo lỗi</SelectItem>
+                      <SelectItem value="feature_request">Đề xuất chức năng</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              </FormField>
+              <FormField label="Tiêu đề">
                 <Input
                   value={form.title}
                   onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
@@ -93,9 +101,8 @@ export default function FeedbackPage() {
                   maxLength={150}
                   required
                 />
-              </div>
-              <div className="space-y-2">
-                <Label>Nội dung</Label>
+              </FormField>
+              <FormField label="Nội dung">
                 <Textarea
                   value={form.message}
                   onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))}
@@ -104,7 +111,7 @@ export default function FeedbackPage() {
                   rows={7}
                   required
                 />
-              </div>
+              </FormField>
               <Button type="submit" loading={submitting} className="w-full">
                 Gửi phản hồi
               </Button>

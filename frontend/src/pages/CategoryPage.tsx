@@ -1,3 +1,9 @@
+/**
+ * Trang Danh muc (/categories): 2 tab chi / thu; them / sua / xoa danh muc (ten, icon, mau).
+ * Danh muc he thong khong xoa duoc; danh muc da co giao dich hoac danh muc con cung khong xoa duoc (backend kiem tra).
+ * Ben duoi la muc "Quy tac tu phan loai" (CategoryRulesSection) cua tab dang chon.
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,9 +21,14 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { IconBubble } from "@/components/common/IconBubble";
 import { categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
+import { CategoryRulesSection } from "@/components/category/CategoryRulesSection";
 import type { Category } from "@/types";
+import { CATEGORY_ICONS, PICKER_COLORS } from "@/lib/palettes";
+import { ColorPicker, IconPicker } from "@/components/common/Pickers";
+import { FieldGroup, FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
+/** Du lieu form danh muc (loai thu / chi chi chon khi tao moi) */
 const schema = z.object({
   name: z.string().min(1),
   type: z.enum(["income", "expense"]),
@@ -26,11 +37,6 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
-const COLORS = ["#EF4444", "#F97316", "#F59E0B", "#10B981", "#14B8A6", "#3B82F6", "#A855F7", "#EC4899", "#6B7280"];
-const ICONS = [
-  "utensils", "car", "home", "book", "music", "shopping-cart", "heart-pulse",
-  "users", "credit-card", "briefcase", "gift", "clock", "laptop", "shopping-bag",
-];
 
 export default function CategoryPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -43,16 +49,17 @@ export default function CategoryPage() {
 
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", type: "expense", icon: "folder", color: COLORS[0] },
+    defaultValues: { name: "", type: "expense", icon: "folder", color: PICKER_COLORS[0] },
   });
 
+  // Tai moi danh muc (ca thu lan chi; loc theo tab o phia trinh duyet)
   const load = async () => {
     setLoading(true);
     try {
       const data = await categoryService.list();
       setCategories(data);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -60,12 +67,13 @@ export default function CategoryPage() {
 
   useEffect(() => { load(); }, []);
 
+  // Mo form: cat = null -> tao moi theo tab dang xem; co cat -> sua
   const openForm = (cat: Category | null) => {
     setEditing(cat);
     if (cat) {
       reset({ name: cat.name, type: cat.type, icon: cat.icon, color: cat.color });
     } else {
-      reset({ name: "", type: activeTab, icon: ICONS[0], color: COLORS[0] });
+      reset({ name: "", type: activeTab, icon: CATEGORY_ICONS[0], color: PICKER_COLORS[0] });
     }
     setFormOpen(true);
   };
@@ -84,7 +92,7 @@ export default function CategoryPage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -97,12 +105,13 @@ export default function CategoryPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
   };
 
+  // Danh muc cua tab dang chon
   const filtered = categories.filter((c) => c.type === activeTab);
 
   return (
@@ -152,7 +161,7 @@ export default function CategoryPage() {
                     {c.isSystem && <Badge variant="outline" className="mt-1 text-xs">Hệ thống</Badge>}
                   </div>
                   <div className="flex gap-1">
-                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(c)}>
+                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(c)} aria-label={`Sửa danh mục ${c.name}`}>
                       <Pencil className="size-4" />
                     </Button>
                     <Button
@@ -160,6 +169,7 @@ export default function CategoryPage() {
                       variant="ghost"
                       onClick={() => setDeleting(c)}
                       disabled={c.isSystem}
+                      aria-label={c.isSystem ? `Danh mục hệ thống ${c.name} không xoá được` : `Xoá danh mục ${c.name}`}
                       className="text-destructive hover:text-destructive disabled:opacity-30"
                     >
                       <Trash2 className="size-4" />
@@ -172,6 +182,8 @@ export default function CategoryPage() {
         </Card>
       )}
 
+      <CategoryRulesSection type={activeTab} categories={categories} />
+
       {/* Form dialog */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent>
@@ -180,76 +192,46 @@ export default function CategoryPage() {
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
-              <Label>Tên danh mục</Label>
-              <Input {...register("name")} placeholder="VD: Ăn uống" />
+              <Label htmlFor="category-name">Tên danh mục</Label>
+              <Input id="category-name" {...register("name")} placeholder="VD: Ăn uống" />
               {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
             </div>
 
             {!editing && (
-              <div className="space-y-2">
-                <Label>Loại</Label>
-                <Controller
-                  control={control}
-                  name="type"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="expense">Chi tiêu</SelectItem>
-                        <SelectItem value="income">Thu nhập</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
+              <FormField label="Loại">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="type"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="expense">Chi tiêu</SelectItem>
+                          <SelectItem value="income">Thu nhập</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
             )}
 
-            <div className="space-y-2">
-              <Label>Icon</Label>
+            <FieldGroup label="Icon">
               <Controller
                 control={control}
                 name="icon"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {ICONS.map((ic) => (
-                      <button
-                        type="button"
-                        key={ic}
-                        onClick={() => field.onChange(ic)}
-                        className={`p-2 rounded-lg border transition ${
-                          field.value === ic ? "border-primary bg-primary/10" : "border-border"
-                        }`}
-                      >
-                        <IconBubble icon={ic} color="#6B7280" size="sm" />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <IconPicker options={CATEGORY_ICONS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
-            <div className="space-y-2">
-              <Label>Màu</Label>
+            <FieldGroup label="Màu">
               <Controller
                 control={control}
                 name="color"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {COLORS.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => field.onChange(c)}
-                        className={`size-8 rounded-full ring-offset-2 ${
-                          field.value === c ? "ring-2 ring-foreground" : ""
-                        }`}
-                        style={{ background: c }}
-                      />
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <ColorPicker options={PICKER_COLORS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Hủy</Button>

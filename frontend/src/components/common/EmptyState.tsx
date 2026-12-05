@@ -1,3 +1,5 @@
+/** Khung "chua co du lieu" dung chung: icon + tieu de + mo ta + nut hanh dong (vd "Them vi dau tien"). */
+
 import { Inbox } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";

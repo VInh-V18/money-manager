@@ -1,3 +1,8 @@
+/**
+ * Trang Mau chi nhanh (/templates): mau giao dich hay dung (ca phe, gui xe...) gom vi, danh muc, so tien mac dinh,
+ * icon, mau; bam "Dung" la tao ngay 1 giao dich hom nay theo mau (backend dem so lan dung). Mau ghim hien dau tien.
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,7 +11,7 @@ import { Plus, Pencil, Trash2, Zap, Pin } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/avatar";
@@ -16,11 +21,15 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { IconBubble } from "@/components/common/IconBubble";
 import { templateService } from "@/services/moduleServices";
-import { walletService, categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency } from "@/lib/utils";
-import type { ExpenseTemplate, Wallet, Category } from "@/types";
+import type { ExpenseTemplate } from "@/types";
+import { DEFAULT_COLOR, PICKER_COLORS, TEMPLATE_ICONS } from "@/lib/palettes";
+import { ColorPicker, IconPicker } from "@/components/common/Pickers";
+import { FieldGroup, FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
+import { useReferenceData } from "@/hooks/useReferenceData";
 
+/** Du lieu form mau; so tien mac dinh 0 = khong dat (luu null) */
 const schema = z.object({
   walletId: z.number().int().positive(),
   categoryId: z.number().int().positive().nullable().optional(),
@@ -33,13 +42,10 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
-const ICONS = ["coffee", "cup-soda", "utensils", "fuel", "shopping-cart", "bus", "bike", "pizza"];
-const COLORS = ["#3B82F6", "#10B981", "#F97316", "#EC4899", "#A855F7", "#0EA5E9", "#EF4444"];
 
 export default function TemplatePage() {
   const [items, setItems] = useState<ExpenseTemplate[]>([]);
-  const [wallets, setWallets] = useState<Wallet[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { wallets, categories } = useReferenceData();
   const [loading, setLoading] = useState(true);
   const [usingId, setUsingId] = useState<number | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -55,12 +61,13 @@ export default function TemplatePage() {
       name: "",
       defaultAmount: 0,
       type: "expense",
-      icon: ICONS[0],
-      color: COLORS[0],
+      icon: TEMPLATE_ICONS[0],
+      color: DEFAULT_COLOR,
       isPinned: false,
     },
   });
 
+  // Loai thu / chi dang chon: loc danh sach danh muc
   const txType = watch("type");
 
   const load = async () => {
@@ -68,19 +75,16 @@ export default function TemplatePage() {
     try {
       setItems(await templateService.list());
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
   };
   useEffect(() => {
     load();
-    Promise.all([walletService.list(), categoryService.list()]).then(([w, c]) => {
-      setWallets(w.wallets);
-      setCategories(c);
-    }).catch(() => {});
   }, []);
 
+  // Mo form: t = null -> tao moi (chon san vi dau tien); co t -> sua
   const openForm = (t: ExpenseTemplate | null) => {
     setEditing(t);
     if (t) {
@@ -101,8 +105,8 @@ export default function TemplatePage() {
         name: "",
         defaultAmount: 0,
         type: "expense",
-        icon: ICONS[0],
-        color: COLORS[0],
+        icon: TEMPLATE_ICONS[0],
+        color: DEFAULT_COLOR,
         isPinned: false,
       });
     }
@@ -126,7 +130,7 @@ export default function TemplatePage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -139,12 +143,13 @@ export default function TemplatePage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
   };
 
+  // "Dung": tao giao dich tu mau (so tien = so tien mac dinh; mau khong co so tien thi backend bao loi)
   const applyTemplate = async (t: ExpenseTemplate) => {
     setUsingId(t.id);
     try {
@@ -152,7 +157,7 @@ export default function TemplatePage() {
       toast.success(`Đã tạo giao dịch "${t.name}"`);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setUsingId(null);
     }
@@ -215,7 +220,7 @@ export default function TemplatePage() {
                   >
                     <Zap className="size-4" /> Dùng
                   </Button>
-                  <Button size="icon-sm" variant="ghost" onClick={() => openForm(t)}>
+                  <Button size="icon-sm" variant="ghost" onClick={() => openForm(t)} aria-label={`Sửa mẫu ${t.name}`}>
                     <Pencil className="size-4" />
                   </Button>
                 </div>
@@ -240,123 +245,98 @@ export default function TemplatePage() {
             <DialogTitle>{editing ? "Sửa mẫu" : "Tạo mẫu mới"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Tên</Label>
+            <FormField label="Tên" error={errors.name?.message}>
               <Input {...register("name")} placeholder="VD: Cà phê, Trà sữa..." />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            </FormField>
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Loại">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="type"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="expense">Chi</SelectItem>
+                          <SelectItem value="income">Thu</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
+              <FormField label="Số tiền mặc định">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="defaultAmount"
+                    render={({ field }) => (
+                      <CurrencyInput {...p} value={field.value} onChange={field.onChange} />
+                    )}
+                  />
+                )}
+              </FormField>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Loại</Label>
-                <Controller
-                  control={control}
-                  name="type"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="expense">Chi</SelectItem>
-                        <SelectItem value="income">Thu</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Số tiền mặc định</Label>
-                <Controller
-                  control={control}
-                  name="defaultAmount"
-                  render={({ field }) => (
-                    <CurrencyInput value={field.value} onChange={field.onChange} />
-                  )}
-                />
-              </div>
+              <FormField label="Ví">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="walletId"
+                    render={({ field }) => (
+                      <Select value={String(field.value || "")} onValueChange={(v) => field.onChange(Number(v))}>
+                        <SelectTrigger {...p}><SelectValue placeholder="Chọn ví" /></SelectTrigger>
+                        <SelectContent>
+                          {wallets.map((w) => (
+                            <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
+              <FormField label="Danh mục">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="categoryId"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value ? String(field.value) : ""}
+                        onValueChange={(v) => field.onChange(v ? Number(v) : null)}
+                      >
+                        <SelectTrigger {...p}><SelectValue placeholder="Chọn" /></SelectTrigger>
+                        <SelectContent>
+                          {filteredCats.map((c) => (
+                            <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Ví</Label>
-                <Controller
-                  control={control}
-                  name="walletId"
-                  render={({ field }) => (
-                    <Select value={String(field.value || "")} onValueChange={(v) => field.onChange(Number(v))}>
-                      <SelectTrigger><SelectValue placeholder="Chọn ví" /></SelectTrigger>
-                      <SelectContent>
-                        {wallets.map((w) => (
-                          <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Danh mục</Label>
-                <Controller
-                  control={control}
-                  name="categoryId"
-                  render={({ field }) => (
-                    <Select
-                      value={field.value ? String(field.value) : ""}
-                      onValueChange={(v) => field.onChange(v ? Number(v) : null)}
-                    >
-                      <SelectTrigger><SelectValue placeholder="Chọn" /></SelectTrigger>
-                      <SelectContent>
-                        {filteredCats.map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Icon</Label>
+            <FieldGroup label="Icon">
               <Controller
                 control={control}
                 name="icon"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {ICONS.map((ic) => (
-                      <button
-                        type="button"
-                        key={ic}
-                        onClick={() => field.onChange(ic)}
-                        className={`p-2 rounded-lg border ${field.value === ic ? "border-primary bg-primary/10" : "border-border"}`}
-                      >
-                        <IconBubble icon={ic} color="#6B7280" size="sm" />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <IconPicker options={TEMPLATE_ICONS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
-            <div className="space-y-2">
-              <Label>Màu</Label>
+            <FieldGroup label="Màu">
               <Controller
                 control={control}
                 name="color"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {COLORS.map((c) => (
-                      <button
-                        type="button"
-                        key={c}
-                        onClick={() => field.onChange(c)}
-                        className={`size-8 rounded-full ${field.value === c ? "ring-2 ring-foreground ring-offset-2" : ""}`}
-                        style={{ background: c }}
-                      />
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <ColorPicker options={PICKER_COLORS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
             <Controller
               control={control}

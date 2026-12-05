@@ -1,3 +1,8 @@
+/**
+ * Hop thoai (Radix Dialog): khoa cuon trang, giu focus ben trong, Esc / bam nen de dong, nut X co chu "Dong" cho trinh doc man hinh.
+ * Cach dung: <Dialog open onOpenChange><DialogContent><DialogHeader><DialogTitle/><DialogDescription/></DialogHeader> ... <DialogFooter/></DialogContent></Dialog>
+ */
+
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -8,6 +13,7 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogPortal = DialogPrimitive.Portal;
 export const DialogClose = DialogPrimitive.Close;
 
+/** Lop nen toi phia sau hop thoai */
 export const DialogOverlay = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
@@ -23,6 +29,7 @@ export const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/** Khung hop thoai: o giua man hinh, toi da cao bang man hinh (noi dung dai thi cuon ben trong) */
 export const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
@@ -48,10 +55,12 @@ export const DialogContent = React.forwardRef<
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
+/** Phan dau: tieu de + mo ta */
 export const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
 );
 
+/** Hang nut duoi cung (dien thoai: xep doc) */
 export const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 gap-2", className)} {...props} />
 );

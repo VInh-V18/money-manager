@@ -1,3 +1,8 @@
+/**
+ * Khung the (card) dung chung: Card > CardHeader (CardTitle, CardDescription) > CardContent > CardFooter.
+ * Chi la div co san class, nhan them className de chinh.
+ */
+
 import * as React from "react";
 import { cn } from "@/lib/utils";
 

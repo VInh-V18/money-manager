@@ -1,3 +1,9 @@
+/**
+ * Trang Chi co dinh (/fixed-expenses): hoa don / khoan chi dinh ky (tien nha, Netflix...). Den han, job nen
+ * tu tao giao dich tru vi (neu "tu tru vi") hoac chi nhac truoc vai ngay; nut "Chay ngay" chay viec do ngay lap tuc.
+ * Dau trang co goi y khoan lap lai phat hien tu lich su (RecurringSuggestions).
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,20 +12,23 @@ import { Plus, Pencil, Trash2, Repeat, PlayCircle, Calendar } from "lucide-react
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
+import { RecurringSuggestions } from "@/components/fixed/RecurringSuggestions";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { fixedExpenseService } from "@/services/moduleServices";
-import { walletService, categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, formatDate, toISODate } from "@/lib/utils";
-import type { FixedExpense, Wallet, Category, BudgetPeriod } from "@/types";
+import type { FixedExpense, BudgetPeriod } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
+import { useReferenceData } from "@/hooks/useReferenceData";
 
+/** Du lieu form. autoDeduct chua co o nhap: tao tay = tu tru vi; goi y duoc chap nhan = chi nhac (backend dat) */
 const schema = z.object({
   walletId: z.number().int().positive(),
   categoryId: z.number().int().positive().nullable().optional(),
@@ -35,6 +44,7 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
+/** Nhan tieng Viet cua tan suat */
 const FREQ_LABELS: Record<BudgetPeriod, string> = {
   daily: "Hàng ngày",
   weekly: "Hàng tuần",
@@ -45,8 +55,7 @@ const FREQ_LABELS: Record<BudgetPeriod, string> = {
 
 export default function FixedExpensePage() {
   const [items, setItems] = useState<FixedExpense[]>([]);
-  const [wallets, setWallets] = useState<Wallet[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { wallets, categories } = useReferenceData({ categoryType: "expense" });
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -71,6 +80,7 @@ export default function FixedExpensePage() {
     },
   });
 
+  // Tan suat dang chon: hang thang moi hien o "ngay trong thang"
   const freq = watch("frequency");
 
   const load = async () => {
@@ -79,7 +89,7 @@ export default function FixedExpensePage() {
       const data = await fixedExpenseService.list();
       setItems(data);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -87,11 +97,9 @@ export default function FixedExpensePage() {
 
   useEffect(() => {
     load();
-    Promise.all([walletService.list(), categoryService.list("expense")])
-      .then(([w, c]) => { setWallets(w.wallets); setCategories(c); })
-      .catch(() => {});
   }, []);
 
+  // Mo form: e = null -> tao moi (vi dau tien, hang thang ngay 1, nhac truoc 2 ngay); co e -> sua
   const openForm = (e: FixedExpense | null) => {
     setEditing(e);
     if (e) {
@@ -139,7 +147,7 @@ export default function FixedExpensePage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -152,12 +160,13 @@ export default function FixedExpensePage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
   };
 
+  // "Chay ngay": tao giao dich cho cac khoan da den han + gui nhac (binh thuong job nen tu chay)
   const runGenerate = async () => {
     setGenerating(true);
     try {
@@ -165,7 +174,7 @@ export default function FixedExpensePage() {
       toast.success(`Đã sinh ${res.generated || 0} giao dịch, ${res.warned || 0} cảnh báo`);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setGenerating(false);
     }
@@ -188,6 +197,8 @@ export default function FixedExpensePage() {
           </div>
         }
       />
+
+      <RecurringSuggestions onCreated={load} />
 
       {loading ? (
         <Card><CardContent className="p-8">Đang tải...</CardContent></Card>
@@ -213,7 +224,7 @@ export default function FixedExpensePage() {
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(e)}>
+                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(e)} aria-label={`Sửa ${e.name}`}>
                       <Pencil className="size-4" />
                     </Button>
                     <Button
@@ -221,6 +232,7 @@ export default function FixedExpensePage() {
                       variant="ghost"
                       onClick={() => setDeleting(e)}
                       className="text-destructive"
+                      aria-label={`Xoá ${e.name}`}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -248,114 +260,111 @@ export default function FixedExpensePage() {
             <DialogTitle>{editing ? "Sửa chi cố định" : "Thêm chi cố định"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Tên</Label>
+            <FormField label="Tên" error={errors.name?.message}>
               <Input {...register("name")} placeholder="VD: Tiền nhà, Netflix..." />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-            </div>
+            </FormField>
 
-            <div className="space-y-2">
-              <Label>Số tiền</Label>
-              <Controller
-                control={control}
-                name="amount"
-                render={({ field }) => (
-                  <CurrencyInput value={field.value} onChange={field.onChange} />
+            <FormField label="Số tiền" error={errors.amount?.message}>
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="amount"
+                  render={({ field }) => (
+                    <CurrencyInput {...p} value={field.value} onChange={field.onChange} />
+                  )}
+                />
+              )}
+            </FormField>
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Ví">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="walletId"
+                    render={({ field }) => (
+                      <Select value={String(field.value || "")} onValueChange={(v) => field.onChange(Number(v))}>
+                        <SelectTrigger {...p}><SelectValue placeholder="Chọn ví" /></SelectTrigger>
+                        <SelectContent>
+                          {wallets.map((w) => (
+                            <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
                 )}
-              />
-              {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
+              </FormField>
+              <FormField label="Danh mục">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="categoryId"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value ? String(field.value) : ""}
+                        onValueChange={(v) => field.onChange(v ? Number(v) : null)}
+                      >
+                        <SelectTrigger {...p}><SelectValue placeholder="Chọn" /></SelectTrigger>
+                        <SelectContent>
+                          {categories.map((c) => (
+                            <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Ví</Label>
-                <Controller
-                  control={control}
-                  name="walletId"
-                  render={({ field }) => (
-                    <Select value={String(field.value || "")} onValueChange={(v) => field.onChange(Number(v))}>
-                      <SelectTrigger><SelectValue placeholder="Chọn ví" /></SelectTrigger>
-                      <SelectContent>
-                        {wallets.map((w) => (
-                          <SelectItem key={w.id} value={String(w.id)}>{w.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Danh mục</Label>
-                <Controller
-                  control={control}
-                  name="categoryId"
-                  render={({ field }) => (
-                    <Select
-                      value={field.value ? String(field.value) : ""}
-                      onValueChange={(v) => field.onChange(v ? Number(v) : null)}
-                    >
-                      <SelectTrigger><SelectValue placeholder="Chọn" /></SelectTrigger>
-                      <SelectContent>
-                        {categories.map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Tần suất</Label>
-                <Controller
-                  control={control}
-                  name="frequency"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(FREQ_LABELS).map(([k, v]) => (
-                          <SelectItem key={k} value={k}>{v}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Bắt đầu</Label>
+              <FormField label="Tần suất">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="frequency"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(FREQ_LABELS).map(([k, v]) => (
+                            <SelectItem key={k} value={k}>{v}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
+              <FormField label="Bắt đầu">
                 <Input type="date" {...register("startDate")} />
-              </div>
+              </FormField>
             </div>
 
             {freq === "monthly" && (
-              <div className="space-y-2">
-                <Label>Ngày trong tháng (1-31)</Label>
+              <FormField label="Ngày trong tháng (1-31)">
                 <Input
                   type="number"
                   min={1}
                   max={31}
                   {...register("dayOfMonth", { valueAsNumber: true })}
                 />
-              </div>
+              </FormField>
             )}
 
-            <div className="space-y-2">
-              <Label>Nhắc trước (ngày)</Label>
+            <FormField label="Nhắc trước (ngày)">
               <Input
                 type="number"
                 min={0}
                 max={30}
                 {...register("remindDaysBefore", { valueAsNumber: true })}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-2">
-              <Label>Ghi chú</Label>
+            <FormField label="Ghi chú">
               <Textarea {...register("note")} rows={2} />
-            </div>
+            </FormField>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Hủy</Button>

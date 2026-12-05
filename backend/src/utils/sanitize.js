@@ -12,13 +12,7 @@ export const escapeLike = (str, maxLen = 200) =>
   String(str || "")
     .trim()
     .slice(0, maxLen)
+    // Thoat dau "\" truoc (vi no la ky tu thoat cua LIKE), roi moi thoat % va _
     .replace(/\\/g, "\\\\")
     .replace(/%/g, "\\%")
     .replace(/_/g, "\\_");
-
-/**
- * Sanitize a plain search string: trim + enforce max length.
- * Does NOT escape LIKE wildcards — use escapeLike for Op.like values.
- */
-export const sanitizeString = (str, maxLen = 200) =>
-  String(str || "").trim().slice(0, maxLen);

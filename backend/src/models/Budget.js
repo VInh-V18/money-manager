@@ -1,3 +1,8 @@
+/**
+ * Bang budgets: ngan sach chi tieu theo ky (thang/tuan/...), cho 1 danh muc hoac tong. So da chi tinh luc doc
+ * tu giao dich (budgetService), khong luu san. strictMode chan giao dich lam vuot ngan sach. Xoa mem.
+ */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {
@@ -24,8 +29,10 @@ export default (sequelize) => {
       strictMode: { type: DataTypes.BOOLEAN, defaultValue: false },
 
       isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
-      rolloverEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
-      rolloverAmount: { type: DataTypes.DECIMAL(18, 2), defaultValue: 0 },
+      rolloverEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },  // cong phan con du ky truoc vao ky nay
+      rolloverAmount: { type: DataTypes.DECIMAL(18, 2), defaultValue: 0 },  // so du da chuyen sang tu ky truoc
+      // ky (ngay bat dau) da duoc tinh rollover -> chay lai cung ngay khong cong don
+      rolloverAppliedFor: { type: DataTypes.DATEONLY, allowNull: true },
       note: { type: DataTypes.STRING(500), allowNull: true },
     },
     {

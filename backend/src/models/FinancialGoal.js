@@ -1,3 +1,8 @@
+/**
+ * Bang financial_goals: muc tieu tiet kiem (mua laptop, du lich...). currentAmount tang/giam khi nap/rut;
+ * dat targetAmount thi status = completed. Xoa mem.
+ */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {

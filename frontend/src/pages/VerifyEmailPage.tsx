@@ -1,3 +1,8 @@
+/**
+ * Trang xac minh email (/verify-email?email=...): nhap OTP 6 so gui qua email sau khi dang ky; gui lai OTP.
+ * Xac minh xong ve trang dang nhap.
+ */
+
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { TrendingUp } from "lucide-react";
@@ -6,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authService } from "@/services/authService";
-import { getErrorMessage } from "@/lib/axios";
+import { toastError } from "@/lib/notify";
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate();
@@ -24,12 +29,13 @@ export default function VerifyEmailPage() {
       toast.success("Xác thực thành công! Hãy đăng nhập.");
       navigate("/signin");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
   };
 
+  // Gui lai OTP (backend gioi han so lan gui)
   const handleResend = async () => {
     if (!email) return toast.error("Vui lòng nhập email");
     setResending(true);
@@ -37,7 +43,7 @@ export default function VerifyEmailPage() {
       await authService.resendVerifyOtp(email);
       toast.success("Đã gửi lại OTP. Hãy kiểm tra email.");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setResending(false);
     }
@@ -50,7 +56,7 @@ export default function VerifyEmailPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Xác thực email</CardTitle>
+          <CardTitle className="text-2xl"><h1>Xác thực email</h1></CardTitle>
           <CardDescription>
             Nhập mã OTP 6 chữ số đã gửi đến email của bạn.
             <br />
@@ -74,6 +80,7 @@ export default function VerifyEmailPage() {
               <Input
                 id="code"
                 value={code}
+                // Chi giu toi da 6 chu so
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="123456"
                 maxLength={6}

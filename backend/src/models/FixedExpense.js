@@ -1,3 +1,8 @@
+/**
+ * Bang fixed_expenses: khoan chi / thu co dinh lap lai (tien nha, Netflix, luong...). Job nen hang ngay tim khoan
+ * den han (nextDueDate), tao giao dich neu autoDeduct va nhac truoc remindDaysBefore ngay. Xoa mem.
+ */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {
@@ -26,10 +31,10 @@ export default (sequelize) => {
       endDate: { type: DataTypes.DATEONLY, allowNull: true },
       // ngay sap toi can tao giao dich -> cron job dung field nay
       nextDueDate: { type: DataTypes.DATEONLY, allowNull: false },
-      lastGeneratedDate: { type: DataTypes.DATEONLY, allowNull: true },
+      lastGeneratedDate: { type: DataTypes.DATEONLY, allowNull: true },  // ky gan nhat da tao giao dich (chong tao lap)
 
-      autoDeduct: { type: DataTypes.BOOLEAN, defaultValue: true },
-      remindDaysBefore: { type: DataTypes.INTEGER, defaultValue: 1 },
+      autoDeduct: { type: DataTypes.BOOLEAN, defaultValue: true },  // true: tu tao giao dich khi den han; false: chi nhac
+      remindDaysBefore: { type: DataTypes.INTEGER, defaultValue: 1 },  // nhac truoc bao nhieu ngay
       isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
       note: { type: DataTypes.STRING(500), allowNull: true },
     },

@@ -1,6 +1,13 @@
+/**
+ * CSS goc cua app (Tailwind v4): nap Tailwind + hieu ung, bien mau cho giao dien sang (:root) va toi (.dark),
+ * vai style nen chung va class dung chung (text-income / text-expense...). Mau dung trong component qua
+ * class Tailwind (bg-primary, text-success...) anh xa toi cac bien nay trong tailwind.config.ts.
+ */
+
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Bien the dark: ap dung khi phan tu nam trong .dark (useThemeStore gan class "dark" len <html>) */
 @custom-variant dark (&:is(.dark *));
 @config "../tailwind.config.ts";
 
@@ -17,43 +24,45 @@
     --popover-foreground: 222.2 47.4% 11.2%;
 
     /* Xanh duong (primary) */
-    --primary: 217 91% 60%;
+    /* WCAG AA: chu trang tren nen primary >= 4.5:1 (truoc day 3.6:1) */
+    --primary: 221 83% 48%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 210 40% 96%;
     --secondary-foreground: 222.2 47.4% 11.2%;
 
     --muted: 210 40% 96%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted-foreground: 215 16% 42%;
 
     --accent: 210 40% 94%;
     --accent-foreground: 222.2 47.4% 11.2%;
 
     /* Xanh la cho thu nhap */
-    --success: 142 71% 45%;
+    --success: 142 72% 26%;
     --success-foreground: 0 0% 100%;
 
     /* Vang cam canh bao */
-    --warning: 38 92% 50%;
+    --warning: 30 96% 30%;
     --warning-foreground: 0 0% 100%;
 
     /* Do cho chi tieu / canh bao */
-    --destructive: 0 84% 60%;
+    --destructive: 0 74% 47%;
     --destructive-foreground: 0 0% 100%;
 
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 217 91% 60%;
+    --ring: 221 83% 48%;
 
     --radius: 0.75rem;
 
     --sidebar: 0 0% 100%;
     --sidebar-foreground: 215.3 25% 26.7%;
     --sidebar-accent: 210 40% 96%;
-    --sidebar-accent-foreground: 217 91% 60%;
+    --sidebar-accent-foreground: 221 83% 48%;
     --sidebar-border: 214.3 31.8% 91.4%;
   }
 
+  /* Giao dien toi: ghi de cac bien mau o tren */
   .dark {
     --background: 222.2 47.4% 6%;
     --foreground: 210 40% 98%;
@@ -64,8 +73,9 @@
     --popover: 222.2 47.4% 9%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: 217 91% 60%;
-    --primary-foreground: 0 0% 100%;
+    /* nen toi: primary sang + chu toi tren nut (>= 4.5:1 ca hai chieu) */
+    --primary: 213 94% 68%;
+    --primary-foreground: 222.2 47.4% 9%;
 
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
@@ -77,17 +87,17 @@
     --accent-foreground: 210 40% 98%;
 
     --success: 142 70% 50%;
-    --success-foreground: 0 0% 100%;
+    --success-foreground: 222.2 47.4% 9%;
 
     --warning: 38 92% 55%;
-    --warning-foreground: 0 0% 100%;
+    --warning-foreground: 222.2 47.4% 9%;
 
-    --destructive: 0 72% 55%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 91% 71%;
+    --destructive-foreground: 222.2 47.4% 9%;
 
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 217 91% 60%;
+    --ring: 213 94% 68%;
 
     --sidebar: 222.2 47.4% 7%;
     --sidebar-foreground: 210 40% 98%;
@@ -99,6 +109,7 @@
   * {
     border-color: hsl(var(--border));
   }
+  /* Chan cuon ngang tren man hinh nho (noi dung tran ra ngoai) */
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));

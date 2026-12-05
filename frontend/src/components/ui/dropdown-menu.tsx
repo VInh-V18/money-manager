@@ -1,3 +1,8 @@
+/**
+ * Menu tha xuong (Radix DropdownMenu): dieu khien bang ban phim, tu dong khi chon / bam ra ngoai.
+ * Dang dung cho menu tai khoan o Header.
+ */
+
 import * as React from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { cn } from "@/lib/utils";

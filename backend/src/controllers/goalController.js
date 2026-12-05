@@ -1,9 +1,17 @@
-import { asyncHandler } from "../utils/asyncHandler.js";
-import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
-import { FinancialGoal } from "../models/index.js";
-import { createNotification } from "../services/notificationService.js";
+/**
+ * Xu ly request /api/goals: muc tieu tiet kiem (CRUD, nap / rut tien). Nap / rut co the tru / cong vi
+ * nen nam o services/goalService.js (dung chung voi tro ly AI).
+ */
 
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { assertOwnedWallet, findOwnedOrThrow } from "../services/ownershipService.js";
+import { ok, created } from "../utils/response.js";
+import { FinancialGoal } from "../models/index.js";
+import { contributeToGoal, withdrawFromGoalBalance } from "../services/goalService.js";
+import { withTransaction } from "../utils/dbTransaction.js";
+import { daysBetween, today } from "../utils/date.js";
+
+/** Them so lieu tinh san cho frontend: % hoan thanh, con thieu, so ngay con lai, nen de danh moi ngay */
 const enrichGoal = (g) => {
   const target = Number(g.targetAmount);
   const current = Number(g.currentAmount);
@@ -12,10 +20,7 @@ const enrichGoal = (g) => {
   let daysLeft = null;
   let suggestedDaily = null;
   if (g.targetDate) {
-    daysLeft = Math.max(
-      0,
-      Math.ceil((new Date(g.targetDate) - new Date()) / (1000 * 60 * 60 * 24))
-    );
+    daysLeft = Math.max(0, daysBetween(today(), g.targetDate) ?? 0);
     if (daysLeft > 0 && remaining > 0) {
       suggestedDaily = Math.ceil(remaining / daysLeft);
     }
@@ -29,6 +34,7 @@ const enrichGoal = (g) => {
   };
 };
 
+/** GET /api/goals: Danh sach muc tieu */
 export const listGoals = asyncHandler(async (req, res) => {
   const goals = await FinancialGoal.findAll({
     where: { userId: req.user.id },
@@ -40,94 +46,63 @@ export const listGoals = asyncHandler(async (req, res) => {
   return ok(res, { items: goals.map(enrichGoal) });
 });
 
+/** GET /api/goals/:id: Chi tiet muc tieu */
 export const getGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.findByPk(req.params.id);
-  if (!g) throw notFoundError();
-  if (g.userId !== req.user.id) throw forbiddenError();
+  const g = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
   return ok(res, { goal: enrichGoal(g) });
 });
 
+/** Trang thai suy ra tu so tien khi client khong chi dinh */
+const deriveGoalStatus = (current, data) => {
+  if (data.status) return data.status;
+  const target = Number(data.targetAmount ?? current?.targetAmount);
+  const amount = Number(data.currentAmount ?? current?.currentAmount ?? 0);
+  const status = current?.status ?? "active";
+  // Da huy / tam dung thi giu nguyen; du tien -> hoan thanh; sua lai thieu tien -> quay ve dang thuc hien
+  if (["cancelled", "paused"].includes(status)) return status;
+  if (target > 0 && amount >= target) return "completed";
+  if (status === "completed") return "active";
+  return status;
+};
+
+/** POST /api/goals: Tao muc tieu */
 export const createGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.create({ ...req.body, userId: req.user.id });
+  await assertOwnedWallet(req.user.id, req.body.walletId);
+  const g = await FinancialGoal.create({
+    ...req.body,
+    userId: req.user.id,
+    status: deriveGoalStatus(null, req.body),
+  });
   return created(res, { goal: enrichGoal(g) }, "Tạo mục tiêu thành công");
 });
 
+/** PUT /api/goals/:id: Sua muc tieu */
 export const updateGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.findByPk(req.params.id);
-  if (!g) throw notFoundError();
-  if (g.userId !== req.user.id) throw forbiddenError();
-  await g.update(req.body);
+  const g = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
+  await assertOwnedWallet(req.user.id, req.body.walletId);
+  await g.update({ ...req.body, status: deriveGoalStatus(g, req.body) });
   return ok(res, { goal: enrichGoal(g) }, "Cập nhật thành công");
 });
 
+/** DELETE /api/goals/:id: Xoa muc tieu */
 export const deleteGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.findByPk(req.params.id);
-  if (!g) throw notFoundError();
-  if (g.userId !== req.user.id) throw forbiddenError();
+  const g = await findOwnedOrThrow(FinancialGoal, req.params.id, req.user.id);
   await g.destroy();
   return ok(res, null, "Đã xóa mục tiêu");
 });
 
+/** POST /api/goals/:id/add: Nap tien vao muc tieu */
 export const addToGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.findByPk(req.params.id);
-  if (!g) throw notFoundError();
-  if (g.userId !== req.user.id) throw forbiddenError();
-  if (g.status !== "active") {
-    throw badRequest("Mục tiêu đã hoàn tất hoặc đã hủy");
-  }
-
-  const targetAmount = Number(g.targetAmount);
-  const oldProgress = targetAmount > 0 ? (Number(g.currentAmount) / targetAmount) * 100 : 0;
-  const newCurrent = Number(g.currentAmount) + Number(req.body.amount);
-  const newProgress = targetAmount > 0 ? (newCurrent / targetAmount) * 100 : 0;
-  const data = { currentAmount: newCurrent };
-  if (newCurrent >= targetAmount) {
-    data.status = "completed";
-  }
-  await g.update(data);
-
-  if (data.status === "completed") {
-    await createNotification(req.user.id, {
-      type: "goal_progress",
-      severity: "info",
-      title: "Mục tiêu đã hoàn thành",
-      message: `Bạn đã hoàn thành mục tiêu "${g.name}".`,
-      relatedEntity: { entityType: "goal", entityId: g.id },
-    });
-  } else {
-    const milestone = [75, 50, 25].find((value) => oldProgress < value && newProgress >= value);
-    if (milestone) {
-      await createNotification(req.user.id, {
-        type: "goal_progress",
-        severity: "info",
-        title: "Tiến độ mục tiêu",
-        message: `Mục tiêu "${g.name}" đã đạt ${milestone}%.`,
-        relatedEntity: { entityType: "goal", entityId: g.id },
-      });
-    }
-  }
-  return ok(res, { goal: enrichGoal(g) }, "Đã cập nhật tiền tiết kiệm");
+  const goal = await withTransaction((dbTx) =>
+    contributeToGoal(req.user.id, req.params.id, req.body.amount, dbTx)
+  );
+  return ok(res, { goal: enrichGoal(goal) }, "Đã cập nhật tiền tiết kiệm");
 });
 
+/** POST /api/goals/:id/withdraw: Rut tien khoi muc tieu */
 export const withdrawFromGoal = asyncHandler(async (req, res) => {
-  const g = await FinancialGoal.findByPk(req.params.id);
-  if (!g) throw notFoundError();
-  if (g.userId !== req.user.id) throw forbiddenError();
-  if (g.status === "cancelled") {
-    throw badRequest("Mục tiêu đã hủy");
-  }
-
-  const amount = Number(req.body.amount);
-  const current = Number(g.currentAmount);
-  if (amount > current) {
-    throw badRequest("Số tiền rút vượt quá số tiền hiện có trong mục tiêu");
-  }
-
-  const data = { currentAmount: current - amount };
-  if (g.status === "completed" && data.currentAmount < Number(g.targetAmount)) {
-    data.status = "active";
-  }
-  await g.update(data);
-
-  return ok(res, { goal: enrichGoal(g) }, "Đã rút tiền khỏi mục tiêu");
+  const goal = await withTransaction((dbTx) =>
+    withdrawFromGoalBalance(req.user.id, req.params.id, req.body.amount, dbTx)
+  );
+  return ok(res, { goal: enrichGoal(goal) }, "Đã rút tiền khỏi mục tiêu");
 });

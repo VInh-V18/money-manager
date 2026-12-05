@@ -1,8 +1,11 @@
+/** Giao dien sang / toi: luu lua chon trong localStorage (persist) va bat / tat class "dark" tren <html>. */
+
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 type Theme = "light" | "dark";
 
+/** Giao dien dang dung va cac ham doi giao dien */
 interface ThemeState {
   theme: Theme;
   toggle: () => void;

@@ -1,3 +1,5 @@
+/** Dau trang dung chung: tieu de (h1), mo ta ngan, nut hanh dong ben phai (vd "Them giao dich"). */
+
 import { cn } from "@/lib/utils";
 
 interface Props {

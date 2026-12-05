@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Money Manager</string>
+    <string name="title_activity_main">Money Manager</string>
+    <string name="package_name">vn.moneymanager.app</string>
+    <string name="custom_url_scheme">vn.moneymanager.app</string>
+    <string name="shortcut_quick_add_short">Thêm giao dịch</string>
+    <string name="shortcut_quick_add_long">Thêm giao dịch mới</string>
+    <string name="shortcut_voice_short">Nói để ghi</string>
+    <string name="shortcut_voice_long">Ghi giao dịch bằng giọng nói</string>
+    <string name="widget_quick_add_label">Thêm nhanh</string>
+    <string name="widget_quick_add_description">Thêm khoản chi hoặc nói để ghi nhanh</string>
+    <string name="widget_add_expense">+ Thêm chi tiêu</string>
+    <string name="widget_voice">🎤 Nói</string>
+</resources>

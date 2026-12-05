@@ -1,3 +1,5 @@
+/** Bang ai_chat_messages: tung tin nhan trong 1 phien chat voi tro ly AI (nguoi dung hoi / AI tra loi). */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {
@@ -11,12 +13,15 @@ export default (sequelize) => {
         allowNull: false,
       },
       content: { type: DataTypes.TEXT("long"), allowNull: false },
+      // { model, usage, toolsUsed: [...], actionIds: [...], mode }
+      metadata: { type: DataTypes.JSON, allowNull: true },
     },
     {
       tableName: "ai_chat_messages",
       timestamps: true,
       updatedAt: false,
-      indexes: [{ fields: ["sessionId"] }],
+      // dem tin nhan nguoi dung trong ngay (gioi han luot hoi AI)
+      indexes: [{ fields: ["sessionId"] }, { name: "idx_ai_messages_session_role_created", fields: ["sessionId", "role", "createdAt"] }],
     }
   );
 

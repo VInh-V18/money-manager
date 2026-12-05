@@ -1,8 +1,14 @@
+/**
+ * Nut bam dung chung (kieu shadcn/ui). variant = kieu mau, size = kich thuoc;
+ * loading = hien vong quay va khoa nut (tranh bam 2 lan khi dang gui); asChild = ap kieu nut cho phan tu con (vd <Link>).
+ */
+
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+/** Bang class theo variant / size (cva) */
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
@@ -37,6 +43,7 @@ export interface ButtonProps
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, loading, disabled, children, ...props }, ref) => {
+    // asChild: Slot gop props / class vao phan tu con thay vi tao them the <button>
     const Comp = asChild ? Slot : "button";
     return (
       <Comp

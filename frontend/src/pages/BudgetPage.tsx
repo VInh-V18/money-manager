@@ -1,3 +1,9 @@
+/**
+ * Trang Ngan sach (/budgets): moi ngan sach dat muc chi toi da theo ky (ngay / tuan / thang / nam / tuy chinh),
+ * cho 1 danh muc chi hoac tat ca; hien da chi / con lai / % da dung, canh bao khi dat nguong (mac dinh 80%) va khi vuot.
+ * Nut "Goi y": backend de xuat muc ngan sach tung danh muc tu chi tieu thang truoc, bam de mo form dien san.
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,7 +12,7 @@ import { Plus, Pencil, Trash2, AlertTriangle, PiggyBank, Sparkles } from "lucide
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/avatar";
@@ -17,10 +23,12 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { budgetService } from "@/services/moduleServices";
 import { categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, toISODate, formatDate } from "@/lib/utils";
 import type { Budget, BudgetSummary, Category, BudgetPeriod } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
+/** Du lieu form ngan sach. strictMode (chan khoan chi lam vuot ngan sach) chua co o nhap tren form: tao moi = tat, sua = giu nguyen */
 const schema = z.object({
   name: z.string().min(1),
   categoryId: z.number().int().positive().nullable().optional(),
@@ -31,6 +39,7 @@ const schema = z.object({
   strictMode: z.boolean(),
 });
 type FormData = z.infer<typeof schema>;
+// Cac dang du lieu API danh sach co the tra (doc phong thu, xem load)
 type BudgetListResponse = {
   items?: Budget[];
   budgets?: Budget[];
@@ -38,6 +47,7 @@ type BudgetListResponse = {
 };
 type BudgetSuggestion = Awaited<ReturnType<typeof budgetService.suggestions>>["items"][number];
 
+/** Nhan tieng Viet cua ky ngan sach */
 const PERIOD_LABELS: Record<BudgetPeriod, string> = {
   daily: "Hàng ngày",
   weekly: "Hàng tuần",
@@ -71,6 +81,7 @@ export default function BudgetPage() {
     },
   });
 
+  // Tai danh sach ngan sach (kem so lieu da chi) va tong hop; loi thi xoa ve rong
   const load = async () => {
   setLoading(true);
   try {
@@ -96,17 +107,19 @@ export default function BudgetPage() {
   } catch (err) {
     setItems([]);
     setSummary(null);
-    toast.error(getErrorMessage(err));
+    toastError(err);
   } finally {
     setLoading(false);
   }
 };
 
+  // Lan dau: tai ngan sach va danh muc chi (cho o chon danh muc)
   useEffect(() => {
     load();
     categoryService.list("expense").then(setCategories).catch(() => {});
   }, []);
 
+  // Mo form: b = null -> tao moi (hang thang, canh bao 80%); co b -> sua
   const openForm = (b: Budget | null) => {
     setEditing(b);
     if (b) {
@@ -133,6 +146,7 @@ export default function BudgetPage() {
     setFormOpen(true);
   };
 
+  // Mo form tao moi dien san tu 1 goi y
   const openSuggestion = (item: BudgetSuggestion) => {
     setEditing(null);
     reset({
@@ -147,6 +161,7 @@ export default function BudgetPage() {
     setFormOpen(true);
   };
 
+  // Lay goi y ngan sach tu chi tieu thang truoc
   const loadSuggestions = async () => {
     setSuggestionsLoading(true);
     try {
@@ -154,7 +169,7 @@ export default function BudgetPage() {
       setSuggestions(data.items);
       if (data.items.length === 0) toast.info("Chưa đủ dữ liệu chi tiêu tháng trước để gợi ý");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSuggestionsLoading(false);
     }
@@ -162,6 +177,7 @@ export default function BudgetPage() {
 
   const onSubmit = async (data: FormData) => {
     try {
+      // null = ap dung cho moi danh muc chi
       const payload = { ...data, categoryId: data.categoryId || null };
       if (editing) {
         await budgetService.update(editing.id, payload);
@@ -173,7 +189,7 @@ export default function BudgetPage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -186,7 +202,7 @@ export default function BudgetPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
@@ -298,7 +314,7 @@ export default function BudgetPage() {
                     </p>
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(b)}>
+                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(b)} aria-label={`Sửa ngân sách ${b.name}`}>
                       <Pencil className="size-4" />
                     </Button>
                     <Button
@@ -306,6 +322,7 @@ export default function BudgetPage() {
                       variant="ghost"
                       onClick={() => setDeleting(b)}
                       className="text-destructive"
+                      aria-label={`Xoá ngân sách ${b.name}`}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -355,74 +372,72 @@ export default function BudgetPage() {
             <DialogTitle>{editing ? "Sửa ngân sách" : "Tạo ngân sách"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Tên</Label>
+            <FormField label="Tên" error={errors.name?.message}>
               <Input {...register("name")} placeholder="VD: Ăn uống tháng 5" />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-            </div>
+            </FormField>
 
-            <div className="space-y-2">
-              <Label>Số tiền giới hạn</Label>
-              <Controller
-                control={control}
-                name="amount"
-                render={({ field }) => (
-                  <CurrencyInput value={field.value} onChange={field.onChange} placeholder="0" />
-                )}
-              />
-              {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Chu kỳ</Label>
+            <FormField label="Số tiền giới hạn" error={errors.amount?.message}>
+              {(p) => (
                 <Controller
                   control={control}
-                  name="period"
+                  name="amount"
                   render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                    <CurrencyInput {...p} value={field.value} onChange={field.onChange} placeholder="0" />
+                  )}
+                />
+              )}
+            </FormField>
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Chu kỳ">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="period"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(PERIOD_LABELS).map(([k, v]) => (
+                            <SelectItem key={k} value={k}>{v}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+              </FormField>
+              <FormField label="Bắt đầu">
+                <Input type="date" {...register("startDate")} />
+              </FormField>
+            </div>
+
+            <FormField label="Danh mục (tuỳ chọn)">
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="categoryId"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ? String(field.value) : "all"}
+                      onValueChange={(v) => field.onChange(v === "all" ? null : Number(v))}
+                    >
+                      <SelectTrigger {...p}><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        {Object.entries(PERIOD_LABELS).map(([k, v]) => (
-                          <SelectItem key={k} value={k}>{v}</SelectItem>
+                        <SelectItem value="all">Tất cả danh mục</SelectItem>
+                        {categories.map((c) => (
+                          <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   )}
                 />
-              </div>
-              <div className="space-y-2">
-                <Label>Bắt đầu</Label>
-                <Input type="date" {...register("startDate")} />
-              </div>
-            </div>
+              )}
+            </FormField>
 
-            <div className="space-y-2">
-              <Label>Danh mục (tuỳ chọn)</Label>
-              <Controller
-                control={control}
-                name="categoryId"
-                render={({ field }) => (
-                  <Select
-                    value={field.value ? String(field.value) : "all"}
-                    onValueChange={(v) => field.onChange(v === "all" ? null : Number(v))}
-                  >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Tất cả danh mục</SelectItem>
-                      {categories.map((c) => (
-                        <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Cảnh báo khi đạt (%)</Label>
+            <FormField label="Cảnh báo khi đạt (%)">
               <Input type="number" min={0} max={100} {...register("warnThreshold", { valueAsNumber: true })} />
-            </div>
+            </FormField>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Hủy</Button>

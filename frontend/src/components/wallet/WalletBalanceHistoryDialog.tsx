@@ -1,6 +1,10 @@
+/**
+ * Hop thoai "Bien dong so du" cua 1 vi (trang Vi): 30 lan so du thay doi gan nhat
+ * (truoc / thay doi / sau, ly do: tao / sua / xoa giao dich, chuyen tien, doi soat).
+ */
+
 import { useEffect, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, History } from "lucide-react";
-import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -10,10 +14,11 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { walletService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { cn, formatCurrency, formatDateTime } from "@/lib/utils";
 import type { Wallet, WalletBalanceHistory } from "@/types";
+import { toastError } from "@/lib/notify";
 
+/** Ly do backend ghi khi so du doi -> nhan tieng Viet (sua giao dich = 2 dong: hoan tac cu + ap dung moi) */
 const REASON_LABELS: Record<string, string> = {
   transaction_create: "Tạo giao dịch",
   transaction_update_rollback: "Hoàn tác giao dịch cũ",
@@ -21,6 +26,7 @@ const REASON_LABELS: Record<string, string> = {
   transaction_delete: "Xóa giao dịch",
   wallet_transfer_out: "Chuyển tiền đi",
   wallet_transfer_in: "Nhận tiền chuyển",
+  reconcile: "Đối soát số dư",
 };
 
 interface Props {
@@ -33,13 +39,14 @@ export function WalletBalanceHistoryDialog({ open, onClose, wallet }: Props) {
   const [items, setItems] = useState<WalletBalanceHistory[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // Moi lan mo (hoac doi vi) thi tai lai
   useEffect(() => {
     if (!open || !wallet) return;
     setLoading(true);
     walletService
       .balanceHistory(wallet.id, 1, 30)
       .then((data) => setItems(data.items))
-      .catch((err) => toast.error(getErrorMessage(err)))
+      .catch((err) => toastError(err))
       .finally(() => setLoading(false));
   }, [open, wallet]);
 

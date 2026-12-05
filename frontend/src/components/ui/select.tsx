@@ -1,9 +1,23 @@
+/** O chon (Radix Select) dung chung: SelectTrigger (o hien gia tri), SelectContent (danh sach tha xuong), SelectItem (1 lua chon). */
+
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const Select = SelectPrimitive.Root;
+/**
+ * Radix Select co the goi onValueChange("") (form reset, gia tri khong khop item nao, jsdom) ->
+ * bo qua chuoi rong de khong lam mat lua chon / ra Number("") = 0. Radix cung khong cho Item value="",
+ * nen "khong chon" phai la 1 item co gia tri rieng (vd "none", "all").
+ */
+export function Select({ onValueChange, ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  return (
+    <SelectPrimitive.Root
+      {...props}
+      onValueChange={onValueChange ? (value) => value !== "" && onValueChange(value) : undefined}
+    />
+  );
+}
 export const SelectGroup = SelectPrimitive.Group;
 export const SelectValue = SelectPrimitive.Value;
 
@@ -55,6 +69,7 @@ export const SelectScrollDownButton = React.forwardRef<
 ));
 SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayName;
 
+/** Danh sach lua chon: mac dinh position "popper" -> nam ngay duoi o chon, rong bang o chon */
 export const SelectContent = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
@@ -95,6 +110,7 @@ export const SelectLabel = React.forwardRef<
 ));
 SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
+/** 1 lua chon: dau tich ben trai khi dang duoc chon */
 export const SelectItem = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>

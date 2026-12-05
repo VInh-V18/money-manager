@@ -1,3 +1,8 @@
+/**
+ * Bang activity_logs: nhat ky thao tac cua nguoi dung (tao/sua/xoa du lieu, doi mat khau, bat 2FA...).
+ * Hien o Cai dat -> Hoat dong; nhan tieng Viet cua tung `action` o frontend/src/lib/activityLabels.ts.
+ */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {

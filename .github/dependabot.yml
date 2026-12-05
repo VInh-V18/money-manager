@@ -1,0 +1,61 @@
+# Cap nhat phu thuoc tu dong: gom ban va (minor/patch) thanh 1 PR moi tuan de de review;
+# ban lon (major) tach rieng. CI (test + E2E + audit) chay tren tung PR truoc khi merge.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:00"
+      timezone: Asia/Ho_Chi_Minh
+    open-pull-requests-limit: 5
+    labels: [dependencies, backend]
+    commit-message:
+      prefix: "chore(deps-backend)"
+    groups:
+      backend-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:00"
+      timezone: Asia/Ho_Chi_Minh
+    open-pull-requests-limit: 5
+    labels: [dependencies, frontend]
+    commit-message:
+      prefix: "chore(deps-frontend)"
+    groups:
+      frontend-minor-patch:
+        update-types: [minor, patch]
+      # cac goi Capacitor phai cung phien ban (core / cli / android / ios / plugin)
+      capacitor:
+        patterns: ["@capacitor/*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:00"
+      timezone: Asia/Ho_Chi_Minh
+    labels: [dependencies, ci]
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gradle
+    directory: /frontend/android
+    schedule:
+      interval: monthly
+    labels: [dependencies, android]
+    commit-message:
+      prefix: "chore(deps-android)"
+    groups:
+      android:
+        patterns: ["*"]

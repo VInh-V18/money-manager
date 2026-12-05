@@ -1,3 +1,8 @@
+/**
+ * Trang Thong bao (/notifications): 50 thong bao moi nhat (tab tat ca / chua doc), danh dau da doc tung cai / tat ca,
+ * xoa tung cai / xoa moi thong bao da doc. Mau vien va icon theo muc do (nguy hiem / canh bao / thanh cong / thong tin).
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { Bell, Check, Trash2, AlertCircle, AlertTriangle, Info, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
@@ -7,19 +12,21 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/progre
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { notificationService } from "@/services/moduleServices";
-import { getErrorMessage } from "@/lib/axios";
 import { formatRelative } from "@/lib/utils";
 import { useNotificationStore } from "@/stores/useNotificationStore";
 import type { Notification } from "@/types";
 import { cn } from "@/lib/utils";
+import { toastError } from "@/lib/notify";
 
 export default function NotificationPage() {
   const [items, setItems] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [loading, setLoading] = useState(true);
+  // Cap nhat so chua doc tren chuong o Header cho khop voi trang nay
   const setGlobalUnread = useNotificationStore((s) => s.setUnreadCount);
 
+  // Tai danh sach theo tab dang chon + so chua doc
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -29,19 +36,20 @@ export default function NotificationPage() {
       setUnreadCount(count);
       setGlobalUnread(count);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
   }, [filter, setGlobalUnread]);
   useEffect(() => { load(); }, [load]);
 
+  // Cac thao tac duoi day xong deu tai lai danh sach (de so chua doc dung)
   const markRead = async (id: number) => {
     try {
       await notificationService.markRead(id);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -51,7 +59,7 @@ export default function NotificationPage() {
       toast.success("Đã đánh dấu tất cả");
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -60,7 +68,7 @@ export default function NotificationPage() {
       await notificationService.remove(id);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -70,10 +78,11 @@ export default function NotificationPage() {
       toast.success("Đã xoá thông báo đã đọc");
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
+  // Icon theo muc do thong bao
   const severityIcon = (s: Notification["severity"]) => {
     if (s === "danger") return <AlertCircle className="size-5 text-destructive" />;
     if (s === "warning") return <AlertTriangle className="size-5 text-warning" />;
@@ -81,6 +90,7 @@ export default function NotificationPage() {
     return <Info className="size-5 text-primary" />;
   };
 
+  // Vien trai mau theo muc do
   const severityBg = (s: Notification["severity"]) => {
     if (s === "danger") return "border-l-2 border-l-destructive";
     if (s === "warning") return "border-l-2 border-l-warning";

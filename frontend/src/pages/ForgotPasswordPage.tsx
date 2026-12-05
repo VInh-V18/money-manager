@@ -1,3 +1,8 @@
+/**
+ * Trang quen mat khau (/forgot-password), 3 buoc: nhap email -> nhap OTP gui qua email (doi lay resetToken)
+ * -> dat mat khau moi. Xong ve trang dang nhap.
+ */
+
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { TrendingUp } from "lucide-react";
@@ -6,8 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authService } from "@/services/authService";
-import { getErrorMessage } from "@/lib/axios";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
+// Buoc hien tai cua quy trinh
 type Step = "email" | "otp" | "password";
 
 export default function ForgotPasswordPage() {
@@ -19,6 +26,7 @@ export default function ForgotPasswordPage() {
   const [newPassword, setNewPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Gui OTP dat lai mat khau toi email (dung cho ca "Gui OTP" va "Gui lai OTP")
   const requestOtp = async () => authService.forgotPassword(email);
 
   const submitEmail = async (e: React.FormEvent) => {
@@ -29,7 +37,7 @@ export default function ForgotPasswordPage() {
       toast.success("Đã gửi OTP vào email của bạn");
       setStep("otp");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -42,12 +50,13 @@ export default function ForgotPasswordPage() {
       setCode("");
       toast.success("Đã gửi lại OTP vào email của bạn");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
   };
 
+  // Xac minh OTP -> backend tra resetToken ngan han dung cho buoc dat mat khau
   const submitOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -56,12 +65,13 @@ export default function ForgotPasswordPage() {
       setResetToken(resetToken);
       setStep("password");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
   };
 
+  // Kiem tra mat khau manh o trinh duyet roi dat lai bang resetToken
   const submitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
@@ -80,7 +90,7 @@ export default function ForgotPasswordPage() {
       toast.success("Đặt lại mật khẩu thành công. Hãy đăng nhập lại.");
       navigate("/signin");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
@@ -93,7 +103,7 @@ export default function ForgotPasswordPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Quên mật khẩu</CardTitle>
+          <CardTitle className="text-2xl"><h1>Quên mật khẩu</h1></CardTitle>
           <CardDescription>
             {step === "email" && "Nhập email để nhận OTP đặt lại mật khẩu"}
             {step === "otp" && "Nhập mã OTP đã gửi đến email của bạn"}
@@ -121,8 +131,7 @@ export default function ForgotPasswordPage() {
 
           {step === "otp" && (
             <form onSubmit={submitOtp} className="space-y-4">
-              <div className="space-y-2">
-                <Label>Mã OTP</Label>
+              <FormField label="Mã OTP">
                 <Input
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -130,7 +139,7 @@ export default function ForgotPasswordPage() {
                   maxLength={6}
                   required
                 />
-              </div>
+              </FormField>
               <Button type="submit" className="w-full" loading={loading}>
                 Xác nhận OTP
               </Button>
@@ -142,8 +151,7 @@ export default function ForgotPasswordPage() {
 
           {step === "password" && (
             <form onSubmit={submitPassword} className="space-y-4">
-              <div className="space-y-2">
-                <Label>Mật khẩu mới</Label>
+              <FormField label="Mật khẩu mới" hint="Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.">
                 <Input
                   type="password"
                   value={newPassword}
@@ -151,10 +159,7 @@ export default function ForgotPasswordPage() {
                   minLength={8}
                   required
                 />
-                <p className="text-xs text-muted-foreground">
-                  Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
-                </p>
-              </div>
+              </FormField>
               <Button type="submit" className="w-full" loading={loading}>
                 Đặt lại mật khẩu
               </Button>

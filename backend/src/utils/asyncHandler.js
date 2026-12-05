@@ -6,5 +6,6 @@
  *   router.get("/", asyncHandler(async (req, res) => { ... }))
  */
 export const asyncHandler = (fn) => (req, res, next) => {
+  // Loi (throw hoac promise bi tu choi) -> next(err) -> errorMiddleware tra JSON loi chuan
   Promise.resolve(fn(req, res, next)).catch(next);
 };

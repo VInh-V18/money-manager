@@ -1,3 +1,9 @@
+/**
+ * Trang Muc tieu tiet kiem (/goals): tao / sua / xoa muc tieu (so tien can, han chot, icon, mau),
+ * tien do %, so ngay con lai + so tien nen de moi ngay, nap them / rut bot tien.
+ * Nap / rut chi cap nhat so tien cua muc tieu (khong tru / cong so du vi); dat du so tien -> muc tieu tu hoan thanh.
+ */
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,7 +12,7 @@ import { Minus, Plus, Pencil, Trash2, Target, CheckCircle2, Wallet as WalletIcon
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
@@ -16,10 +22,14 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { IconBubble } from "@/components/common/IconBubble";
 import { goalService } from "@/services/moduleServices";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, formatDate, toISODate } from "@/lib/utils";
 import type { Goal } from "@/types";
+import { DEFAULT_COLOR, GOAL_ICONS, PICKER_COLORS } from "@/lib/palettes";
+import { ColorPicker, IconPicker } from "@/components/common/Pickers";
+import { FieldGroup, FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
+/** Du lieu form muc tieu (currentAmount: so tien da co san khi tao) */
 const schema = z.object({
   name: z.string().min(1),
   targetAmount: z.number().positive(),
@@ -31,8 +41,6 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
-const ICONS = ["target", "plane", "home", "car", "graduation-cap", "heart", "gift", "rocket"];
-const COLORS = ["#3B82F6", "#10B981", "#F97316", "#EC4899", "#A855F7", "#0EA5E9", "#EF4444", "#FBBF24"];
 
 export default function GoalPage() {
   const [items, setItems] = useState<Goal[]>([]);
@@ -59,7 +67,7 @@ export default function GoalPage() {
       targetDate: "",
       startDate: toISODate(new Date()),
       icon: "target",
-      color: COLORS[0],
+      color: DEFAULT_COLOR,
     },
   });
 
@@ -68,13 +76,14 @@ export default function GoalPage() {
     try {
       setItems(await goalService.list());
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setLoading(false);
     }
   };
   useEffect(() => { load(); }, []);
 
+  // Mo form: g = null -> tao moi; co g -> sua
   const openForm = (g: Goal | null) => {
     setEditing(g);
     if (g) {
@@ -95,7 +104,7 @@ export default function GoalPage() {
         targetDate: "",
         startDate: toISODate(new Date()),
         icon: "target",
-        color: COLORS[0],
+        color: DEFAULT_COLOR,
       });
     }
     setFormOpen(true);
@@ -103,6 +112,7 @@ export default function GoalPage() {
 
   const onSubmit = async (data: FormData) => {
     try {
+      // De trong han chot -> null (muc tieu khong thoi han)
       const payload = { ...data, targetDate: data.targetDate || null };
       if (editing) {
         await goalService.update(editing.id, payload);
@@ -114,7 +124,7 @@ export default function GoalPage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -127,12 +137,13 @@ export default function GoalPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
   };
 
+  // Nap them tien vao muc tieu (backend thong bao khi dat moc 25 / 50 / 75 / 100%)
   const handleAddToGoal = async () => {
     if (!addingTo || addAmount <= 0) return;
     setAdding(true);
@@ -143,12 +154,13 @@ export default function GoalPage() {
       setAddAmount(0);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setAdding(false);
     }
   };
 
+  // Rut bot tien khoi muc tieu; kiem tra truoc khong rut qua so dang co
   const handleWithdrawFromGoal = async () => {
     if (!withdrawingFrom || withdrawAmount <= 0) return;
     if (withdrawAmount > Number(withdrawingFrom.currentAmount)) {
@@ -163,7 +175,7 @@ export default function GoalPage() {
       setWithdrawAmount(0);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setWithdrawing(false);
     }
@@ -215,7 +227,7 @@ export default function GoalPage() {
                       </div>
                     </div>
                     <div className="flex gap-1 shrink-0">
-                      <Button size="icon-sm" variant="ghost" onClick={() => openForm(g)}>
+                      <Button size="icon-sm" variant="ghost" onClick={() => openForm(g)} aria-label={`Sửa mục tiêu ${g.name}`}>
                         <Pencil className="size-4" />
                       </Button>
                       <Button
@@ -223,6 +235,7 @@ export default function GoalPage() {
                         variant="ghost"
                         onClick={() => setDeleting(g)}
                         className="text-destructive"
+                        aria-label={`Xoá mục tiêu ${g.name}`}
                       >
                         <Trash2 className="size-4" />
                       </Button>
@@ -286,84 +299,55 @@ export default function GoalPage() {
             <DialogTitle>{editing ? "Sửa mục tiêu" : "Tạo mục tiêu mới"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Tên</Label>
+            <FormField label="Tên" error={errors.name?.message}>
               <Input {...register("name")} placeholder="VD: Du lịch Đà Nẵng" />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            </FormField>
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Cần">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="targetAmount"
+                    render={({ field }) => <CurrencyInput {...p} value={field.value} onChange={field.onChange} />}
+                  />
+                )}
+              </FormField>
+              <FormField label="Đã có">
+                {(p) => (
+                  <Controller
+                    control={control}
+                    name="currentAmount"
+                    render={({ field }) => <CurrencyInput {...p} value={field.value} onChange={field.onChange} />}
+                  />
+                )}
+              </FormField>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Cần</Label>
-                <Controller
-                  control={control}
-                  name="targetAmount"
-                  render={({ field }) => <CurrencyInput value={field.value} onChange={field.onChange} />}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Đã có</Label>
-                <Controller
-                  control={control}
-                  name="currentAmount"
-                  render={({ field }) => <CurrencyInput value={field.value} onChange={field.onChange} />}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Bắt đầu</Label>
+              <FormField label="Bắt đầu">
                 <Input type="date" {...register("startDate")} />
-              </div>
-              <div className="space-y-2">
-                <Label>Hạn (tuỳ chọn)</Label>
+              </FormField>
+              <FormField label="Hạn (tuỳ chọn)">
                 <Input type="date" {...register("targetDate")} />
-              </div>
+              </FormField>
             </div>
 
-            <div className="space-y-2">
-              <Label>Icon</Label>
+            <FieldGroup label="Icon">
               <Controller
                 control={control}
                 name="icon"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {ICONS.map((ic) => (
-                      <button
-                        type="button"
-                        key={ic}
-                        onClick={() => field.onChange(ic)}
-                        className={`p-2 rounded-lg border ${field.value === ic ? "border-primary bg-primary/10" : "border-border"}`}
-                      >
-                        <IconBubble icon={ic} color="#6B7280" size="sm" />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <IconPicker options={GOAL_ICONS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
-            <div className="space-y-2">
-              <Label>Màu</Label>
+            <FieldGroup label="Màu">
               <Controller
                 control={control}
                 name="color"
-                render={({ field }) => (
-                  <div className="flex flex-wrap gap-2">
-                    {COLORS.map((c) => (
-                      <button
-                        type="button"
-                        key={c}
-                        onClick={() => field.onChange(c)}
-                        className={`size-8 rounded-full ${field.value === c ? "ring-2 ring-foreground ring-offset-2" : ""}`}
-                        style={{ background: c }}
-                      />
-                    ))}
-                  </div>
-                )}
+                render={({ field }) => <ColorPicker options={PICKER_COLORS} value={field.value} onChange={field.onChange} />}
               />
-            </div>
+            </FieldGroup>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Hủy</Button>
@@ -379,10 +363,9 @@ export default function GoalPage() {
           <DialogHeader>
             <DialogTitle>Bỏ thêm tiền vào "{addingTo?.name}"</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <Label>Số tiền</Label>
+          <FormField label="Số tiền">
             <CurrencyInput value={addAmount} onChange={setAddAmount} className="text-xl h-12" />
-          </div>
+          </FormField>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddingTo(null)}>Hủy</Button>
             <Button onClick={handleAddToGoal} loading={adding} disabled={addAmount <= 0}>
@@ -401,8 +384,9 @@ export default function GoalPage() {
             <div className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
               Hiện có: {formatCurrency(withdrawingFrom?.currentAmount || 0)}
             </div>
-            <Label>Số tiền rút</Label>
-            <CurrencyInput value={withdrawAmount} onChange={setWithdrawAmount} className="text-xl h-12" />
+            <FormField label="Số tiền rút">
+              <CurrencyInput value={withdrawAmount} onChange={setWithdrawAmount} className="text-xl h-12" />
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setWithdrawingFrom(null)}>Hủy</Button>

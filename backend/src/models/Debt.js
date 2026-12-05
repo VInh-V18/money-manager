@@ -1,3 +1,8 @@
+/**
+ * Bang debts: khoan no - minh no nguoi khac hoac nguoi khac no minh. Tra no (debtService) co the tru/cong vi
+ * va tao giao dich; khoan sinh ra tu chia tien nhom co billSplitId. Xoa mem.
+ */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {
@@ -22,7 +27,7 @@ export default (sequelize) => {
 
       borrowedDate: { type: DataTypes.DATEONLY, allowNull: false },
       dueDate: { type: DataTypes.DATEONLY, allowNull: true },
-      interestRate: { type: DataTypes.DECIMAL(5, 2), allowNull: true, defaultValue: 0 },
+      interestRate: { type: DataTypes.DECIMAL(5, 2), allowNull: true, defaultValue: 0 },  // lai suat %/nam: tinh tien lai hien thi (debtController)
       interestType: {
         type: DataTypes.ENUM("none", "simple", "compound"),
         defaultValue: "none",
@@ -33,7 +38,11 @@ export default (sequelize) => {
         defaultValue: "active",
       },
       note: { type: DataTypes.STRING(500), allowNull: true },
-      lastDueNotifiedDate: { type: DataTypes.DATEONLY, allowNull: true },
+      lastDueNotifiedDate: { type: DataTypes.DATEONLY, allowNull: true },  // ngay da nhac den han gan nhat (khong nhac lap trong ngay)
+      // khoan nay sinh ra tu lan chia tien nao (neu co)
+      billSplitId: { type: DataTypes.INTEGER, allowNull: true },
+      // ma ngan trong noi dung chuyen khoan VietQR -> webhook ngan hang tu gach no
+      paymentCode: { type: DataTypes.STRING(12), allowNull: true },
     },
     {
       tableName: "debts",
@@ -44,6 +53,8 @@ export default (sequelize) => {
         { fields: ["userId", "status"] },
         { fields: ["userId", "status", "dueDate"] },
         { fields: ["dueDate"] },
+        // KHONG khai bao index cho cot them bang migration (paymentCode, billSplitId): sync() chay
+        // TRUOC migration va tu them index con thieu -> loi vi cot chua co. Tao trong ensureIndexes().
       ],
     }
   );

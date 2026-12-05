@@ -1,3 +1,8 @@
+/**
+ * Bang categories: danh muc thu / chi cua tung nguoi (An uong, Luong...), co the long nhau (parentId).
+ * Loai thu/chi khong doi duoc sau khi tao (giao dich cu se sai loai). Xoa mem.
+ */
+
 import { DataTypes } from "sequelize";
 
 export default (sequelize) => {

@@ -5,8 +5,8 @@
  * After OAuth, we redirect with a short-lived opaque code; the frontend
  * exchanges the code for the actual token via a POST request.
  *
- * Uses Redis when available, falls back to in-memory Map.
- * TTL is intentionally short (60s) — enough for the frontend JS to run.
+ * Dung Redis khi co (nhieu instance dung chung), khong thi luu trong RAM.
+ * TTL ngan (60s) — du de frontend doi code.
  */
 import crypto from "crypto";
 import { cache } from "../libs/redis.js";
@@ -17,10 +17,12 @@ const CACHE_PREFIX = "oauth_code:";
 // In-memory fallback when Redis is not configured
 const memStore = new Map(); // code -> { accessToken, refreshToken, expiresAt }
 
+/** Luu tam trong RAM kem thoi diem het han */
 const memSet = (code, value) => {
   memStore.set(code, { ...value, expiresAt: Date.now() + TTL_SECONDS * 1000 });
 };
 
+/** Doc tu RAM; het han thi xoa va coi nhu khong co */
 const memGet = (code) => {
   const entry = memStore.get(code);
   if (!entry) return null;
@@ -42,42 +44,31 @@ setInterval(() => {
 }, 5 * 60 * 1000).unref();
 
 /**
- * Store OAuth tokens and return a one-time code.
+ * Luu token, tra ve code dung 1 lan.
+ * Redis (dung chung moi instance) la noi luu chinh; chi giu trong RAM khi khong ghi duoc Redis.
+ * Khong ghi ca 2 noi: ban sao trong RAM cua instance nay se cho doi lai code da dung o instance khac.
  */
-export const createOAuthCode = async ({ accessToken, refreshToken }) => {
+export const createOAuthCode = async (value) => {
   const code = crypto.randomBytes(32).toString("hex");
-  const value = { accessToken, refreshToken };
-
-  await cache.set(`${CACHE_PREFIX}${code}`, value, TTL_SECONDS);
-  // Always set in-memory too as fallback
-  memSet(code, value);
-
+  const storedInRedis = await cache.set(`${CACHE_PREFIX}${code}`, value, TTL_SECONDS);
+  if (!storedInRedis) memSet(code, value);
   return code;
 };
 
 /**
- * Exchange a one-time code for tokens. Deletes the code after use.
- * Returns null if code is invalid or expired.
+ * Doi code lay token (xoa ngay khi doc, nguyen tu). null neu sai / het han / da dung.
  */
 export const consumeOAuthCode = async (code) => {
   if (!code || typeof code !== "string" || !/^[0-9a-f]{64}$/.test(code)) {
     return null;
   }
+  const fromRedis = await cache.take(`${CACHE_PREFIX}${code}`);
+  if (fromRedis) return fromRedis;
 
-  // Try Redis first
-  const redisVal = await cache.get(`${CACHE_PREFIX}${code}`);
-  if (redisVal) {
-    await cache.del(`${CACHE_PREFIX}${code}`);
-    memDel(code); // clean both stores
-    return redisVal;
-  }
-
-  // Fallback to in-memory
-  const memVal = memGet(code);
-  if (memVal) {
-    memDel(code);
-    return memVal;
-  }
-
-  return null;
+  const entry = memGet(code);
+  if (!entry) return null;
+  memDel(code);
+  // Bo truong noi bo expiresAt truoc khi tra ve
+  const { expiresAt: _expiresAt, ...value } = entry;
+  return value;
 };

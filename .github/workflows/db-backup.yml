@@ -1,0 +1,123 @@
+name: DB backup & restore drill
+
+# Sao luu DB production moi ngay (02:30 gio VN) len S3/R2, giu 14 ban,
+# roi KHOI PHUC THU ban vua tao vao MySQL tam + kiem tra toan ven.
+# Can secrets: DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME, BACKUP_S3_BUCKET,
+# BACKUP_S3_ENDPOINT (R2), AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY, BACKUP_ENCRYPTION_KEY.
+# Chua cau hinh -> workflow tu bo qua (khong bao do).
+on:
+  schedule:
+    # 19:30 UTC = 02:30 gio Viet Nam
+    - cron: "30 19 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: db-backup
+  # Khong huy giua chung 1 lan sao luu dang chay
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Buoc 1: dump DB production, ma hoa, tai len S3 / R2 (scripts/db-backup.sh)
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+      name: ${{ steps.dump.outputs.BACKUP_NAME }}
+    env:
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_SSL: "true"
+      BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+      BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+      BACKUP_S3_PREFIX: money-manager/db
+      BACKUP_RETENTION: "14"
+      BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      # Thieu secrets -> danh dau "chua cau hinh", cac buoc sau tu bo qua
+      - id: check
+        run: |
+          if [ -n "$DB_HOST" ] && [ -n "$BACKUP_S3_BUCKET" ]; then echo "configured=true" >> "$GITHUB_OUTPUT";
+          else echo "configured=false" >> "$GITHUB_OUTPUT"; echo "::notice::Chưa cấu hình secrets sao lưu — bỏ qua"; fi
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.configured == 'true'
+      - name: Cài MySQL client
+        if: steps.check.outputs.configured == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client >/dev/null
+      - id: dump
+        name: Dump + mã hoá + tải lên
+        if: steps.check.outputs.configured == 'true'
+        run: scripts/db-backup.sh
+
+  # Buoc 2: tai ban vua sao luu ve MySQL tam, kiem tra toan ven va thu khoi dong backend tren do
+  restore-drill:
+    needs: backup
+    if: needs.backup.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: drill
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pdrill"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+      BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+      BACKUP_S3_PREFIX: money-manager/db
+      BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      RESTORE_DB_HOST: 127.0.0.1
+      RESTORE_DB_USER: root
+      RESTORE_DB_PASSWORD: drill
+      RESTORE_DB_NAME: money_manager_restore_drill
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài MySQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client >/dev/null
+      - name: Khôi phục bản vừa sao lưu
+        run: scripts/db-restore.sh "${{ needs.backup.outputs.name }}"
+      - name: Kiểm tra toàn vẹn
+        run: scripts/db-verify.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Khởi động backend trên bản khôi phục (chạy migration mới nếu có)
+        working-directory: backend
+        env:
+          NODE_ENV: production
+          PORT: "5099"
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASSWORD: drill
+          DB_NAME: money_manager_restore_drill
+          JWT_ACCESS_SECRET: drill-access-secret-0123456789abcdef
+          JWT_REFRESH_SECRET: drill-refresh-secret-0123456789abcdef
+          CLIENT_URLS: http://localhost
+          DISABLE_JOBS: "true"
+        run: |
+          npm ci --omit=dev
+          node src/server.js & echo $! > server.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5099/api/health/ready; then echo; kill "$(cat server.pid)"; exit 0; fi
+            sleep 2
+          done
+          echo "Backend không sẵn sàng trên bản khôi phục" >&2
+          exit 1

@@ -1,9 +1,16 @@
+/**
+ * Xu ly request /api/debts: khoan no (CRUD, tinh lai hien thi, tu chuyen qua han) va tra no.
+ * Tra no co tru / cong vi nen nam o services/debtService.js (dung chung voi tro ly AI).
+ */
+
 import { Op } from "sequelize";
+import { assertOwnedWallet, findOwnedOrThrow } from "../services/ownershipService.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
-import { Debt, sequelize } from "../models/index.js";
-import { createTransactionWithBalance } from "../services/transactionService.js";
+import { badRequest } from "../utils/errors.js";
+import { Debt } from "../models/index.js";
+import { withTransaction } from "../utils/dbTransaction.js";
+import { recordDebtPayment } from "../services/debtService.js";
 import { formatDate, today } from "../utils/date.js";
 
 /**
@@ -12,6 +19,7 @@ import { formatDate, today } from "../utils/date.js";
  */
 const calcInterest = (principal, ratePercent, interestType, borrowedDate) => {
   if (!ratePercent || !interestType || interestType === "none") return 0;
+  // r: lai suat / nam (so thap phan); t: so nam tu ngay vay toi nay
   const r = Number(ratePercent) / 100;
   const msPerYear = 365.25 * 24 * 60 * 60 * 1000;
   const t = (Date.now() - new Date(borrowedDate).getTime()) / msPerYear;
@@ -21,6 +29,7 @@ const calcInterest = (principal, ratePercent, interestType, borrowedDate) => {
   return 0;
 };
 
+/** Them so lieu tinh san cho frontend: con lai, tien lai, tong ca lai */
 const enrichDebt = (d) => {
   const interest = calcInterest(d.amount, d.interestRate, d.interestType, d.borrowedDate);
   const totalWithInterest = Number(d.amount) + interest;
@@ -33,9 +42,11 @@ const enrichDebt = (d) => {
   };
 };
 
+/** GET /api/debts: Danh sach khoan no */
 export const listDebts = asyncHandler(async (req, res) => {
   // tu cap nhat trang thai overdue truoc khi tra
   const todayStr = formatDate(today());
+  // Danh dau "qua han" cac khoan con no ma da qua ngay den han
   await Debt.update(
     { status: "overdue" },
     {
@@ -57,86 +68,54 @@ export const listDebts = asyncHandler(async (req, res) => {
   return ok(res, { items: items.map(enrichDebt) });
 });
 
+/** GET /api/debts/:id: Chi tiet khoan no */
 export const getDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
+  const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   return ok(res, { debt: enrichDebt(d) });
 });
 
+/**
+ * Kiem tra va suy ra trang thai no: da tra khong vuot tong no;
+ * status = paid neu tra du, overdue neu qua han, nguoc lai active.
+ */
+const normalizeDebt = (current, data) => {
+  const amount = Number(data.amount ?? current?.amount);
+  const paid = Number(data.paidAmount ?? current?.paidAmount ?? 0);
+  if (paid > amount) throw badRequest(`Số đã trả (${paid}) không được lớn hơn tổng nợ (${amount})`);
+  const dueDate = data.dueDate !== undefined ? data.dueDate : current?.dueDate;
+  const status = paid >= amount ? "paid" : dueDate && dueDate < formatDate(today()) ? "overdue" : "active";
+  return { ...data, status };
+};
+
+/** POST /api/debts: Tao khoan no */
 export const createDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.create({ ...req.body, userId: req.user.id });
+  await assertOwnedWallet(req.user.id, req.body.walletId);
+  const d = await Debt.create({ ...normalizeDebt(null, req.body), userId: req.user.id });
   return created(res, { debt: enrichDebt(d) }, "Tạo thành công");
 });
 
+/** PUT /api/debts/:id: Sua khoan no */
 export const updateDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
-  await d.update(req.body);
+  const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
+  await assertOwnedWallet(req.user.id, req.body.walletId);
+  await d.update(normalizeDebt(d, req.body));
   return ok(res, { debt: enrichDebt(d) });
 });
 
+/** DELETE /api/debts/:id: Xoa khoan no */
 export const deleteDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
+  const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   await d.destroy();
   return ok(res, null, "Đã xóa khoản nợ");
 });
 
 /**
- * Tra no:
- *   - Cong them paidAmount
- *   - Neu da tra du -> status = paid
- *   - Neu co walletId -> tao GD expense (minh no nguoi khac) hoac income (nguoi khac no minh)
+ * POST /api/debts/:id/pay: Tra / thu no
+ * Tra no - logic nam o services/debtService.js (dung chung voi AI agent)
  */
 export const payDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
-  if (d.status === "paid") throw badRequest("Khoản nợ đã trả hết");
-
-  const { amount, walletId, payDate, note } = req.body;
-  const newPaid = Number(d.paidAmount) + Number(amount);
-  if (newPaid > Number(d.amount)) {
-    throw badRequest(
-      `Số tiền trả (${newPaid}) vượt tổng nợ (${d.amount})`
-    );
-  }
-
-  await sequelize.transaction(async (dbTx) => {
-    await d.update(
-      {
-        paidAmount: newPaid,
-        status: newPaid >= Number(d.amount) ? "paid" : "active",
-      },
-      { transaction: dbTx }
-    );
-
-    // tao GD tuong ung neu chon vi
-    if (walletId) {
-      const txType = d.type === "owed_by_me" ? "expense" : "income";
-      const desc =
-        d.type === "owed_by_me"
-          ? `Tra no ${d.personName}`
-          : `${d.personName} tra no`;
-      await createTransactionWithBalance(
-        req.user.id,
-        {
-          walletId,
-          type: txType,
-          subType: "regular",
-          amount,
-          description: desc,
-          note,
-          transactionDate: payDate,
-        },
-        dbTx
-      );
-    }
-  });
-
-  await d.reload();
-  return ok(res, { debt: enrichDebt(d) }, "Đã ghi nhận thanh toán");
+  const { debt } = await withTransaction((dbTx) =>
+    recordDebtPayment(req.user.id, req.params.id, req.body, dbTx)
+  );
+  return ok(res, { debt: enrichDebt(debt) }, "Đã ghi nhận thanh toán");
 });

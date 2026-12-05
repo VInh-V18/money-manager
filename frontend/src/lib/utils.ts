@@ -1,29 +1,63 @@
+/** Tien ich hien thi dung chung: gop class CSS, dinh dang tien / ngay / thoi gian tuong doi, doi ngay <-> chuoi. */
+
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
+/** Gop class Tailwind: bo class falsy va giai quyet class xung dot (vd "p-2 p-4" -> "p-4") */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Format số tiền VND */
+/**
+ * Tien te mac dinh khi khong truyen (= tien te chinh cua nguoi dung). Tong so du,
+ * bao cao, ngan sach deu tinh theo tien te chinh; so du/giao dich cua tung vi
+ * truyen currency cua vi.
+ */
+let defaultCurrency = "VND";
+/** Doi tien te mac dinh (goi khi biet tien te chinh cua nguoi dung) */
+export const setDefaultCurrency = (currency?: string | null) => {
+  defaultCurrency = (currency || "VND").toUpperCase();
+};
+
+/** So tien -> chuoi hien thi: VND "1.250.000 d", ngoai te theo chuan Intl ("12,50 US$") */
 export function formatCurrency(
   amount: number | string | null | undefined,
-  currency = "VND"
+  currency: string | null | undefined = defaultCurrency
 ): string {
   const n = Number(amount || 0);
-  if (currency === "VND") {
+  if (!currency || currency.toUpperCase() === "VND") {
     return new Intl.NumberFormat("vi-VN").format(Math.round(n)) + " ₫";
   }
-  return new Intl.NumberFormat("vi-VN", { style: "currency", currency }).format(n);
+  try {
+    return new Intl.NumberFormat("vi-VN", { style: "currency", currency: currency.toUpperCase() }).format(n);
+  } catch {
+    // ma tien te la -> Intl nem RangeError, khong de vo ca trang
+    return `${new Intl.NumberFormat("vi-VN").format(n)} ${currency}`;
+  }
 }
 
-/** Format số tiền ngắn gọn cho card thống kê: 1.5tr, 250k */
+/**
+ * Chuoi ngay thuan "YYYY-MM-DD" phai doc theo gio dia phuong:
+ * new Date("2026-12-04") la 00:00 UTC -> o mui gio am hien thanh 03/12.
+ */
+function toLocalDate(d: string | Date): Date {
+  if (d instanceof Date) return d;
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? parseISODate(d) : new Date(d);
+}
+
+/** 1 chu so thap phan kieu Viet Nam, bo ",0": 1.5 -> "1,5", 2.0 -> "2" */
+const oneDecimal = (n: number) => n.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+
+/**
+ * So tien rut gon cho truc bieu do / o nho: 950 | 15k | 1,5tr | 2 tỷ (giu dau am).
+ * Dung chung cho moi bieu do de cung 1 cach hien thi.
+ */
 export function formatCompact(amount: number | string | null | undefined): string {
   const n = Number(amount || 0);
   const abs = Math.abs(n);
   const sign = n < 0 ? "-" : "";
-  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1)}t`;
-  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}tr`;
+  if (abs >= 1_000_000_000) return `${sign}${oneDecimal(abs / 1_000_000_000)} tỷ`;
+  if (abs >= 1_000_000) return `${sign}${oneDecimal(abs / 1_000_000)}tr`;
   if (abs >= 1_000) return `${sign}${Math.round(abs / 1_000)}k`;
   return `${sign}${Math.round(abs)}`;
 }
@@ -31,7 +65,8 @@ export function formatCompact(amount: number | string | null | undefined): strin
 /** Format ngày dd/MM/yyyy */
 export function formatDate(d: string | Date | null | undefined): string {
   if (!d) return "";
-  const date = typeof d === "string" ? new Date(d) : d;
+  const date = toLocalDate(d);
+  if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("vi-VN");
 }
 
@@ -51,7 +86,7 @@ export function formatDateTime(d: string | Date | null | undefined): string {
 /** Định dạng "hôm nay / hôm qua / 3 ngày trước" */
 export function formatRelative(d: string | Date | null | undefined): string {
   if (!d) return "";
-  const date = typeof d === "string" ? new Date(d) : d;
+  const date = toLocalDate(d);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const target = new Date(date);
@@ -76,3 +111,7 @@ export function toISODate(d: Date): string {
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
+
+/** So chu so thap phan nen dung cho 1 loai tien (VND, JPY, KRW... khong co xu) */
+export const currencyDecimals = (currency?: string | null) =>
+  !currency || ["VND", "JPY", "KRW", "IDR"].includes(currency.toUpperCase()) ? 0 : 2;
