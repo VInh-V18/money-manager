@@ -12,6 +12,7 @@ export const telegramWebhookRouter = express.Router();
 telegramWebhookRouter.post(
   "/",
   rateLimit({ windowMs: 60 * 1000, max: 600, skip, standardHeaders: true, legacyHeaders: false, keyGenerator: () => "telegram" }),
+  ctrl.verifyWebhookSecret,
   validate(telegramUpdateSchema),
   ctrl.webhook
 );

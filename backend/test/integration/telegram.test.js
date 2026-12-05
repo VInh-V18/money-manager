@@ -64,6 +64,9 @@ describe("Telegram — webhook + liên kết", () => {
   it("chặn webhook sai secret; liên kết bằng mã dùng một lần qua deep link", async () => {
     await hook({ message: {} }, null).expect(401);
     await hook({ message: {} }, "sai-secret").expect(401);
+    // sai secret -> 401 truoc khi xem noi dung (khong lo cau truc qua loi 400)
+    await api().post("/api/telegram/webhook").set("X-Telegram-Bot-Api-Secret-Token", "sai").send({ khong: "hop le" }).expect(401);
+    await api().post("/api/telegram/webhook").set("X-Telegram-Bot-Api-Secret-Token", env.TELEGRAM_WEBHOOK_SECRET).send({ khong: "hop le" }).expect(400);
 
     const { user, auth, chatId, code } = await linkedUser();
     expect(lastText()).toContain("Đã kết nối");
