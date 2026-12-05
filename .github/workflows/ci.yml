@@ -121,6 +121,36 @@ jobs:
           path: frontend/android/app/build/outputs/apk/debug/*.apk
           retention-days: 7
 
+  # App iOS (Capacitor + Swift Package Manager): build cho Simulator, khong ky -> bat loi native som
+  ios:
+    runs-on: macos-latest
+    needs: [frontend]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Build web
+        run: npm run build
+        env:
+          VITE_API_URL: https://api.example.invalid/api
+          VITE_BACKEND_URL: https://api.example.invalid
+      - run: npx cap sync ios
+      - name: Build for iOS Simulator (unsigned)
+        working-directory: frontend/ios/App
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 80
+
   e2e:
     runs-on: ubuntu-latest
     needs: [frontend, backend]

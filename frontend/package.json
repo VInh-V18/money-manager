@@ -12,12 +12,14 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
-    "gen:api": "openapi-typescript ../docs/openapi.json -o src/types/api.gen.ts"
+    "gen:api": "openapi-typescript ../docs/openapi.json -o src/types/api.gen.ts",
+    "prebuild": "node scripts/well-known.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
     "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
     "@capacitor/push-notifications": "^7.0.7",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-avatar": "^1.1.10",

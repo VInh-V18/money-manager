@@ -100,6 +100,8 @@ const env = {
   WEBAUTHN_RP_ID: t("WEBAUTHN_RP_ID"),
   WEBAUTHN_RP_NAME: t("WEBAUTHN_RP_NAME") || "Money Manager",
   WEBAUTHN_ORIGINS: t("WEBAUTHN_ORIGINS"),
+  /** Van tay SHA-256 chung chi ky app Android (cach nhau dau phay): passkey trong WebView cua app */
+  ANDROID_CERT_SHA256: t("ANDROID_CERT_SHA256"),
   /** Web Push (PWA): tao bang `npx web-push generate-vapid-keys` */
   VAPID_PUBLIC_KEY: t("VAPID_PUBLIC_KEY"),
   VAPID_PRIVATE_KEY: t("VAPID_PRIVATE_KEY"),
