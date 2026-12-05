@@ -28,6 +28,7 @@ const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const FeedbackPage = lazy(() => import("./pages/FeedbackPage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 const AiPage = lazy(() => import("./pages/AiPage"));
+const NetWorthPage = lazy(() => import("./pages/NetWorthPage"));
 
 const PageLoader = () => (
   <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
@@ -62,6 +63,7 @@ function App() {
                   <Route path="/debts" element={<DebtPage />} />
                   <Route path="/templates" element={<TemplatePage />} />
                   <Route path="/reports" element={<ReportPage />} />
+                  <Route path="/net-worth" element={<NetWorthPage />} />
                   <Route path="/ai" element={<AiPage />} />
                   <Route path="/notifications" element={<NotificationPage />} />
                   <Route path="/feedback" element={<FeedbackPage />} />

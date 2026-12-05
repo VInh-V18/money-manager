@@ -40,6 +40,8 @@ import BankEventModel from "./BankEvent.js";
 import BankAccountModel from "./BankAccount.js";
 import BillSplitModel from "./BillSplit.js";
 import TelegramAccountModel from "./TelegramAccount.js";
+import NetWorthItemModel from "./NetWorthItem.js";
+import NetWorthSnapshotModel from "./NetWorthSnapshot.js";
 
 // 1. khoi tao tat ca model
 const User = UserModel(sequelize);
@@ -80,6 +82,8 @@ const BankEvent = BankEventModel(sequelize);
 const BankAccount = BankAccountModel(sequelize);
 const BillSplit = BillSplitModel(sequelize);
 const TelegramAccount = TelegramAccountModel(sequelize);
+const NetWorthItem = NetWorthItemModel(sequelize);
+const NetWorthSnapshot = NetWorthSnapshotModel(sequelize);
 
 // 2. dinh nghia quan he
 
@@ -156,6 +160,10 @@ BillSplit.hasMany(Debt, { foreignKey: "billSplitId", as: "participants", constra
 Debt.belongsTo(BillSplit, { foreignKey: "billSplitId", constraints: false });
 User.hasOne(TelegramAccount, { foreignKey: "userId", onDelete: "CASCADE" });
 TelegramAccount.belongsTo(User, { foreignKey: "userId" });
+User.hasMany(NetWorthItem, { foreignKey: "userId", onDelete: "CASCADE" });
+NetWorthItem.belongsTo(User, { foreignKey: "userId" });
+User.hasMany(NetWorthSnapshot, { foreignKey: "userId", onDelete: "CASCADE" });
+NetWorthSnapshot.belongsTo(User, { foreignKey: "userId" });
 PushSubscription.belongsTo(User, { foreignKey: "userId" });
 Passkey.belongsTo(User, { foreignKey: "userId" });
 
@@ -304,6 +312,8 @@ export {
   BankAccount,
   BillSplit,
   TelegramAccount,
+  NetWorthItem,
+  NetWorthSnapshot,
 };
 
 export default {
@@ -346,4 +356,6 @@ export default {
   BankAccount,
   BillSplit,
   TelegramAccount,
+  NetWorthItem,
+  NetWorthSnapshot,
 };

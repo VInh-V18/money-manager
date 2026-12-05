@@ -31,6 +31,7 @@ import { bankConnectionRouter, bankWebhookRouter } from "./routes/bankRoute.js";
 import { bankAccountRouter, billSplitRouter } from "./routes/vietQrRoute.js";
 import { telegramRouter, telegramWebhookRouter } from "./routes/telegramRoute.js";
 import accountRoute from "./routes/accountRoute.js";
+import netWorthRoute from "./routes/netWorthRoute.js";
 import { buildOpenApiDocument } from "./docs/openapiGenerator.js";
 import * as models from "./models/index.js";
 import { registerReportCacheHooks } from "./services/reportCache.js";
@@ -88,6 +89,7 @@ export const API_ROUTES = [
   ["/templates", templateRouter, "Templates"],
   ["/notifications", notifRouter, "Notifications"],
   ["/reports", reportRoute, "Reports"],
+  ["/net-worth", netWorthRoute, "Net worth"],
   ["/ai", aiRoute, "AI"],
   ["/files", fileRoute, "Files"],
   ["/feedback", feedbackRoute, "Feedback"],
