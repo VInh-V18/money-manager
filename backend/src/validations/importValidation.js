@@ -20,6 +20,8 @@ export const statementCommitSchema = z.object({
         reference: z.string().trim().max(100).optional().nullable(),
         categoryId: z.coerce.number().int().positive().optional().nullable(),
         note: z.string().trim().max(1000).optional().nullable(),
+        // nguoi dung tu chon danh muc o buoc xem truoc -> hoc "mo ta -> danh muc"
+        learn: z.boolean().optional(),
       })
     )
     .min(1, "Chưa chọn giao dịch nào")

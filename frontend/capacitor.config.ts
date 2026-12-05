@@ -2,7 +2,8 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 /**
  * App Android/iOS boc ban build web (dist). Build app:
- *   VITE_API_URL=https://<api>/api VITE_BACKEND_URL=https://<api> npm run build && npx cap sync android
+ *   VITE_API_URL=https://<api>/api VITE_BACKEND_URL=https://<api> npm run build && npx cap sync android (hoac ios)
+ * iOS dung Swift Package Manager (khong CocoaPods) - xem docs/MOBILE.md.
  * Backend can them origin cua WebView vao CLIENT_URLS: https://localhost (Android), capacitor://localhost (iOS).
  */
 const config: CapacitorConfig = {

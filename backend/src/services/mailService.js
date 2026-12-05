@@ -1,10 +1,8 @@
 import { getTransporter, mailFrom } from "../config/mail.js";
 import { deliverEmail } from "../jobs/queue.js";
 import { AppError } from "../utils/errors.js";
+import { escapeHtml } from "../utils/text.js";
 
-/** Noi dung thong bao co the chua ten do nguoi dung dat (vi, khoan chi...) -> escape truoc khi nhung HTML */
-export const escapeHtml = (value) =>
-  String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
 export const sendOtpEmail = async ({ to, code, purpose, displayName }) => {
   const transporter = getTransporter();

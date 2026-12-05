@@ -7,16 +7,17 @@ import IORedis from "ioredis";
 import env from "../../src/config/env.js";
 import { setTransporterForTesting } from "../../src/config/mail.js";
 import { sequelize } from "../../src/models/index.js";
-import { EMAIL_RETRY, deliverEmail, getQueueStats, startEmailWorker, startJobQueue, stopJobQueue } from "../../src/jobs/queue.js";
+import { EMAIL_RETRY, getQueueStats, startEmailWorker, startJobQueue, stopJobQueue } from "../../src/jobs/queue.js";
 import { JOBS, startScheduler, stopScheduler } from "../../src/jobs/cronJobs.js";
 import { sendNotificationEmail } from "../../src/services/mailService.js";
+import { sleep } from "../../src/utils/async.js";
 
 const url = process.env.REDIS_TEST_URL;
 const waitFor = async (check, ms = 10_000) => {
   const until = Date.now() + ms;
   while (Date.now() < until) {
     if (await check()) return true;
-    await new Promise((r) => setTimeout(r, 50));
+    await sleep(50);
   }
   throw new Error("Hết thời gian chờ");
 };
@@ -101,7 +102,7 @@ describe.skipIf(!url)("Hàng đợi BullMQ (Redis thật)", () => {
     env.REDIS_URL = "redis://127.0.0.1:1/0";
     try {
       const started = Date.now();
-      const mode = await Promise.race([startScheduler(), new Promise((r) => setTimeout(() => r("treo"), 25_000))]);
+      const mode = await Promise.race([startScheduler(), sleep(25_000).then(() => "treo")]);
       expect(mode).toBe("cron");
       expect(Date.now() - started).toBeLessThan(20_000);
     } finally {

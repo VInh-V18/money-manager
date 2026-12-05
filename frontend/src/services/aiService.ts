@@ -247,8 +247,8 @@ export const aiService = {
   deleteMemory: (id: number) => api.delete(`/ai/memories/${id}`).then(() => true),
   clearMemories: () => api.delete("/ai/memories").then((r) => r.data.data as { deleted: number }),
 
-  classify: (text: string, type?: "income" | "expense") =>
-    api.post("/ai/classify", { text, type }).then((r) => r.data.data as AiClassificationResponse),
+  classify: (text: string, type?: "income" | "expense", context: { amount?: number; walletId?: number } = {}) =>
+    api.post("/ai/classify", { text, type, ...context }).then((r) => r.data.data as AiClassificationResponse),
   spendingTotal: () => api.get("/ai/spending-total").then((r) => r.data.data as AiSpendingTotalResponse),
   /** Cau noi / go nhanh -> the xac nhan (chua ghi gi) */
   draftText: (text: string) =>

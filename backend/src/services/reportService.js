@@ -3,9 +3,7 @@ import {
   Transaction,
   Wallet,
   Category,
-  Budget,
   Debt,
-  FixedExpense,
 } from "../models/index.js";
 import { calculateBudgetsSummary } from "./budgetService.js";
 import { summarizeUserBalances } from "./currencyService.js";
@@ -13,8 +11,6 @@ import {
   formatDate,
   startOfMonth,
   endOfMonth,
-  startOfWeek,
-  startOfYear,
   addDays,
   today,
   parseDateOnly,
@@ -352,7 +348,6 @@ export const getMonthlyComparison = async (userId) => {
 export const getForecast = async (userId) => {
   const monthFrom = formatDate(startOfMonth());
   const todayStr = formatDate(today());
-  const monthTo = formatDate(endOfMonth());
 
   // Dem theo ngay lich (truoc day endOfMonth la 23:59:59.999 -> ceil + 1 ra 32 ngay
   // voi thang 31 ngay, lam du bao chi tieu cuoi thang bi thoi phong).

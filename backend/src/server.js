@@ -1,4 +1,5 @@
 import path from "path";
+import { ensureTelegramWebhook } from "./services/telegram/telegramBot.js";
 import fs from "fs";
 
 import env from "./config/env.js";
@@ -47,7 +48,9 @@ const shutdown = async (signal) => {
   force.unref();
   try {
     getIo()?.close();
-    await new Promise((resolve) => httpServer.close(() => resolve()));
+    await new Promise((resolve) => {
+      httpServer.close(() => resolve());
+    });
     // dung lich + cho job/email dang xu ly xong truoc khi dong DB
     await stopScheduler();
     await sequelize.close();
@@ -76,6 +79,10 @@ const start = async () => {
     const mode = await startScheduler();
     logger.info(`Lịch job nền: ${mode === "bullmq" ? "BullMQ (Redis)" : "node-cron"}`);
     ensureFreshRates().catch((err) => logger.warn(`[FX] Không kiểm tra được tỷ giá: ${err.message}`));
+    // bot Telegram: dang ky webhook + menu lenh (idempotent, khong chan khoi dong)
+    ensureTelegramWebhook()
+      .then((done) => done && logger.info("✓ Bot Telegram: đã đăng ký webhook"))
+      .catch((err) => logger.warn(`[telegram] Không đăng ký được webhook: ${err.message}`));
   }
   httpServer.listen(env.PORT, () => {
     logger.info(`Server chạy tại http://localhost:${env.PORT} (version ${env.APP_VERSION})`);

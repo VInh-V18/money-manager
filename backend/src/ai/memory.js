@@ -3,6 +3,7 @@ import { AiMemory } from "../models/index.js";
 import { badRequest, notFoundError } from "../utils/errors.js";
 
 export const MAX_MEMORIES = 50;
+/** so ghi nho moi nhat dua vao system prompt */
 export const PROMPT_MEMORIES = 25;
 
 // Khong luu bi mat vao bo nho AI (mat khau, OTP, so the/tai khoan...)

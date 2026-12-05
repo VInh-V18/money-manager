@@ -90,7 +90,7 @@ describe("Nhập sao kê ngân hàng / ví", () => {
     const rows = res.body.data.rows;
     const byRef = Object.fromEntries(rows.map((r) => [r.reference, r]));
     expect(byRef.FT26337003).toMatchObject({ categoryId: anUong.id, categorySource: "history", duplicateOfId: expect.any(Number), selected: false });
-    expect(byRef.FT26336002).toMatchObject({ categoryId: luong.id, categorySource: "rule" });
+    expect(byRef.FT26336002).toMatchObject({ categoryId: luong.id, categorySource: "keyword" });
     expect(byRef.FT26335001).toMatchObject({ categoryId: diChuyen.id, categorySource: "ai" });
     expect(res.body.data.stats.duplicates).toBe(1);
   });

@@ -34,6 +34,8 @@ export interface User {
   baseCurrency?: string;
   timezone: string;
   twoFactorEnabled?: boolean;
+  /** da yeu cau xoa tai khoan: thoi diem xoa vinh vien (huy duoc truoc do) */
+  deletionScheduledAt?: string | null;
   createdAt: string;
 }
 
@@ -346,7 +348,8 @@ export type NotificationType =
   | "goal_progress"
   | "debt_due"
   | "remind_log"
-  | "system";
+  | "system"
+  | "bank_transaction";
 
 export interface Notification {
   id: number;

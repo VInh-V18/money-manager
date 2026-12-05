@@ -1,7 +1,7 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
-import { assertOwnedRefs } from "../services/ownershipService.js";
+import { notFoundError, badRequest } from "../utils/errors.js";
+import { assertOwnedRefs, findOwnedOrThrow } from "../services/ownershipService.js";
 import { FixedExpense, Category, Wallet } from "../models/index.js";
 import { generateDueFixedExpenses, firstDueOnOrAfter } from "../services/fixedExpenseService.js";
 import { detectRecurring, dismissSuggestion } from "../services/recurringService.js";
@@ -20,11 +20,7 @@ export const listFixedExpenses = asyncHandler(async (req, res) => {
 });
 
 export const getFixedExpense = asyncHandler(async (req, res) => {
-  const fe = await FixedExpense.findByPk(req.params.id, {
-    include: [{ model: Wallet }, { model: Category }],
-  });
-  if (!fe) throw notFoundError("Không tìm thấy khoản chi cố định");
-  if (fe.userId !== req.user.id) throw forbiddenError();
+  const fe = await findOwnedOrThrow(FixedExpense, req.params.id, req.user.id, { notFound: "Không tìm thấy khoản chi cố định", include: [{ model: Wallet }, { model: Category }] });
   return ok(res, { fixedExpense: fe });
 });
 
@@ -53,9 +49,7 @@ export const createFixedExpense = asyncHandler(async (req, res) => {
 });
 
 export const updateFixedExpense = asyncHandler(async (req, res) => {
-  const fe = await FixedExpense.findByPk(req.params.id);
-  if (!fe) throw notFoundError("Không tìm thấy khoản chi cố định");
-  if (fe.userId !== req.user.id) throw forbiddenError();
+  const fe = await findOwnedOrThrow(FixedExpense, req.params.id, req.user.id, { notFound: "Không tìm thấy khoản chi cố định" });
 
   await assertOwnedRefs(req.user.id, {
     walletId: req.body.walletId,
@@ -86,9 +80,7 @@ export const updateFixedExpense = asyncHandler(async (req, res) => {
 });
 
 export const deleteFixedExpense = asyncHandler(async (req, res) => {
-  const fe = await FixedExpense.findByPk(req.params.id);
-  if (!fe) throw notFoundError();
-  if (fe.userId !== req.user.id) throw forbiddenError();
+  const fe = await findOwnedOrThrow(FixedExpense, req.params.id, req.user.id);
   await fe.destroy();
   return ok(res, null, "Đã xóa");
 });

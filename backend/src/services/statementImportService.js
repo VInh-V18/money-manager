@@ -7,11 +7,13 @@ import { addDays, formatDate, parseDateOnly, today } from "../utils/date.js";
 import { MAX_AMOUNT, toCents } from "../utils/money.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { logger } from "../utils/logger.js";
-import { parseAmount, parseCsvDate, parseCsvRecords } from "./exportService.js";
-import { classifyByKeywords } from "./aiService.js";
+import { parseAmount, parseCsvDate, parseCsvRecords } from "./export/parsers.js";
+import { classifyByKeywords } from "../ai/classify.js";
+import { learnFromTransaction, matchCategoryRule } from "./categoryRuleService.js";
 import { createTransactionWithBalance } from "./transactionService.js";
 import { normalizeDescription } from "./recurringService.js";
 import { getLlmProvider, isAiConfigured } from "../ai/llm/index.js";
+import { toSearchKey } from "../utils/text.js";
 
 /**
  * Nhap sao ke ngan hang / vi dien tu (CSV, XLSX):
@@ -23,14 +25,7 @@ import { getLlmProvider, isAiConfigured } from "../ai/llm/index.js";
 
 export const MAX_STATEMENT_ROWS = 2000;
 
-const norm = (text) =>
-  String(text ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+const norm = toSearchKey;
 
 // Ten cot thuong gap (da bo dau). exact: chi khop nguyen ven (tranh "co" khop "con lai").
 const COLUMN_SYNONYMS = {
@@ -355,19 +350,32 @@ export const previewStatement = async (userId, { buffer, filename, walletId, use
   ]);
   const byType = { income: categories.filter((c) => c.type === "income"), expense: categories.filter((c) => c.type === "expense") };
 
-  const out = items.map((it) => {
-    let categoryId = fromHistory(history, it.type, it.description);
-    let categorySource = categoryId ? "history" : null;
+  const validIds = new Set(categories.map((c) => c.id));
+  const out = [];
+  for (const it of items) {
+    let categoryId = null;
+    let categorySource = null;
+    if (it.description) {
+      const rule = await matchCategoryRule(userId, { description: it.description, type: it.type, amount: it.amount, walletId: wallet.id });
+      if (rule && validIds.has(rule.categoryId)) {
+        categoryId = rule.categoryId;
+        categorySource = "rule";
+      }
+    }
+    if (!categoryId) {
+      categoryId = fromHistory(history, it.type, it.description);
+      categorySource = categoryId ? "history" : null;
+    }
     if (!categoryId && it.description) {
       const byKeyword = classifyByKeywords(it.description, byType[it.type]);
       if (byKeyword) {
         categoryId = byKeyword.id;
-        categorySource = "rule";
+        categorySource = "keyword";
       }
     }
     const duplicateOfId = duplicates.get(it) || null;
-    return { ...it, categoryId, categorySource, duplicateOfId, selected: !duplicateOfId };
-  });
+    out.push({ ...it, categoryId, categorySource, duplicateOfId, selected: !duplicateOfId });
+  }
 
   if (useAi) {
     const unique = new Map();
@@ -450,6 +458,9 @@ export const commitStatement = async (userId, { walletId, bank = null, rows }) =
       );
       if (row.reference) already.add(row.reference);
       imported += 1;
+      if (row.learn && row.categoryId && row.description) {
+        await learnFromTransaction(userId, { description: row.description, type: row.type, categoryId: row.categoryId }).catch(() => null);
+      }
     } catch (err) {
       errors.push({ index: i, line: row.line ?? null, reason: err.message || "Không nhập được" });
     }

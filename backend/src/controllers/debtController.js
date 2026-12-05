@@ -1,8 +1,8 @@
 import { Op } from "sequelize";
-import { assertOwnedWallet } from "../services/ownershipService.js";
+import { assertOwnedWallet, findOwnedOrThrow } from "../services/ownershipService.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import { badRequest } from "../utils/errors.js";
 import { Debt } from "../models/index.js";
 import { withTransaction } from "../utils/dbTransaction.js";
 import { recordDebtPayment } from "../services/debtService.js";
@@ -60,9 +60,7 @@ export const listDebts = asyncHandler(async (req, res) => {
 });
 
 export const getDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
+  const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   return ok(res, { debt: enrichDebt(d) });
 });
 
@@ -86,18 +84,14 @@ export const createDebt = asyncHandler(async (req, res) => {
 });
 
 export const updateDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
+  const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   await assertOwnedWallet(req.user.id, req.body.walletId);
   await d.update(normalizeDebt(d, req.body));
   return ok(res, { debt: enrichDebt(d) });
 });
 
 export const deleteDebt = asyncHandler(async (req, res) => {
-  const d = await Debt.findByPk(req.params.id);
-  if (!d) throw notFoundError();
-  if (d.userId !== req.user.id) throw forbiddenError();
+  const d = await findOwnedOrThrow(Debt, req.params.id, req.user.id);
   await d.destroy();
   return ok(res, null, "Đã xóa khoản nợ");
 });

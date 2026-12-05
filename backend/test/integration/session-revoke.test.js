@@ -15,12 +15,16 @@ let baseUrl;
 beforeAll(async () => {
   server = http.createServer(app);
   initSocket(server);
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 afterAll(async () => {
   getIo()?.close();
-  await new Promise((resolve) => server.close(resolve));
+  await new Promise((resolve) => {
+    server.close(resolve);
+  });
   await sequelize.close();
 });
 
@@ -50,8 +54,12 @@ describe("Đăng xuất thiết bị có hiệu lực ngay", () => {
 
     const phoneSocket = await connect(phone.token);
     const laptopSocket = await connect(laptop.token);
-    const revoked = new Promise((resolve) => phoneSocket.once("session:revoked", resolve));
-    const disconnected = new Promise((resolve) => phoneSocket.once("disconnect", resolve));
+    const revoked = new Promise((resolve) => {
+      phoneSocket.once("session:revoked", resolve);
+    });
+    const disconnected = new Promise((resolve) => {
+      phoneSocket.once("disconnect", resolve);
+    });
 
     const sessions = await api().get("/api/auth/sessions").set("Authorization", `Bearer ${laptop.token}`).set("Cookie", laptop.cookie);
     const phoneSession = sessions.body.data.items.find((s) => !s.isCurrent);

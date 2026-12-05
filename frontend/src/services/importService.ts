@@ -9,7 +9,8 @@ export interface StatementRow {
   description: string;
   reference: string | null;
   categoryId: number | null;
-  categorySource: "history" | "rule" | "ai" | null;
+  /** null + co danh muc = nguoi dung tu chon o buoc xem truoc -> he thong hoc lai */
+  categorySource: "rule" | "history" | "keyword" | "ai" | null;
   duplicateOfId: number | null;
   selected: boolean;
 }
@@ -39,7 +40,7 @@ export const importService = {
       .post("/imports/statement/commit", {
         walletId,
         bank,
-        rows: rows.map(({ line, date, type, amount, description, reference, categoryId }) => ({
+        rows: rows.map(({ line, date, type, amount, description, reference, categoryId, categorySource }) => ({
           line,
           date,
           type,
@@ -47,6 +48,7 @@ export const importService = {
           description,
           reference,
           categoryId,
+          learn: Boolean(categoryId && description && categorySource === null),
         })),
       }, { timeout: 120_000 })
       .then((r) => {

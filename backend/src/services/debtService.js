@@ -7,8 +7,9 @@ import { createTransactionWithBalance } from "./transactionService.js";
 /**
  * Ghi nhan tra no (atomic). Khoa dong Debt -> 2 lan tra dong thoi khong vuot tong no.
  * Neu co walletId: tao GD expense (minh no nguoi khac) hoac income (nguoi khac tra minh).
+ * txExtras (chi dung noi bo, vd webhook ngan hang): metadata them, idempotencyKey, gio giao dich.
  */
-export const recordDebtPayment = async (userId, debtId, { amount, walletId, payDate, note }, dbTx) => {
+export const recordDebtPayment = async (userId, debtId, { amount, walletId, payDate, note }, dbTx, txExtras = {}) => {
   const d = await Debt.findByPk(debtId, { transaction: dbTx, lock: dbTx.LOCK.UPDATE });
   if (!d) throw notFoundError("Không tìm thấy khoản nợ");
   if (d.userId !== userId) throw forbiddenError();
@@ -46,7 +47,9 @@ export const recordDebtPayment = async (userId, debtId, { amount, walletId, payD
         description: desc,
         note,
         transactionDate: payDate,
-        metadata: { source: "debt_payment", debtId: d.id },
+        ...(txExtras.transactionTime ? { transactionTime: txExtras.transactionTime } : {}),
+        ...(txExtras.idempotencyKey ? { idempotencyKey: txExtras.idempotencyKey } : {}),
+        metadata: { ...(txExtras.metadata || {}), source: "debt_payment", debtId: d.id },
       },
       dbTx
     );

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatCurrency, formatDate } from "./utils";
+import { formatCompact, formatCurrency, formatDate } from "./utils";
 
 const ORIGINAL_TZ = process.env.TZ;
 afterEach(() => {
@@ -32,5 +32,17 @@ describe("formatDate", () => {
 
   it("giá trị không hợp lệ trả chuỗi rỗng", () => {
     expect(formatDate("not-a-date")).toBe("");
+  });
+});
+
+describe("formatCompact", () => {
+  it("rút gọn theo kiểu Việt Nam, giữ dấu âm", () => {
+    expect(formatCompact(950)).toBe("950");
+    expect(formatCompact(15_400)).toBe("15k");
+    expect(formatCompact(1_500_000)).toBe("1,5tr");
+    expect(formatCompact(2_000_000)).toBe("2tr");
+    expect(formatCompact(-3_250_000)).toBe("-3,3tr");
+    expect(formatCompact(1_200_000_000)).toBe("1,2 tỷ");
+    expect(formatCompact(null)).toBe("0");
   });
 });

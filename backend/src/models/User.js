@@ -30,6 +30,8 @@ export default (sequelize) => {
       twoFactorSecret: { type: DataTypes.STRING(255), allowNull: true },
       // buoc thoi gian TOTP da dung gan nhat -> chong dung lai ma (replay)
       twoFactorLastStep: { type: DataTypes.BIGINT, allowNull: true },
+      // da yeu cau xoa tai khoan: du lieu bi xoa vinh vien vao thoi diem nay (huy duoc truoc do)
+      deletionScheduledAt: { type: DataTypes.DATE, allowNull: true },
     },
     {
       tableName: "users",

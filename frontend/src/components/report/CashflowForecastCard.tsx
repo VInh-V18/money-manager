@@ -3,7 +3,7 @@ import { AlertTriangle, TrendingUp } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { reportService, type CashflowForecast } from "@/services/reportService";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatCompact } from "@/lib/utils";
 
 const KIND_LABEL: Record<string, string> = {
   fixed: "Chi cố định",
@@ -12,8 +12,6 @@ const KIND_LABEL: Record<string, string> = {
   recurring_expense: "Chi định kỳ",
 };
 
-const compact = (value: number) =>
-  Math.abs(value) >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}tr` : Math.abs(value) >= 1000 ? `${Math.round(value / 1000)}k` : String(value);
 
 /** Du bao so du 30/60/90 ngay: duong so du, diem thap nhat, khoan sap den, canh bao vi */
 export function CashflowForecastCard() {
@@ -104,7 +102,7 @@ export function CashflowForecastCard() {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                   <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(8, 10) + "/" + d.slice(5, 7)} fontSize={11} minTickGap={20} />
-                  <YAxis tickFormatter={compact} fontSize={11} width={48} />
+                  <YAxis tickFormatter={formatCompact} fontSize={11} width={48} />
                   <Tooltip
                     formatter={(v: number) => [formatCurrency(v, currency), "Số dư dự kiến"]}
                     labelFormatter={(d: string) => formatDate(d)}

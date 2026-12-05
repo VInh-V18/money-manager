@@ -11,6 +11,7 @@ export const NOTIFICATION_TYPES = [
   "debt_due",
   "remind_log",
   "system",
+  "bank_transaction",
 ];
 
 /** Bao cao tai chinh dinh ky qua email (AI viet nhan xet) */

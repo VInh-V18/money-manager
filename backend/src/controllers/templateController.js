@@ -1,7 +1,7 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { assertOwnedRefs } from "../services/ownershipService.js";
+import { assertOwnedRefs, findOwnedOrThrow } from "../services/ownershipService.js";
 import { ok, created } from "../utils/response.js";
-import { notFoundError, forbiddenError, badRequest } from "../utils/errors.js";
+import { badRequest } from "../utils/errors.js";
 import {
   ExpenseTemplate,
   Wallet,
@@ -28,9 +28,7 @@ export const listTemplates = asyncHandler(async (req, res) => {
 });
 
 export const getTemplate = asyncHandler(async (req, res) => {
-  const t = await ExpenseTemplate.findByPk(req.params.id);
-  if (!t) throw notFoundError();
-  if (t.userId !== req.user.id) throw forbiddenError();
+  const t = await findOwnedOrThrow(ExpenseTemplate, req.params.id, req.user.id);
   return ok(res, { template: t });
 });
 
@@ -48,9 +46,7 @@ export const createTemplate = asyncHandler(async (req, res) => {
 });
 
 export const updateTemplate = asyncHandler(async (req, res) => {
-  const t = await ExpenseTemplate.findByPk(req.params.id);
-  if (!t) throw notFoundError();
-  if (t.userId !== req.user.id) throw forbiddenError();
+  const t = await findOwnedOrThrow(ExpenseTemplate, req.params.id, req.user.id);
   const type = req.body.type ?? t.type;
   await assertOwnedRefs(req.user.id, {
     walletId: req.body.walletId,
@@ -63,9 +59,7 @@ export const updateTemplate = asyncHandler(async (req, res) => {
 });
 
 export const deleteTemplate = asyncHandler(async (req, res) => {
-  const t = await ExpenseTemplate.findByPk(req.params.id);
-  if (!t) throw notFoundError();
-  if (t.userId !== req.user.id) throw forbiddenError();
+  const t = await findOwnedOrThrow(ExpenseTemplate, req.params.id, req.user.id);
   await t.destroy();
   return ok(res, null, "Đã xóa");
 });
@@ -75,9 +69,7 @@ export const deleteTemplate = asyncHandler(async (req, res) => {
  * Body co the override amount/wallet/desc/date; mac dinh dung gia tri tu mau.
  */
 export const useTemplate = asyncHandler(async (req, res) => {
-  const t = await ExpenseTemplate.findByPk(req.params.id);
-  if (!t) throw notFoundError();
-  if (t.userId !== req.user.id) throw forbiddenError();
+  const t = await findOwnedOrThrow(ExpenseTemplate, req.params.id, req.user.id);
 
   const walletId = req.body.walletId ?? t.walletId;
   const amount = req.body.amount ?? t.defaultAmount;

@@ -9,7 +9,7 @@ test("đăng ký → đăng nhập → tạo ví → thêm giao dịch → số 
   await page.getByLabel("Họ tên").fill(account.displayName);
   await page.getByLabel("Username").fill(account.username);
   await page.getByLabel("Email").fill(account.email);
-  await page.getByLabel("Mật khẩu").fill(PASSWORD);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
   await expect(page).toHaveURL(/\/signin/);
 
