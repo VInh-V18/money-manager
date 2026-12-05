@@ -15,7 +15,7 @@ import { formatMoney } from "../utils/money.js";
 import { logger } from "../utils/logger.js";
 import { AppError, notFoundError } from "../utils/errors.js";
 import { signUnsubscribeToken } from "../utils/jwt.js";
-import { escapeHtml } from "./mailService.js";
+import { escapeHtml } from "../utils/text.js";
 import { getDailyStats, getReportByRange, getWeeklyStats } from "./reportService.js";
 import { calculateBudgetsSummary } from "./budgetService.js";
 import { forecastCashflow } from "./cashflowForecastService.js";

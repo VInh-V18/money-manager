@@ -1,5 +1,7 @@
 // Gop nhieu route module nho thanh 1 file de tien quan ly
 import express from "express";
+import * as vietQr from "../controllers/vietQrController.js";
+import { debtQrQuerySchema } from "../validations/vietQrValidation.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
 import { validate } from "../middlewares/validateMiddleware.js";
 
@@ -78,6 +80,7 @@ debtRouter.get("/:id", debt.getDebt);
 debtRouter.put("/:id", validate(updateDebtSchema), debt.updateDebt);
 debtRouter.delete("/:id", debt.deleteDebt);
 debtRouter.post("/:id/pay", validate(payDebtSchema), debt.payDebt);
+debtRouter.get("/:id/qr", validate(debtQrQuerySchema, "query"), vietQr.debtQr);
 
 // ===== Template =====
 export const templateRouter = express.Router();

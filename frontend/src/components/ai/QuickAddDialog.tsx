@@ -7,9 +7,9 @@ import { Input } from "@/components/ui/input";
 import { ActionCard } from "@/components/ai/AiChatParts";
 import { TransactionFormDialog } from "@/components/transaction/TransactionFormDialog";
 import { aiService, type AiAction, type TransactionDraft } from "@/services/aiService";
-import { getErrorMessage } from "@/lib/axios";
 import { cn } from "@/lib/utils";
 import type { Transaction } from "@/types";
+import { toastError } from "@/lib/notify";
 
 // Web Speech API (Chrome/Edge/Safari) - chua co trong lib.dom cua TypeScript
 interface SpeechRecognitionLike {
@@ -64,7 +64,7 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
       setAction(result.action);
       setDraft(result.draft);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -106,7 +106,7 @@ export function QuickAddDialog({ open, onClose, initialMode = "voice" }: { open:
       setAction(result.action);
       setDraft(result.draft);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";

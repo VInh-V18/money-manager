@@ -29,7 +29,7 @@ import { createNotification } from "./notificationService.js";
 import { cache } from "../libs/redis.js";
 import { assertOwnedCategory } from "./ownershipService.js";
 import { assertStrictBudgets } from "./budgetService.js";
-import { computeBaseAmount, getConversionRate } from "./currencyService.js";
+import { computeBaseAmount, currencyDecimals, getConversionRate } from "./currencyService.js";
 
 const invalidateAiContext = (userId, dbTx) =>
   runAfterCommit(dbTx, () => cache.del(`ai:ctx:${userId}`));
@@ -338,6 +338,14 @@ export const restoreTransactionWithBalance = async (
   return { transaction: tx, oldValue };
 };
 
+/** Lam tron so cent theo so chu so le cua tien te (VND, JPY, KRW: so nguyen) */
+const roundCentsToCurrency = (cents, currency) => {
+  const decimals = currencyDecimals(currency);
+  if (decimals >= 2) return Math.round(cents);
+  const unit = 10 ** (2 - decimals);
+  return Math.round(cents / unit) * unit;
+};
+
 /**
  * Chuyen tien giua 2 vi:
  *   - Tru fromWallet (amount + fee), cong toWallet (amount)
@@ -379,7 +387,9 @@ export const transferBetweenWallets = async (userId, data, dbTx) => {
       toAmountCents = Math.round(amountCents * rate);
       exchangeRate = rate;
     }
+    toAmountCents = roundCentsToCurrency(toAmountCents, toCurrency);
     if (toAmountCents <= 0) throw badRequest("Số tiền nhận phải lớn hơn 0");
+    exchangeRate = toAmountCents / amountCents;
   }
   const totalDeductCents = amountCents + feeCents;
   if (toCents(fromWallet.balance) < totalDeductCents) {

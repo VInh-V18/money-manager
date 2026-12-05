@@ -13,9 +13,12 @@ import { logger } from "../utils/logger.js";
 const REDIS_TTL_SECONDS = 300;
 const LOCAL_TTL_MS = 60_000;
 const LOCAL_MAX = 2000;
+/** tong dung luong JSON giu trong bo nho (Render free 512MB -> giu duoi 24MB) */
+export const LOCAL_MAX_BYTES = 24 * 1024 * 1024;
 
-/** @type {Map<string, { value: unknown, until: number }>} */
+/** @type {Map<string, { value: unknown, until: number, bytes: number }>} */
 const local = new Map();
+let localBytes = 0;
 /** @type {Map<number, number>} */
 const localVersions = new Map();
 let localGlobalVersion = 0;
@@ -48,15 +51,28 @@ export const invalidateUserReports = async (userIds) => {
 export const invalidateAllReports = async () => {
   localGlobalVersion += 1;
   local.clear();
+  localBytes = 0;
   const redis = getRedisClient();
   if (redis) await redis.incr("rc:v:global").catch(() => {});
 };
 
-/** @param {string} key @param {unknown} value */
-const remember = (key, value) => {
-  if (local.size >= LOCAL_MAX) local.clear();
-  local.set(key, { value, until: Date.now() + LOCAL_TTL_MS });
+/** @param {string} key @param {unknown} value @param {number} bytes */
+const remember = (key, value, bytes) => {
+  if (bytes > LOCAL_MAX_BYTES / 8) return; // ket qua qua lon: khong giu trong bo nho
+  const old = local.get(key);
+  if (old) localBytes -= old.bytes;
+  // day: bo ban ghi cu nhat (Map giu thu tu chen) cho toi khi du cho
+  while (local.size && (local.size >= LOCAL_MAX || localBytes + bytes > LOCAL_MAX_BYTES)) {
+    const [oldestKey, oldest] = /** @type {[string, { bytes: number }]} */ (local.entries().next().value);
+    local.delete(oldestKey);
+    localBytes -= oldest.bytes;
+  }
+  local.set(key, { value, until: Date.now() + LOCAL_TTL_MS, bytes });
+  localBytes += bytes;
 };
+
+/** Dung luong cache trong instance (cho test / health) */
+export const localCacheStats = () => ({ entries: local.size, bytes: localBytes });
 
 /**
  * @template T
@@ -78,13 +94,14 @@ export const cachedReport = async (userId, name, params, compute) => {
     const raw = await redis.get(key).catch(() => null);
     if (raw) {
       const value = JSON.parse(raw);
-      remember(key, value);
+      remember(key, value, raw.length);
       return value;
     }
   }
-  const plain = JSON.parse(JSON.stringify(await compute()));
-  remember(key, plain);
-  if (redis) await redis.set(key, JSON.stringify(plain), "EX", REDIS_TTL_SECONDS).catch(() => {});
+  const json = JSON.stringify(await compute()) ?? "null";
+  const plain = JSON.parse(json);
+  remember(key, plain, json.length);
+  if (redis) await redis.set(key, json, "EX", REDIS_TTL_SECONDS).catch(() => {});
   return plain;
 };
 
@@ -145,6 +162,7 @@ export const registerReportCacheHooks = (models) => {
 /** Chi cho test */
 export const resetReportCacheForTesting = () => {
   local.clear();
+  localBytes = 0;
   localVersions.clear();
   localGlobalVersion = 0;
 };

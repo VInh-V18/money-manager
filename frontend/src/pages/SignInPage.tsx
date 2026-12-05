@@ -133,7 +133,7 @@ export default function SignInPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-blue-600 text-white shadow-md">
             <TrendingUp className="size-6" />
           </div>
-          <CardTitle className="text-2xl">Money Manager</CardTitle>
+          <CardTitle className="text-2xl"><h1>Money Manager</h1></CardTitle>
           <CardDescription>
             {twoFactorToken ? "Xác thực 2 bước" : "Đăng nhập để quản lý chi tiêu của bạn"}
           </CardDescription>
@@ -175,6 +175,8 @@ export default function SignInPage() {
                   variant="ghost"
                   size="icon-sm"
                   className="absolute right-1 top-1"
+                  aria-label={showPwd ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  aria-pressed={showPwd}
                   onClick={() => setShowPwd((v) => !v)}
                 >
                   {showPwd ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

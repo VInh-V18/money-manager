@@ -31,10 +31,14 @@ self.addEventListener("notificationclick", (event) => {
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const client of windows) {
-        if (new URL(client.url).origin === self.location.origin) {
+        if (new URL(client.url).origin !== self.location.origin) continue;
+        try {
           await client.focus();
+          // navigate() chi chay voi trang do service worker nay dieu khien
           if ("navigate" in client) await client.navigate(target.href);
           return;
+        } catch {
+          break;
         }
       }
       await self.clients.openWindow(target.href);

@@ -17,8 +17,6 @@ const scrub = (value, depth = 0) => {
   return value;
 };
 
-export const isSentryEnabled = () => Sentry !== null;
-
 /**
  * @param {object} [options] ghi de tuy chon Sentry.init (test dung transport gia)
  * @returns {Promise<boolean>} true neu da bat

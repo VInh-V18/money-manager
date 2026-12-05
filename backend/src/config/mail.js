@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import env from "./env.js";
+import { logger } from "../utils/logger.js";
 
 let transporter = null;
 let override = null;
@@ -14,7 +15,7 @@ export const getTransporter = () => {
   if (transporter) return transporter;
 
   if (!env.MAIL_USER || !env.MAIL_PASS) {
-    console.warn("Chưa cấu hình MAIL_USER/MAIL_PASS, không thể gửi OTP qua email");
+    logger.warn("Chưa cấu hình MAIL_USER/MAIL_PASS, không thể gửi email");
     return null;
   }
 

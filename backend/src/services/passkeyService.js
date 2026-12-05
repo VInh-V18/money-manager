@@ -29,13 +29,28 @@ import { writeActivityLog } from "./activityLogService.js";
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 export const MAX_PASSKEYS = 10;
 
-/** RP ID = ten mien frontend; origin = cac URL frontend duoc phep */
+/**
+ * Van tay SHA-256 chung chi ky app Android ("AB:CD:...") -> origin WebAuthn cua app
+ * ("android:apk-key-hash:<base64url>") ma Credential Manager gui khi passkey dung trong WebView.
+ * @param {string} fingerprint
+ */
+export const androidOriginFromFingerprint = (fingerprint) => {
+  const hex = String(fingerprint).replace(/[^0-9a-f]/gi, "");
+  return hex.length === 64 ? `android:apk-key-hash:${Buffer.from(hex, "hex").toString("base64url")}` : null;
+};
+
+/** RP ID = ten mien frontend; origin = cac URL frontend duoc phep (+ app Android neu co ANDROID_CERT_SHA256) */
 export const relyingParty = () => {
-  const origins = (env.WEBAUTHN_ORIGINS ? env.WEBAUTHN_ORIGINS.split(",") : [...env.CLIENT_URLS])
+  const listed = (env.WEBAUTHN_ORIGINS ? env.WEBAUTHN_ORIGINS.split(",") : [...env.CLIENT_URLS])
     .map((o) => o.trim().replace(/\/+$/, ""))
     .filter(Boolean);
-  const rpID = env.WEBAUTHN_RP_ID || new URL(origins[0] || env.CLIENT_URL).hostname;
-  return { rpID, rpName: env.WEBAUTHN_RP_NAME, origins };
+  const web = listed.filter((o) => /^https?:\/\//.test(o));
+  const rpID = env.WEBAUTHN_RP_ID || new URL(web[0] || env.CLIENT_URL).hostname;
+  const android = String(env.ANDROID_CERT_SHA256 || "")
+    .split(",")
+    .map((f) => androidOriginFromFingerprint(f))
+    .filter((o) => o !== null);
+  return { rpID, rpName: env.WEBAUTHN_RP_NAME, origins: [...new Set([...listed, ...android])] };
 };
 
 /** @param {"register" | "login"} purpose @param {string} challenge @param {number | null} [userId] @returns {Promise<string>} */

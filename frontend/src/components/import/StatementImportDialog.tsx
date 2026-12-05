@@ -7,11 +7,11 @@ import { Input, Label } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { categoryService, walletService } from "@/services/walletService";
 import { importService, type StatementPreview, type StatementRow } from "@/services/importService";
-import { getErrorMessage } from "@/lib/axios";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import type { Category, Wallet } from "@/types";
+import { toastError } from "@/lib/notify";
 
-const SOURCE_LABEL: Record<string, string> = { history: "Theo lịch sử", rule: "Theo từ khoá", ai: "AI gợi ý" };
+const SOURCE_LABEL: Record<string, string> = { rule: "Theo quy tắc của bạn", history: "Theo lịch sử", keyword: "Theo từ khoá", ai: "AI gợi ý" };
 
 interface Props {
   open: boolean;
@@ -73,7 +73,7 @@ export function StatementImportDialog({ open, onClose }: Props) {
       setRows(data.rows);
       toast.success(`${data.bankLabel}: đọc được ${data.stats.total} giao dịch`);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }
@@ -87,7 +87,7 @@ export function StatementImportDialog({ open, onClose }: Props) {
       toast.success(result.message);
       onClose();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setBusy(false);
     }

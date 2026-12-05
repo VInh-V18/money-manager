@@ -17,9 +17,10 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { budgetService } from "@/services/moduleServices";
 import { categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { formatCurrency, toISODate, formatDate } from "@/lib/utils";
 import type { Budget, BudgetSummary, Category, BudgetPeriod } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const schema = z.object({
   name: z.string().min(1),
@@ -96,7 +97,7 @@ export default function BudgetPage() {
   } catch (err) {
     setItems([]);
     setSummary(null);
-    toast.error(getErrorMessage(err));
+    toastError(err);
   } finally {
     setLoading(false);
   }
@@ -154,7 +155,7 @@ export default function BudgetPage() {
       setSuggestions(data.items);
       if (data.items.length === 0) toast.info("Chưa đủ dữ liệu chi tiêu tháng trước để gợi ý");
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setSuggestionsLoading(false);
     }
@@ -173,7 +174,7 @@ export default function BudgetPage() {
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -186,7 +187,7 @@ export default function BudgetPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     } finally {
       setDelLoading(false);
     }
@@ -298,7 +299,7 @@ export default function BudgetPage() {
                     </p>
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(b)}>
+                    <Button size="icon-sm" variant="ghost" onClick={() => openForm(b)} aria-label={`Sửa ngân sách ${b.name}`}>
                       <Pencil className="size-4" />
                     </Button>
                     <Button
@@ -306,6 +307,7 @@ export default function BudgetPage() {
                       variant="ghost"
                       onClick={() => setDeleting(b)}
                       className="text-destructive"
+                      aria-label={`Xoá ngân sách ${b.name}`}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -355,23 +357,21 @@ export default function BudgetPage() {
             <DialogTitle>{editing ? "Sửa ngân sách" : "Tạo ngân sách"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Tên</Label>
+            <FormField label="Tên" error={errors.name?.message}>
               <Input {...register("name")} placeholder="VD: Ăn uống tháng 5" />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-            </div>
+            </FormField>
 
-            <div className="space-y-2">
-              <Label>Số tiền giới hạn</Label>
-              <Controller
-                control={control}
-                name="amount"
-                render={({ field }) => (
-                  <CurrencyInput value={field.value} onChange={field.onChange} placeholder="0" />
-                )}
-              />
-              {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
-            </div>
+            <FormField label="Số tiền giới hạn" error={errors.amount?.message}>
+              {(p) => (
+                <Controller
+                  control={control}
+                  name="amount"
+                  render={({ field }) => (
+                    <CurrencyInput {...p} value={field.value} onChange={field.onChange} placeholder="0" />
+                  )}
+                />
+              )}
+            </FormField>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
@@ -391,10 +391,9 @@ export default function BudgetPage() {
                   )}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Bắt đầu</Label>
+              <FormField label="Bắt đầu">
                 <Input type="date" {...register("startDate")} />
-              </div>
+              </FormField>
             </div>
 
             <div className="space-y-2">
@@ -419,10 +418,9 @@ export default function BudgetPage() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label>Cảnh báo khi đạt (%)</Label>
+            <FormField label="Cảnh báo khi đạt (%)">
               <Input type="number" min={0} max={100} {...register("warnThreshold", { valueAsNumber: true })} />
-            </div>
+            </FormField>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Hủy</Button>

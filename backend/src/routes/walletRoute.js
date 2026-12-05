@@ -1,6 +1,7 @@
 import express from "express";
 import * as ctrl from "../controllers/walletController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
+import { HOUR, byUser, createRateLimiter } from "../middlewares/rateLimiters.js";
 import { validate } from "../middlewares/validateMiddleware.js";
 import {
   reconcileWalletSchema,
@@ -13,6 +14,15 @@ import {
 
 const router = express.Router();
 router.use(protectedRoute);
+
+// moi bang email -> bao "chua dang ky" la cach do email ton tai: gioi han 20 lan / gio / nguoi
+const inviteLimiter = createRateLimiter({
+  name: "wallet-invite",
+  windowMs: HOUR,
+  limit: 20,
+  key: byUser,
+  message: "Bạn đã gửi quá nhiều lời mời, hãy thử lại sau 1 giờ",
+});
 
 router.get("/", ctrl.listWallets);
 router.post("/", validate(createWalletSchema), ctrl.createWallet);
@@ -34,7 +44,7 @@ router.get("/:id/balance-history", ctrl.getWalletBalanceHistory);
 router.post("/:id/reconcile", validate(reconcileWalletSchema), ctrl.reconcile);
 router.get("/:id/reconciliations", ctrl.listWalletReconciliations);
 router.get("/:id/members", ctrl.getMembers);
-router.post("/:id/members", validate(inviteMemberSchema), ctrl.addMember);
+router.post("/:id/members", inviteLimiter, validate(inviteMemberSchema), ctrl.addMember);
 router.patch("/:id/members/:memberId", validate(memberRoleSchema), ctrl.changeMemberRole);
 router.delete("/:id/members/:memberId", ctrl.deleteMember);
 router.get("/:id/categories", ctrl.getWalletCategories);

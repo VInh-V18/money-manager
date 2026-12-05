@@ -10,8 +10,10 @@ import {
 } from "../models/NotificationPreference.js";
 import { sendNotificationEmail } from "./mailService.js";
 import { sendPushToUser } from "./pushService.js";
+import { notifyTelegram } from "./telegram/telegramNotify.js";
 import { emitToUser } from "../utils/socket.js";
 import { runAfterCommit } from "../utils/dbTransaction.js";
+import { logger } from "../utils/logger.js";
 
 export const normalizeNotificationPreferences = (value = {}) => {
   const defaults = defaultTypePreferences();
@@ -118,10 +120,17 @@ export const createNotification = async (
     // thong bao day toi dien thoai / trinh duyet (khong chan request neu loi)
     runAfterCommit(dbTx, () =>
       sendPushToUser(userId, { title, body: message, tag: type, url: "/notifications", severity }).catch((err) =>
-        console.warn("Không gửi được thông báo đẩy:", err.message)
+        logger.warn("Không gửi được thông báo đẩy", { userId, error: err.message })
       )
     );
   }
+
+  // ban sao qua Telegram (neu da lien ket va bat thong bao)
+  runAfterCommit(dbTx, () =>
+    notifyTelegram(userId, { title, message, severity }).catch((err) =>
+      logger.warn("Không gửi được thông báo Telegram", { userId, error: err.message })
+    )
+  );
 
   if (shouldSendEmail) {
     runAfterCommit(dbTx, async () => {
@@ -130,7 +139,7 @@ export const createNotification = async (
       try {
         await sendNotificationEmail({ to: user.email, title, message, severity });
       } catch (err) {
-        console.warn("Không gửi được email thông báo:", err.message);
+        logger.warn("Không gửi được email thông báo", { userId, error: err.message });
       }
     });
   }

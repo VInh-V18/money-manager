@@ -82,3 +82,32 @@ describe("CurrencyInput ngoại tệ / số âm", () => {
     expect(onValue).toHaveBeenLastCalledWith(500);
   });
 });
+
+describe("CurrencyInput — dán số tiền", () => {
+  const paste = async (decimals: number, text: string) => {
+    const onValue = vi.fn();
+    render(<Harness onValue={onValue} decimals={decimals} />);
+    const input = screen.getByLabelText("amount");
+    await userEvent.click(input);
+    await userEvent.paste(text);
+    return { onValue, input };
+  };
+
+  it("hiểu cả kiểu Mỹ và kiểu Việt khi dán vào ô ngoại tệ", async () => {
+    expect((await paste(2, "1,234.56")).onValue).toHaveBeenLastCalledWith(1234.56);
+  });
+  it("kiểu Việt 1.234,56", async () => {
+    expect((await paste(2, "1.234,56")).onValue).toHaveBeenLastCalledWith(1234.56);
+  });
+  it("chỉ có dấu thập phân", async () => {
+    expect((await paste(2, "12.5")).onValue).toHaveBeenLastCalledWith(12.5);
+  });
+  it("VND: dấu phẩy hay dấu chấm đều là ngăn cách hàng nghìn", async () => {
+    const a = await paste(0, "1,500,000");
+    expect(a.onValue).toHaveBeenLastCalledWith(1500000);
+    expect(a.input).toHaveValue("1.500.000");
+  });
+  it("VND dán kèm ký hiệu tiền tệ", async () => {
+    expect((await paste(0, "2.000.000 ₫")).onValue).toHaveBeenLastCalledWith(2000000);
+  });
+});

@@ -1,5 +1,5 @@
-import rateLimit from "express-rate-limit";
 import env from "../config/env.js";
+import { MINUTE, createRateLimiter, isReadRequest } from "./rateLimiters.js";
 import { verifyAccessToken } from "../utils/jwt.js";
 import { codedError, unauthorizedError } from "../utils/errors.js";
 import { User } from "../models/index.js";
@@ -10,14 +10,12 @@ import { isSessionActive } from "../services/sessionGuard.js";
  * Gioi han theo NGUOI DUNG (bo sung cho gioi han theo IP o app.js): 1 tai khoan bi lo token
  * hoac script loi khong the ban API vo han tu nhieu IP. Doc va ghi tinh rieng.
  */
-const userLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  limit: (req) => (req.method === "GET" || req.method === "HEAD" ? env.USER_RATE_LIMIT_READ : env.USER_RATE_LIMIT_WRITE),
-  keyGenerator: (req) => `u:${req.user.id}:${req.method === "GET" || req.method === "HEAD" ? "r" : "w"}`,
-  skip: () => env.NODE_ENV === "test",
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Tài khoản gửi quá nhiều yêu cầu, vui lòng thử lại sau ít phút" },
+const userLimiter = createRateLimiter({
+  name: "user",
+  windowMs: MINUTE,
+  limit: (req) => (isReadRequest(req) ? env.USER_RATE_LIMIT_READ : env.USER_RATE_LIMIT_WRITE),
+  key: (req) => `${req.user.id}:${isReadRequest(req) ? "r" : "w"}`,
+  message: "Tài khoản gửi quá nhiều yêu cầu, vui lòng thử lại sau ít phút",
 });
 
 /**

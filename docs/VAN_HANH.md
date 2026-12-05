@@ -38,6 +38,9 @@ Tài liệu cho người triển khai và trực hệ thống: giám sát, kiể
 - Job "im lặng" (quá lâu không chạy thành công, ví dụ instance ngủ) được đánh dấu trên trang quản trị và trong `/api/health/ready`.
 - SUPER_ADMIN có thể bấm **Chạy** để chạy ngay một job.
 - `weekly_report` / `monthly_report`: email báo cáo kỳ trước cho người đã bật trong Cài đặt → Thông báo. Gửi sáng thứ Hai / ngày 1; nếu SMTP lỗi, những ngày sau (đến thứ Tư / ngày 5) tự gửi bù, không gửi trùng. Kỳ không có giao dịch thì bỏ qua. Cần `MAIL_USER`, `MAIL_PASS` và `API_PUBLIC_URL` (cho link "Tắt báo cáo"); `REPORT_EMAIL_AI=false` để không gọi AI.
+- `net_worth_snapshot` (23:50): chốt tài sản ròng của tháng cho mỗi người dùng có ví/tài sản (dòng cuối tháng là giá trị chốt).
+- `account_purge` (03:20): xoá vĩnh viễn tài khoản đã hết 7 ngày chờ (mọi dữ liệu, trong 1 transaction). Giao dịch người đó ghi hộ trong ví chung của người khác được giữ lại cho chủ sổ.
+- `security_cleanup` còn dọn biến động ngân hàng (`bank_events`) cũ hơn 180 ngày.
 - `DISABLE_JOBS=true`: instance chỉ phục vụ API, không chạy job nền. Dùng cho bản khôi phục thử hoặc replica.
 - Khi deploy, Render gửi SIGTERM. Server ngừng nhận request mới, chờ request đang chạy xong, dừng cron rồi đóng DB và Redis trước khi thoát (tối đa 10 giây).
 
@@ -47,7 +50,7 @@ Tài liệu cho người triển khai và trực hệ thống: giám sát, kiể
 |---|---|
 | `cd backend && npm test` | Unit và integration test (MySQL thật, DB có chữ `test`) |
 | `cd frontend && npm test` | Vitest + Testing Library: tiện ích, form tiền, store đăng nhập, socket |
-| `cd frontend && npm run e2e` | Playwright chạy trên backend thật và bản build production: đăng ký, đăng nhập (có 2FA), tạo ví, giao dịch, báo cáo |
+| `cd frontend && npm run e2e` | Playwright chạy trên backend thật và bản build production: đăng ký, đăng nhập (có 2FA), tạo ví, giao dịch, báo cáo; kiểm tra trợ năng axe (WCAG 2.1 AA) trên các trang chính, giao diện sáng và tối |
 
 Chạy E2E trên máy có sẵn Chrome:
 ```bash
@@ -145,3 +148,25 @@ Thêm `// @ts-check` cho file mới khi viết.
 
 ### Thông báo đẩy và app điện thoại
 Xem [MOBILE.md](./MOBILE.md).
+
+### Tích hợp đối tác (P4)
+| Tính năng | Biến môi trường | Ghi chú |
+|---|---|---|
+| Ngân hàng (SePay / Casso) | `API_PUBLIC_URL` (để URL webhook hiển thị đúng) | Mỗi người dùng tự tạo kết nối trong Cài đặt; URL chứa token 192 bit, chỉ lưu SHA-256. Lộ URL → bấm *Đổi URL*. Webhook trả `{ "success": true }` (SePay) và HTTP 200 (Casso); lỗi tạm thời trả 5xx để đối tác gửi lại, không ghi trùng. |
+| Bot Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `API_PUBLIC_URL`; tuỳ chọn `TELEGRAM_WEBHOOK_SECRET` | Khi khởi động, server tự gọi `setWebhook` + `setMyCommands`. Bot chỉ trả lời chat riêng đã liên kết. |
+| Passkey trong app Android | `ANDROID_CERT_SHA256` (cả backend lẫn Vercel) | Xem docs/MOBILE.md |
+
+### Nâng cấp schema
+Lúc khởi động server: `sync()` chỉ tạo bảng mới (bảng cũ được tạm ẩn index của model) → chạy migration (thêm cột / sửa dữ liệu bảng cũ) → thêm index còn thiếu. Server chỉ mở cổng (và `/api/health` của Render chỉ xanh) sau khi các bước này xong; nếu lỗi, Render giữ bản đang chạy.
+- `test/integration/schema-upgrade.test.js`: đưa DB test về schema bản trước rồi khởi động lại.
+- Job CI `upgrade` (`backend/scripts/upgrade-check.mjs`): chạy bản `main` (production) trên MySQL 8.0 trống, tạo dữ liệu qua API của nó, rồi chạy bản mới trên cùng DB và đối chiếu số dư, số giao dịch, migration, đăng nhập, 28 API. Chạy ở máy: `scripts/check.sh --upgrade`.
+- CI đặt `sql_mode` ANSI + strict như mặc định của Aiven (`"` là tên cột, `||` là nối chuỗi).
+
+## 5. Quy trình deploy
+
+1. CI xanh trên nhánh sẽ merge (gồm job `upgrade`).
+2. Sao lưu DB: Aiven Console → dịch vụ MySQL → **Backups** (hoặc `scripts/db-backup.sh`, xem mục 3).
+3. Kiểm tra trước: Render (dịch vụ API) và Aiven (MySQL) đang chạy; `GET <API>/api/health/ready` trả 200.
+4. Merge vào `main` → Vercel build frontend, Render build backend (`npm ci --omit=dev`), server chạy migration khi khởi động.
+5. Workflow **Production smoke test** tự chạy khi Vercel báo deploy production xong (chạy tay được ở tab Actions): chờ backend chạy đúng commit, kiểm tra DB / migration / API / CORS / frontend / CSP. Cần biến `PROD_APP_URL` = tên miền frontend công khai.
+6. Quay lại bản cũ: Render → **Rollback** về deploy trước (dùng bản build cũ, không build lại); Vercel → **Instant Rollback**. Migration chỉ thêm cột (cột NOT NULL đều có giá trị mặc định) nên bản cũ vẫn chạy được trên DB đã nâng cấp.
