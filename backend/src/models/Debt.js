@@ -34,6 +34,10 @@ export default (sequelize) => {
       },
       note: { type: DataTypes.STRING(500), allowNull: true },
       lastDueNotifiedDate: { type: DataTypes.DATEONLY, allowNull: true },
+      // khoan nay sinh ra tu lan chia tien nao (neu co)
+      billSplitId: { type: DataTypes.INTEGER, allowNull: true },
+      // ma ngan trong noi dung chuyen khoan VietQR -> webhook ngan hang tu gach no
+      paymentCode: { type: DataTypes.STRING(12), allowNull: true },
     },
     {
       tableName: "debts",
@@ -44,6 +48,8 @@ export default (sequelize) => {
         { fields: ["userId", "status"] },
         { fields: ["userId", "status", "dueDate"] },
         { fields: ["dueDate"] },
+        // KHONG khai bao index cho cot them bang migration (paymentCode, billSplitId): sync() chay
+        // TRUOC migration va tu them index con thieu -> loi vi cot chua co. Tao trong ensureIndexes().
       ],
     }
   );

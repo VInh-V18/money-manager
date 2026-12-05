@@ -11,11 +11,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CurrencyInput } from "@/components/common/CurrencyInput";
 import { transactionService } from "@/services/transactionService";
 import { aiService } from "@/services/aiService";
+import { categoryRuleService } from "@/services/categoryRuleService";
 import { walletService, categoryService } from "@/services/walletService";
-import { getErrorMessage } from "@/lib/axios";
 import { fetchAssetObjectUrl, isPrivateAsset } from "@/lib/assets";
 import { toISODate, currencyDecimals } from "@/lib/utils";
 import type { Transaction, Wallet, Category, SharedWallet } from "@/types";
+import { FormField } from "@/components/common/FormField";
+import { toastError } from "@/lib/notify";
 
 const schema = z.object({
   type: z.enum(["income", "expense"]),
@@ -49,6 +51,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | undefined>();
   const [classifying, setClassifying] = useState(false);
+  const [ruleHint, setRuleHint] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
   const { register, handleSubmit, reset, control, watch, setValue, getValues, formState: { errors, isSubmitting } } = useForm<FormData>({
@@ -67,6 +70,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     },
   });
 
+  const descriptionField = register("description");
   const txType = watch("type");
   const selectedWalletId = watch("walletId");
   const walletCurrency = wallets.find((w) => w.id === selectedWalletId)?.currency || "VND";
@@ -79,7 +83,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
       walletService
         .categoriesOf(sharedWallet.id)
         .then(setCategories)
-        .catch((e) => toast.error(getErrorMessage(e)));
+        .catch((e) => toastError(e));
       return;
     }
     Promise.all([walletService.list(), categoryService.list()])
@@ -87,10 +91,11 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
         setWallets(w.wallets.filter((x) => x.isActive));
         setCategories(c);
       })
-      .catch((e) => toast.error(getErrorMessage(e)));
+      .catch((e) => toastError(e));
   }, [open, sharedWallet]);
 
   useEffect(() => {
+    setRuleHint(null);
     if (transaction) {
       reset({
         type: transaction.type,
@@ -171,7 +176,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toastError(err);
     }
   };
 
@@ -196,6 +201,26 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     setValue("receiptUrl", null, { shouldDirty: true });
   };
 
+  /** Roi o mo ta ma chua chon danh muc -> thu quy tac tu phan loai (khong goi LLM, khong ghi de lua chon) */
+  const suggestFromRules = async () => {
+    const text = (getValues("description") || "").trim();
+    if (!text || text.length < 2 || getValues("categoryId") || sharedWallet || transaction) return;
+    try {
+      const match = await categoryRuleService.test({
+        description: text,
+        type: txType,
+        ...(Number(getValues("amount")) > 0 ? { amount: Number(getValues("amount")) } : {}),
+        ...(getValues("walletId") ? { walletId: Number(getValues("walletId")) } : {}),
+      });
+      if (match && !getValues("categoryId") && categories.some((c) => c.id === match.categoryId && c.type === txType)) {
+        setValue("categoryId", match.categoryId, { shouldDirty: true });
+        setRuleHint(match.source === "user" ? `Theo quy tắc: ${match.category.name}` : `Giống lần trước: ${match.category.name}`);
+      }
+    } catch {
+      // goi y la phu: loi mang khong lam phien nguoi dung
+    }
+  };
+
   const classifyCategory = async () => {
     const text = (description || "").trim();
     if (!text) {
@@ -204,7 +229,9 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
     }
     setClassifying(true);
     try {
-      const result = await aiService.classify(text, txType);
+      const amount = Number(getValues("amount")) || undefined;
+      const walletId = Number(getValues("walletId")) || undefined;
+      const result = await aiService.classify(text, txType, { amount, walletId });
       setValue("type", result.type, { shouldDirty: true });
       if (result.category?.id) {
         setValue("categoryId", result.category.id, { shouldDirty: true });
@@ -213,7 +240,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
         toast.info(result.reason || "AI chưa tìm thấy danh mục phù hợp");
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "AI chưa phân loại được"));
+      toastError(err, "AI chưa phân loại được");
     } finally {
       setClassifying(false);
     }
@@ -237,7 +264,7 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
       }
       toast.success("AI đã điền thông tin từ hóa đơn");
     } catch (err) {
-      toast.error(getErrorMessage(err, "AI chưa đọc được hóa đơn"));
+      toastError(err, "AI chưa đọc được hóa đơn");
     } finally {
       setScanning(false);
     }
@@ -342,7 +369,10 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
                 render={({ field }) => (
                   <Select
                     value={field.value ? String(field.value) : ""}
-                    onValueChange={(v) => field.onChange(v ? Number(v) : null)}
+                    onValueChange={(v) => {
+                      setRuleHint(null);
+                      field.onChange(v ? Number(v) : null);
+                    }}
                   >
                     <SelectTrigger><SelectValue placeholder="Chọn danh mục" /></SelectTrigger>
                     <SelectContent>
@@ -357,30 +387,35 @@ export function TransactionFormDialog({ open, onClose, transaction, onSaved, sha
           </div>
 
           <div className="space-y-2">
-            <Label>Mô tả</Label>
-            <Input {...register("description")} placeholder="VD: Ăn trưa, đổ xăng..." />
+            <Label htmlFor="tx-description">Mô tả</Label>
+            <Input
+              id="tx-description"
+              {...descriptionField}
+              onBlur={(e) => {
+                descriptionField.onBlur(e);
+                suggestFromRules();
+              }}
+              placeholder="VD: Ăn trưa, đổ xăng..."
+            />
+            {ruleHint && <p className="text-xs text-muted-foreground" role="status">{ruleHint}</p>}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Ngày</Label>
+            <FormField label="Ngày">
               <Input type="date" {...register("transactionDate")} />
-            </div>
-            <div className="space-y-2">
-              <Label>Giờ</Label>
+            </FormField>
+            <FormField label="Giờ">
               <Input type="time" {...register("transactionTime")} />
-            </div>
+            </FormField>
           </div>
 
-          <div className="space-y-2">
-            <Label>Ghi chú</Label>
+          <FormField label="Ghi chú">
             <Textarea {...register("note")} rows={2} placeholder="Tùy chọn" />
-          </div>
+          </FormField>
 
-          <div className="space-y-2">
-            <Label>Tags</Label>
+          <FormField label="Tags">
             <Input {...register("tags")} placeholder="VD: di_choi, hoc_tap, gia_dinh" />
-          </div>
+          </FormField>
 
           <div className="space-y-2">
             <Label>Ảnh hóa đơn</Label>

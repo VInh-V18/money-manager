@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phim tat tinh (nhan giu icon app). Mo MainActivity bang deep link moneymanager://quick-add -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_add"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_quick_add_short"
+        android:shortcutLongLabel="@string/shortcut_quick_add_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="vn.moneymanager.app"
+            android:targetClass="vn.moneymanager.app.MainActivity"
+            android:data="moneymanager://quick-add" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="quick_add_voice"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_voice_short"
+        android:shortcutLongLabel="@string/shortcut_voice_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="vn.moneymanager.app"
+            android:targetClass="vn.moneymanager.app.MainActivity"
+            android:data="moneymanager://quick-add?voice=1" />
+    </shortcut>
+</shortcuts>

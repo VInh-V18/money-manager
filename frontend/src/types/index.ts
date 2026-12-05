@@ -33,7 +33,19 @@ export interface User {
   /** tien te quy doi cho tong so du / bao cao / ngan sach */
   baseCurrency?: string;
   timezone: string;
+  twoFactorEnabled?: boolean;
+  /** da yeu cau xoa tai khoan: thoi diem xoa vinh vien (huy duoc truoc do) */
+  deletionScheduledAt?: string | null;
   createdAt: string;
+}
+
+export interface PasskeyInfo {
+  id: number;
+  name: string;
+  deviceType: string | null;
+  backedUp: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
 }
 
 export interface AuthSession {
@@ -52,7 +64,16 @@ export interface LoginHistory {
   id: number;
   userId: number | null;
   email: string | null;
-  status: "SUCCESS" | "FAILED_PASSWORD" | "FAILED_USER" | "LOCKED" | "FAILED_2FA" | "OAUTH_SUCCESS" | "OAUTH_FAILED";
+  status:
+    | "SUCCESS"
+    | "FAILED_PASSWORD"
+    | "FAILED_USER"
+    | "LOCKED"
+    | "FAILED_2FA"
+    | "OAUTH_SUCCESS"
+    | "OAUTH_FAILED"
+    | "PASSKEY_SUCCESS"
+    | "PASSKEY_FAILED";
   reason: string | null;
   ipAddress: string | null;
   userAgent: string | null;
@@ -327,7 +348,8 @@ export type NotificationType =
   | "goal_progress"
   | "debt_due"
   | "remind_log"
-  | "system";
+  | "system"
+  | "bank_transaction";
 
 export interface Notification {
   id: number;
@@ -352,6 +374,7 @@ export interface NotificationPreference {
   lastRemindLogDate: string | null;
   typePreferences: Record<NotificationType, boolean>;
   reportEmailFrequency: ReportEmailFrequency;
+  pushEnabled?: boolean;
   lastWeeklyReportAt?: string | null;
   lastMonthlyReportAt?: string | null;
   createdAt: string;

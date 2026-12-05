@@ -1,4 +1,5 @@
 import { Op } from "sequelize";
+import { invalidateAllReports, invalidateUserReports } from "./reportCache.js";
 import env from "../config/env.js";
 import { ExchangeRate, Transaction, User, Wallet, sequelize } from "../models/index.js";
 import { formatDate, today } from "../utils/date.js";
@@ -27,6 +28,9 @@ export const SUPPORTED_CODES = new Set(SUPPORTED_CURRENCIES.map((c) => c.code));
 export const DEFAULT_BASE_CURRENCY = "VND";
 
 const normalize = (code) => String(code || DEFAULT_BASE_CURRENCY).trim().toUpperCase();
+
+/** So chu so le cua tien te (VND/JPY/KRW = 0) */
+export const currencyDecimals = (code) => SUPPORTED_CURRENCIES.find((c) => c.code === normalize(code))?.decimals ?? 2;
 
 // ---------------------------------------------------------------- bang ty gia
 // Cache theo ngay tra cuu (bang nho, it doi): tranh 1 truy van / giao dich.
@@ -213,7 +217,11 @@ export const backfillBaseAmounts = async ({ userId = null, batchSize = 500 } = {
       updated += 1;
     }
   }
-  if (updated) logger.info(`[FX] Đã quy đổi bù ${updated} giao dịch`);
+  if (updated) {
+    logger.info(`[FX] Đã quy đổi bù ${updated} giao dịch`);
+    // cap nhat khong qua hook -> bo cache bao cao (cua 1 nguoi hoac toan bo)
+    await (userId ? invalidateUserReports([userId]) : invalidateAllReports());
+  }
   return updated;
 };
 
@@ -232,6 +240,8 @@ export const changeBaseCurrency = async (userId, newBase) => {
   );
   const converted = await backfillBaseAmounts({ userId });
   const missing = await Transaction.count({ where: { userId, baseAmount: null }, paranoid: false });
+  // bo cache SAU khi quy doi xong: bo truoc thi request song song co the cache so lieu dang do
+  await invalidateUserReports([userId]);
   return { baseCurrency: base, converted, missing };
 };
 

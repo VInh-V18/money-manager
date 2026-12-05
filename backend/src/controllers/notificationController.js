@@ -1,12 +1,11 @@
-import { Op } from "sequelize";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ok } from "../utils/response.js";
-import { notFoundError, forbiddenError } from "../utils/errors.js";
 import { Notification } from "../models/index.js";
 import {
   getOrCreateNotificationPreference,
   updateNotificationPreference,
 } from "../services/notificationService.js";
+import { findOwnedOrThrow } from "../services/ownershipService.js";
 
 export const getPreferences = asyncHandler(async (req, res) => {
   const preference = await getOrCreateNotificationPreference(req.user.id);
@@ -52,9 +51,7 @@ export const getUnreadCount = asyncHandler(async (req, res) => {
 });
 
 export const markRead = asyncHandler(async (req, res) => {
-  const n = await Notification.findByPk(req.params.id);
-  if (!n) throw notFoundError();
-  if (n.userId !== req.user.id) throw forbiddenError();
+  const n = await findOwnedOrThrow(Notification, req.params.id, req.user.id);
   await n.update({ isRead: true, readAt: new Date() });
   return ok(res, { notification: n });
 });
@@ -68,9 +65,7 @@ export const markAllRead = asyncHandler(async (req, res) => {
 });
 
 export const deleteNotification = asyncHandler(async (req, res) => {
-  const n = await Notification.findByPk(req.params.id);
-  if (!n) throw notFoundError();
-  if (n.userId !== req.user.id) throw forbiddenError();
+  const n = await findOwnedOrThrow(Notification, req.params.id, req.user.id);
   await n.destroy();
   return ok(res, null, "Đã xóa thông báo");
 });

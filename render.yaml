@@ -23,6 +23,7 @@ services:
       # DB_NAME            = defaultdb
       # DB_USER            = avnadmin
       # DB_PASSWORD        = <password>
+      # DB_SSL_CA          = <nội dung ca.pem của Aiven, hoặc base64 của nó> (xác minh chứng chỉ MySQL)
       #
       # JWT_ACCESS_SECRET  = <random 64 chars>
       # JWT_REFRESH_SECRET = <random 64 chars>
@@ -35,7 +36,27 @@ services:
       #
       # GEMINI_API_KEY     = <gemini key>
       #
-      # REDIS_URL          = redis://<host>:<port>   (optional — falls back to in-memory)
+      # REDIS_URL          = redis://<host>:<port>   (tuỳ chọn: có thì job nền chạy qua BullMQ,
+      #                      email thông báo tự gửi lại khi SMTP lỗi; không có -> node-cron)
+      # JOB_QUEUE          = auto | cron
+      #
+      # --- Thông báo đẩy (tuỳ chọn) ---
+      # VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT   (Web Push cho trình duyệt, PWA)
+      # FCM_SERVICE_ACCOUNT = <JSON service account Firebase>   (app Android)
+      # CLIENT_URLS nên có thêm https://localhost nếu dùng app Android (Capacitor)
+      #
+      # --- Bot Telegram (tuỳ chọn) ---
+      # TELEGRAM_BOT_TOKEN    = <token từ @BotFather>
+      # TELEGRAM_BOT_USERNAME = <tên bot, không có @>
+      # API_PUBLIC_URL        = https://<service>.onrender.com   (để tự đăng ký webhook)
+      #
+      # --- Ngân hàng (SePay / Casso) ---
+      # Không cần biến môi trường: mỗi người dùng tự tạo URL webhook trong Cài đặt.
+      # Đặt API_PUBLIC_URL để URL hiển thị đúng tên miền công khai.
+      #
+      # --- Passkey (WebAuthn) ---
+      # WEBAUTHN_RP_ID     = your-app.vercel.app   (tên miền frontend, không có https://)
+      # WEBAUTHN_ORIGINS   = https://your-app.vercel.app   (mặc định = CLIENT_URLS)
       #
       # CLIENT_URL         = https://your-app.vercel.app
       # CLIENT_URLS        = https://your-app.vercel.app

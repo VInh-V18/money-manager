@@ -5,22 +5,14 @@
  * Mount TRUOC cors(): form POST tu chinh trang nay co Origin la domain API.
  */
 import express from "express";
-import rateLimit from "express-rate-limit";
+import { MINUTE, createRateLimiter } from "../middlewares/rateLimiters.js";
 import { NotificationPreference } from "../models/index.js";
-import { escapeHtml } from "../services/mailService.js";
+import { escapeHtml } from "../utils/text.js";
 import { verifyUnsubscribeToken } from "../utils/jwt.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
 const router = express.Router();
-router.use(
-  rateLimit({
-    windowMs: 60 * 1000,
-    max: 30,
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: () => process.env.NODE_ENV === "test",
-  })
-);
+router.use(createRateLimiter({ name: "report-unsubscribe", windowMs: MINUTE, limit: 30 }));
 
 const page = (title, message, extra = "") => `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)}</title></head>

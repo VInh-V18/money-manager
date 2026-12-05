@@ -33,8 +33,12 @@ import {
 
 import env from "../config/env.js";
 import { REPORT_PERIODS, composeReportEmail, sendReportEmail } from "../services/emailReportService.js";
+import { cachedReport } from "../services/reportCache.js";
 
 const MAX_RANGE_DAYS = 366 * 5;
+
+/** Bo loc anh huong ket qua bao cao (phan cua khoa cache) */
+const pickFilters = (query) => ({ walletId: query.walletId ?? null, categoryId: query.categoryId ?? null, type: query.type ?? null });
 
 /**
  * Lay khoang ngay tu query (mac dinh thang nay). Bat buoc YYYY-MM-DD hop le,
@@ -42,8 +46,8 @@ const MAX_RANGE_DAYS = 366 * 5;
  * va chan khoang ngay khong lo lam treo vong lap theo ngay.
  */
 export const resolveRange = (req) => {
-  let from = req.query.fromDate;
-  let to = req.query.toDate;
+  const from = req.query.fromDate;
+  const to = req.query.toDate;
   if (!from && !to) {
     return { from: formatDate(startOfMonth()), to: formatDate(endOfMonth()) };
   }
@@ -57,35 +61,41 @@ export const resolveRange = (req) => {
 };
 
 export const overview = asyncHandler(async (req, res) => {
-  const data = await getOverview(req.user.id);
+  const data = await cachedReport(req.user.id, "overview", null, () => getOverview(req.user.id));
   return ok(res, data);
 });
 
 export const rangeReport = asyncHandler(async (req, res) => {
   const { from, to } = resolveRange(req);
-  const data = await getReportByRange(req.user.id, from, to, req.query);
+  const data = await cachedReport(req.user.id, "range", { from, to, ...pickFilters(req.query) }, () =>
+    getReportByRange(req.user.id, from, to, req.query)
+  );
   return ok(res, data);
 });
 
 export const dailyStats = asyncHandler(async (req, res) => {
   const { from, to } = resolveRange(req);
-  const items = await getDailyStats(req.user.id, from, to, req.query);
+  const items = await cachedReport(req.user.id, "daily", { from, to, ...pickFilters(req.query) }, () =>
+    getDailyStats(req.user.id, from, to, req.query)
+  );
   return ok(res, { items, range: { from, to } });
 });
 
 export const weeklyStats = asyncHandler(async (req, res) => {
   const { from, to } = resolveRange(req);
-  const items = await getWeeklyStats(req.user.id, from, to, req.query);
+  const items = await cachedReport(req.user.id, "weekly", { from, to, ...pickFilters(req.query) }, () =>
+    getWeeklyStats(req.user.id, from, to, req.query)
+  );
   return ok(res, { items, range: { from, to } });
 });
 
 export const compareMonths = asyncHandler(async (req, res) => {
-  const data = await getMonthlyComparison(req.user.id);
+  const data = await cachedReport(req.user.id, "compare-months", null, () => getMonthlyComparison(req.user.id));
   return ok(res, data);
 });
 
 export const forecast = asyncHandler(async (req, res) => {
-  const data = await getForecast(req.user.id);
+  const data = await cachedReport(req.user.id, "forecast", null, () => getForecast(req.user.id));
   return ok(res, data);
 });
 

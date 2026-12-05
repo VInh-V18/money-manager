@@ -129,7 +129,8 @@ export const context = asyncHandler(async (req, res) => {
 });
 
 export const classify = asyncHandler(async (req, res) => {
-  const data = await classifyTransactionText(req.user.id, req.body.text, req.body.type);
+  const { text, type, amount, walletId } = req.body;
+  const data = await classifyTransactionText(req.user.id, text, type, { amount: amount ?? null, walletId: walletId ?? null });
   return ok(res, data);
 });
 

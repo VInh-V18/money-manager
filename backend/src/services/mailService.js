@@ -1,9 +1,8 @@
 import { getTransporter, mailFrom } from "../config/mail.js";
+import { deliverEmail } from "../jobs/queue.js";
 import { AppError } from "../utils/errors.js";
+import { escapeHtml } from "../utils/text.js";
 
-/** Noi dung thong bao co the chua ten do nguoi dung dat (vi, khoan chi...) -> escape truoc khi nhung HTML */
-export const escapeHtml = (value) =>
-  String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
 export const sendOtpEmail = async ({ to, code, purpose, displayName }) => {
   const transporter = getTransporter();
@@ -45,13 +44,13 @@ export const sendOtpEmail = async ({ to, code, purpose, displayName }) => {
 };
 
 export const sendNotificationEmail = async ({ to, title, message, severity = "info" }) => {
-  const transporter = getTransporter();
-  if (!transporter) return null;
+  if (!getTransporter()) return null;
 
   const color =
     severity === "danger" ? "#dc2626" : severity === "warning" ? "#d97706" : "#2563eb";
 
-  return transporter.sendMail({
+  // co Redis: vao hang doi BullMQ (tu thu lai khi SMTP loi); khong co: gui ngay
+  return deliverEmail({
     from: mailFrom,
     to,
     subject: `${String(title).replace(/[\r\n]+/g, " ")} - Money Manager`,

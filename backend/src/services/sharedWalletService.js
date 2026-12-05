@@ -1,4 +1,3 @@
-import { Op } from "sequelize";
 import { Category, User, Wallet, WalletMember } from "../models/index.js";
 import { badRequest, conflictError, forbiddenError, notFoundError } from "../utils/errors.js";
 import { createNotification } from "./notificationService.js";
@@ -194,7 +193,4 @@ export const listWalletCategories = async (userId, walletId) => {
 /** Xoa vi -> xoa luon thanh vien (vi soft-delete nen cascade khong chay) */
 export const removeAllMembers = async (walletId, { transaction } = {}) =>
   WalletMember.destroy({ where: { walletId }, transaction });
-
-export const memberWalletIds = async (userId) =>
-  (await WalletMember.findAll({ where: { userId, status: "active" }, attributes: ["walletId"] })).map((m) => m.walletId);
 

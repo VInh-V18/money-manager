@@ -2,6 +2,7 @@ import { Op } from "sequelize";
 import { Category, FixedExpense, RecurringDismissal, Transaction, Wallet } from "../models/index.js";
 import { addDays, daysBetween, formatDate, parseDateOnly, today } from "../utils/date.js";
 import { roundMoney } from "../utils/money.js";
+import { dropTimeWords, toLetterKey } from "../utils/text.js";
 
 /**
  * Phat hien khoan thu/chi lap lai (Netflix, tien nha, luong...) tu lich su giao dich:
@@ -11,17 +12,8 @@ import { roundMoney } from "../utils/money.js";
  *  - bo qua khoan da co chi co dinh tuong ung hoac nguoi dung da bo qua
  */
 
-export const normalizeDescription = (text) =>
-  String(text || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/[0-9]+/g, " ")
-    .replace(/[^a-z\s]/g, " ")
-    .replace(/\b(thang|ky|lan|ngay|nam|tuan)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+/** "Tiền điện tháng 11/2026" -> "tien dien" (bo dau, so, tu chi thoi gian) @param {unknown} text */
+export const normalizeDescription = (text) => dropTimeWords(toLetterKey(text));
 
 const PATTERNS = [
   { frequency: "weekly", min: 6, max: 8, intervalDays: 7, label: "hàng tuần" },

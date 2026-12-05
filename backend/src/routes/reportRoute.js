@@ -1,20 +1,19 @@
 import express from "express";
-import rateLimit from "express-rate-limit";
 import * as ctrl from "../controllers/reportController.js";
 import { protectedRoute } from "../middlewares/authMiddleware.js";
+import { HOUR, byUser, createRateLimiter } from "../middlewares/rateLimiters.js";
 import { uploadCsv, uploadJson } from "../middlewares/uploadMiddleware.js";
 
 const router = express.Router();
 router.use(protectedRoute);
 
 // xem truoc / gui thu bao cao email: co the goi AI + SMTP -> gioi han theo nguoi dung
-const emailReportLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 10,
-  keyGenerator: (req) => `u:${req.user.id}`,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Bạn đã xem/gửi thử báo cáo quá nhiều lần, hãy thử lại sau 1 giờ" },
+const emailReportLimiter = createRateLimiter({
+  name: "report-email",
+  windowMs: HOUR,
+  limit: 10,
+  key: byUser,
+  message: "Bạn đã xem/gửi thử báo cáo quá nhiều lần, hãy thử lại sau 1 giờ",
 });
 
 router.get("/overview", ctrl.overview);

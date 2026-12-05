@@ -9,8 +9,11 @@ import {
   defaultTypePreferences,
 } from "../models/NotificationPreference.js";
 import { sendNotificationEmail } from "./mailService.js";
+import { sendPushToUser } from "./pushService.js";
+import { notifyTelegram } from "./telegram/telegramNotify.js";
 import { emitToUser } from "../utils/socket.js";
 import { runAfterCommit } from "../utils/dbTransaction.js";
+import { logger } from "../utils/logger.js";
 
 export const normalizeNotificationPreferences = (value = {}) => {
   const defaults = defaultTypePreferences();
@@ -26,6 +29,7 @@ export const normalizeNotificationPreferences = (value = {}) => {
       typeof value.inAppEnabled === "boolean" ? value.inAppEnabled : true,
     emailEnabled:
       typeof value.emailEnabled === "boolean" ? value.emailEnabled : false,
+    pushEnabled: typeof value.pushEnabled === "boolean" ? value.pushEnabled : true,
     remindLogEnabled:
       typeof value.remindLogEnabled === "boolean" ? value.remindLogEnabled : true,
     remindLogTime:
@@ -48,6 +52,7 @@ export const getOrCreateNotificationPreference = async (userId) => {
   const needsUpdate =
     preference.inAppEnabled !== normalized.inAppEnabled ||
     preference.emailEnabled !== normalized.emailEnabled ||
+    preference.pushEnabled !== normalized.pushEnabled ||
     preference.remindLogEnabled !== normalized.remindLogEnabled ||
     preference.remindLogTime !== normalized.remindLogTime ||
     preference.reportEmailFrequency !== normalized.reportEmailFrequency ||
@@ -111,6 +116,22 @@ export const createNotification = async (
     runAfterCommit(dbTx, () => emitToUser(userId, "notification:new", payload));
   }
 
+  if (preference.pushEnabled !== false) {
+    // thong bao day toi dien thoai / trinh duyet (khong chan request neu loi)
+    runAfterCommit(dbTx, () =>
+      sendPushToUser(userId, { title, body: message, tag: type, url: "/notifications", severity }).catch((err) =>
+        logger.warn("Không gửi được thông báo đẩy", { userId, error: err.message })
+      )
+    );
+  }
+
+  // ban sao qua Telegram (neu da lien ket va bat thong bao)
+  runAfterCommit(dbTx, () =>
+    notifyTelegram(userId, { title, message, severity }).catch((err) =>
+      logger.warn("Không gửi được thông báo Telegram", { userId, error: err.message })
+    )
+  );
+
   if (shouldSendEmail) {
     runAfterCommit(dbTx, async () => {
       const user = await User.findByPk(userId, { attributes: ["email"] });
@@ -118,7 +139,7 @@ export const createNotification = async (
       try {
         await sendNotificationEmail({ to: user.email, title, message, severity });
       } catch (err) {
-        console.warn("Không gửi được email thông báo:", err.message);
+        logger.warn("Không gửi được email thông báo", { userId, error: err.message });
       }
     });
   }

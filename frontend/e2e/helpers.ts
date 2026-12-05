@@ -50,7 +50,7 @@ export const totpNow = (secret: string, offsetSteps = 0) =>
 export const signInViaUi = async (page: Page, identifier: string, password = PASSWORD) => {
   await page.goto("/signin");
   await page.getByLabel("Email hoặc Username").fill(identifier);
-  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
 };
 

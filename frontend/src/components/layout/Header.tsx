@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Menu, Moon, Sun, LogOut, User as UserIcon, Bell, Mic } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useSearchParams, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -30,6 +30,15 @@ export function Header({ onToggleSidebar }: HeaderProps) {
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggle);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+
+  // phim tat PWA / widget app: /?quickAdd=voice -> mo ghi nhanh
+  useEffect(() => {
+    if (params.get("quickAdd") !== "voice") return;
+    setQuickAddOpen(true);
+    params.delete("quickAdd");
+    setParams(params, { replace: true });
+  }, [params, setParams]);
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const fetchUnreadCount = useNotificationStore((s) => s.fetchUnreadCount);
   const listenSocket = useNotificationStore((s) => s.listenSocket);

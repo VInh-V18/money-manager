@@ -1,4 +1,5 @@
 import api from "@/lib/axios";
+import type { ApiBody } from "@/types/api";
 import { notifyWalletsChanged } from "@/lib/realtime";
 import type { Wallet, Category, PaginatedResult, Transaction, WalletBalanceHistory, SharedWallet } from "@/types";
 
@@ -36,7 +37,7 @@ export interface WalletInvitation {
 export const walletService = {
   members: (id: number) =>
     api.get(`/wallets/${id}/members`).then((r) => r.data.data as { owner: WalletMemberInfo["user"]; members: WalletMemberInfo[] }),
-  inviteMember: (id: number, email: string, role: "editor" | "viewer") =>
+  inviteMember: (id: number, email: string, role: ApiBody<"/wallets/{id}/members", "post">["role"]) =>
     api.post(`/wallets/${id}/members`, { email, role }).then((r) => r.data.data.member as WalletMemberInfo),
   updateMemberRole: (id: number, memberId: number, role: "editor" | "viewer") =>
     api.patch(`/wallets/${id}/members/${memberId}`, { role }).then((r) => r.data),
@@ -55,7 +56,7 @@ export const walletService = {
 
   reconcile: (
     id: number,
-    data: { actualBalance: number; mode: "adjust" | "transaction"; categoryId?: number | null; note?: string | null; date?: string }
+    data: ApiBody<"/wallets/{id}/reconcile", "post">
   ) =>
     api.post(`/wallets/${id}/reconcile`, data).then((r) => {
       notifyWalletsChanged({ action: "update", ids: [id] });

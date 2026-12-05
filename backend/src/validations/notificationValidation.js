@@ -14,6 +14,7 @@ const notificationTypePreferenceSchema = z
 export const updateNotificationPreferenceSchema = z.object({
   inAppEnabled: boolish().optional(),
   emailEnabled: boolish().optional(),
+  pushEnabled: boolish().optional(),
   remindLogEnabled: boolish().optional(),
   remindLogTime: z
     .string()
